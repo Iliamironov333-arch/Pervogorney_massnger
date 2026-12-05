@@ -30,7 +30,7 @@ export async function GET() {
       FROM messenger.chats c
       JOIN messenger.chat_members cm ON cm.chat_id=c.id AND cm.user_id=${session.user.id}
       LEFT JOIN LATERAL (SELECT u.id,u.name FROM messenger.chat_members x JOIN neon_auth."user" u ON u.id=x.user_id WHERE x.chat_id=c.id AND x.user_id<>${session.user.id} LIMIT 1) other ON true
-      LEFT JOIN messenger.profiles op ON op.user_id=other.id
+      LEFT JOIN messenger.profiles op ON op.user_id=other.id::text
       WHERE c.kind IN ('personal','group','channel','saved','agent')
       ORDER BY CASE c.kind WHEN 'saved' THEN 0 WHEN 'agent' THEN 1 ELSE 2 END,cm.pinned DESC,c.updated_at DESC
     `
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     const peerId=ids[0]
     if(peerId===session.user.id) return Response.json({error:'Для заметок используйте Избранное'},{status:400})
     const sql=database()
-    const peer=await sql`SELECT id FROM neon_auth."user" WHERE id=${peerId} AND COALESCE(banned,false)=false LIMIT 1`
+    const peer=await sql`SELECT id FROM neon_auth."user" WHERE id::text=${peerId} AND COALESCE(banned,false)=false LIMIT 1`
     if(!peer.length) return Response.json({error:'Пользователь не найден'},{status:404})
     const existing=await sql`SELECT c.id::text AS id FROM messenger.chats c WHERE c.kind='personal' AND EXISTS(SELECT 1 FROM messenger.chat_members a WHERE a.chat_id=c.id AND a.user_id=${session.user.id}) AND EXISTS(SELECT 1 FROM messenger.chat_members b WHERE b.chat_id=c.id AND b.user_id=${peerId}) AND (SELECT count(*) FROM messenger.chat_members x WHERE x.chat_id=c.id)=2 LIMIT 1`
     if(existing.length) return Response.json({id:existing[0].id,existing:true})
