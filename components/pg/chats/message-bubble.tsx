@@ -191,7 +191,8 @@ function MessageBody({ message, mine, onReupload }: { message: Message; mine: bo
               accept={accept}
               className="hidden"
               onChange={async (event) => {
-                const file = event.currentTarget.files?.[0]
+                const input = event.currentTarget
+                const file = input.files?.[0]
                 if (!file) return
                 setReuploadError(null)
                 setReuploading(true)
@@ -201,7 +202,7 @@ function MessageBody({ message, mine, onReupload }: { message: Message; mine: bo
                   setReuploadError(error instanceof Error ? error.message : 'Не удалось загрузить файл')
                 } finally {
                   setReuploading(false)
-                  event.currentTarget.value = ''
+                  input.value = ''
                 }
               }}
             />
