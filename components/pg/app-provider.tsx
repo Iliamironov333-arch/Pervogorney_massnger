@@ -1,23 +1,11 @@
 'use client'
 
 import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
+  createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode,
 } from 'react'
 import { initialChats, initialMessages, ME_ID, people } from '@/lib/pg/data'
 import { authClient } from '@/lib/auth/client'
-import type {
-  Chat,
-  Message,
-  MotionMode,
-  TabId,
-  ThemeId,
-} from '@/lib/pg/types'
+import type { Chat, Message, MotionMode, TabId, ThemeId } from '@/lib/pg/types'
 
 interface Appearance {
   theme: ThemeId
@@ -33,7 +21,9 @@ interface AppState {
   chats: Chat[]
   messages: Record<string, Message[]>
   activeChatId: string | null
+  chatsLoading: boolean
   openChat: (id: string | null) => void
+  createChat: (userId: string) => Promise<void>
   sendMessage: (chatId: string, text: string, replyToId?: string) => void
   deleteMessages: (chatId: string, ids: string[]) => void
   togglePin: (chatId: string, id: string) => void
@@ -45,123 +35,174 @@ interface AppState {
 }
 
 const AppContext = createContext<AppState | null>(null)
-
-const nowTime = () =>
-  new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+const nowTime = () => new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase() || 'П'
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const { data: session } = authClient.useSession()
+  const userId = session?.user?.id
   const [tab, setTab] = useState<TabId>('chats')
   const [chats, setChats] = useState<Chat[]>(initialChats)
-  const [messages, setMessages] = useState(initialMessages)
+  const [messages, setMessages] = useState<Record<string, Message[]>>(initialMessages)
   const [activeChatId, setActiveChatId] = useState<string | null>(null)
-
-  useEffect(() => {
-    let alive = true
-    if (!session?.user) {
-      people.me.name = 'Профиль'
-      people.me.initials = 'П'
-      setChats((prev) => [...prev])
-      return () => { alive = false }
-    }
-    if (session.user.name) {
-      people.me.name = session.user.name
-      people.me.initials = session.user.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
-    }
-    fetch('/api/profile').then((r) => r.ok ? r.json() : null).then((data) => {
-      if (!alive || !data?.profile?.display_name) return
-      const displayName = String(data.profile.display_name)
-      people.me.name = displayName
-      people.me.initials = displayName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
-      setChats((prev) => [...prev])
-    }).catch(() => undefined)
-    return () => { alive = false }
-  }, [session?.user?.id, session?.user?.name])
+  const [chatsLoading, setChatsLoading] = useState(true)
   const [appearance, setAppearanceState] = useState<Appearance>({
-    theme: 'light',
-    accent: null,
-    motion: 'full',
-    wallpaperDim: 10,
-    wallpaperBlur: 0,
+    theme: 'light', accent: null, motion: 'full', wallpaperDim: 10, wallpaperBlur: 0,
   })
 
-  const setAppearance = useCallback(
-    (patch: Partial<Appearance>) =>
-      setAppearanceState((prev) => ({ ...prev, ...patch })),
-    [],
-  )
+  const setAppearance = useCallback((patch: Partial<Appearance>) => {
+    setAppearanceState((prev) => ({ ...prev, ...patch }))
+  }, [])
 
   const updateChat = useCallback((chatId: string, patch: Partial<Chat>) => {
-    setChats((prev) => prev.map((c) => (c.id === chatId ? { ...c, ...patch } : c)))
+    setChats((prev) => prev.map((chat) => chat.id === chatId ? { ...chat, ...patch } : chat))
   }, [])
 
-  const openChat = useCallback(
-    (id: string | null) => {
-      setActiveChatId(id)
-      if (id) updateChat(id, { unread: 0 })
-    },
-    [updateChat],
-  )
-
-  const patchMessage = useCallback(
-    (chatId: string, id: string, fn: (m: Message) => Message) => {
-      setMessages((prev) => ({
-        ...prev,
-        [chatId]: (prev[chatId] ?? []).map((m) => (m.id === id ? fn(m) : m)),
-      }))
-    },
-    [],
-  )
-
-  const sendMessage = useCallback(
-    (chatId: string, text: string, replyToId?: string) => {
-      const id = `local-${Date.now()}`
-      const message: Message = {
-        id,
-        authorId: ME_ID,
-        text,
-        time: nowTime(),
-        status: 'sending',
-        replyToId,
+  const fetchMessages = useCallback(async (chatId: string) => {
+    const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}/messages?limit=100`, { cache: 'no-store' })
+    if (!response.ok) throw new Error('Не удалось загрузить сообщения')
+    const data = await response.json() as { messages: (Message & { authorName?: string })[] }
+    const normalized = data.messages.map((message) => {
+      if (message.authorName && message.authorId !== userId) {
+        people[message.authorId] = { id: message.authorId, name: message.authorName, initials: initials(message.authorName), tone: 'accent', position: 'Пользователь' }
       }
-      setMessages((prev) => ({ ...prev, [chatId]: [...(prev[chatId] ?? []), message] }))
-      updateChat(chatId, { draft: undefined })
-      const steps: Message['status'][] = ['sent', 'delivered', 'read']
-      steps.forEach((status, i) => {
-        setTimeout(() => patchMessage(chatId, id, (m) => ({ ...m, status })), 500 + i * 900)
+      return { ...message, authorId: message.authorId === userId ? ME_ID : message.authorId }
+    })
+    setMessages((prev) => ({ ...prev, [chatId]: normalized }))
+  }, [userId])
+
+  const refreshChats = useCallback(async () => {
+    if (!userId) {
+      setChats([])
+      setMessages({})
+      setChatsLoading(false)
+      return
+    }
+    try {
+      const response = await fetch('/api/chats', { cache: 'no-store' })
+      if (!response.ok) throw new Error('Не удалось загрузить чаты')
+      const data = await response.json() as { chats: Array<Record<string, any>> }
+      const nextChats: Chat[] = data.chats.map((row) => {
+        const title = String(row.title || 'Переписка')
+        if (row.personId) {
+          people[String(row.personId)] = { id: String(row.personId), name: title, initials: initials(title), tone: 'accent', position: 'Пользователь' }
+        }
+        return {
+          id: String(row.id), kind: row.kind as Chat['kind'], title,
+          initials: initials(title), tone: row.kind === 'agent' || row.kind === 'saved' ? 'primary' : 'accent',
+          personId: row.personId ? String(row.personId) : undefined,
+          pinned: !!row.pinned, muted: !!row.muted, archived: !!row.archived,
+          unread: Number(row.unread || 0), members: Number(row.members || 0),
+          description: row.description || undefined,
+        }
       })
-    },
-    [patchMessage, updateChat],
-  )
+      setChats(nextChats)
+      setMessages((prev) => {
+        const next = { ...prev }
+        for (const row of data.chats) {
+          if (String(row.id) === activeChatId) continue
+          const last = row.last_message as (Message | null)
+          if (last) next[String(row.id)] = [{ ...last, authorId: last.authorId === userId ? ME_ID : last.authorId }]
+          else if (!next[String(row.id)]) next[String(row.id)] = []
+        }
+        return next
+      })
+    } catch (error) {
+      console.error('Chat refresh failed', error)
+    } finally {
+      setChatsLoading(false)
+    }
+  }, [userId, activeChatId])
+
+  useEffect(() => {
+    setChatsLoading(true)
+    setActiveChatId(null)
+    setMessages({})
+    void refreshChats()
+  }, [refreshChats])
+
+  useEffect(() => {
+    if (!userId) return
+    const timer = window.setInterval(() => {
+      void refreshChats()
+      if (activeChatId) void fetchMessages(activeChatId).catch(() => undefined)
+    }, 2500)
+    return () => window.clearInterval(timer)
+  }, [userId, activeChatId, refreshChats, fetchMessages])
+
+  const openChat = useCallback((id: string | null) => {
+    setActiveChatId(id)
+    if (!id) return
+    updateChat(id, { unread: 0 })
+    void fetchMessages(id).catch((error) => console.error(error))
+  }, [fetchMessages, updateChat])
+
+  const createChat = useCallback(async (peerId: string) => {
+    const response = await fetch('/api/chats', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'personal', memberIds: [peerId] }),
+    })
+    const data = await response.json()
+    if (!response.ok) throw new Error(data.error || 'Не удалось создать чат')
+    await refreshChats()
+    setActiveChatId(String(data.id))
+    await fetchMessages(String(data.id)).catch(() => undefined)
+  }, [fetchMessages, refreshChats])
+
+  const sendMessage = useCallback((chatId: string, text: string, replyToId?: string) => {
+    const tempId = `pending-${crypto.randomUUID()}`
+    const optimistic: Message = { id: tempId, authorId: ME_ID, text, time: nowTime(), status: 'sending', replyToId }
+    setMessages((prev) => ({ ...prev, [chatId]: [...(prev[chatId] ?? []), optimistic] }))
+    updateChat(chatId, { draft: undefined })
+    void (async () => {
+      try {
+        const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, replyToId }),
+        })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || 'Не удалось отправить сообщение')
+        const message = { ...data.message, authorId: ME_ID, status: 'sent' as const }
+        setMessages((prev) => ({ ...prev, [chatId]: (prev[chatId] ?? []).map((item) => item.id === tempId ? message : item) }))
+        void refreshChats()
+      } catch (error) {
+        console.error('Send message failed', error)
+        setMessages((prev) => ({ ...prev, [chatId]: (prev[chatId] ?? []).map((item) => item.id === tempId ? { ...item, status: 'error' } : item) }))
+      }
+    })()
+  }, [refreshChats, updateChat])
 
   const deleteMessages = useCallback((chatId: string, ids: string[]) => {
-    setMessages((prev) => ({
-      ...prev,
-      [chatId]: (prev[chatId] ?? []).filter((m) => !ids.includes(m.id)),
-    }))
+    void fetch(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
+      method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }),
+    }).then((response) => {
+      if (!response.ok) throw new Error('Не удалось удалить сообщения')
+      setMessages((prev) => ({ ...prev, [chatId]: (prev[chatId] ?? []).filter((message) => !ids.includes(message.id)) }))
+    }).catch((error) => console.error(error))
   }, [])
 
-  const togglePin = useCallback(
-    (chatId: string, id: string) => patchMessage(chatId, id, (m) => ({ ...m, pinned: !m.pinned })),
-    [patchMessage],
-  )
+  const togglePin = useCallback((chatId: string, id: string) => {
+    setMessages((prev) => ({ ...prev, [chatId]: (prev[chatId] ?? []).map((m) => m.id === id ? { ...m, pinned: !m.pinned } : m) }))
+  }, [])
 
-  const toggleReaction = useCallback(
-    (chatId: string, id: string, emoji: string) =>
-      patchMessage(chatId, id, (m) => {
+  const toggleReaction = useCallback((chatId: string, id: string, emoji: string) => {
+    setMessages((prev) => ({
+      ...prev,
+      [chatId]: (prev[chatId] ?? []).map((m) => {
+        if (m.id !== id) return m
         const reactions = [...(m.reactions ?? [])]
-        const idx = reactions.findIndex((r) => r.emoji === emoji)
-        if (idx === -1) reactions.push({ emoji, count: 1, mine: true })
+        const index = reactions.findIndex((r) => r.emoji === emoji)
+        if (index < 0) reactions.push({ emoji, count: 1, mine: true })
         else {
-          const r = reactions[idx]
-          const count = r.mine ? r.count - 1 : r.count + 1
-          if (count <= 0) reactions.splice(idx, 1)
-          else reactions[idx] = { ...r, count, mine: !r.mine }
+          const reaction = reactions[index]
+          const count = reaction.mine ? reaction.count - 1 : reaction.count + 1
+          if (count <= 0) reactions.splice(index, 1)
+          else reactions[index] = { ...reaction, count, mine: !reaction.mine }
         }
         return { ...m, reactions }
       }),
-    [patchMessage],
-  )
+    }))
+  }, [])
 
   useEffect(() => {
     const root = document.documentElement
@@ -169,9 +210,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const apply = () => {
       const systemDark = media.matches
       const { theme } = appearance
-      const resolved =
-        theme === 'auto' || theme === 'custom' ? (systemDark ? 'dark' : 'light') : theme
-      root.dataset.theme = resolved
+      root.dataset.theme = theme === 'auto' || theme === 'custom' ? (systemDark ? 'dark' : 'light') : theme
       root.dataset.motion = appearance.motion
       if (appearance.accent) {
         root.style.setProperty('--primary', appearance.accent)
@@ -186,33 +225,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => media.removeEventListener('change', apply)
   }, [appearance])
 
-  const totalUnread = useMemo(
-    () => chats.filter((c) => !c.archived && !c.muted).reduce((n, c) => n + c.unread, 0),
-    [chats],
-  )
-
+  const totalUnread = useMemo(() => chats.filter((chat) => !chat.archived && !chat.muted).reduce((sum, chat) => sum + chat.unread, 0), [chats])
   const value: AppState = {
-    tab,
-    setTab,
-    chats,
-    messages,
-    activeChatId,
-    openChat,
-    sendMessage,
-    deleteMessages,
-    togglePin,
-    toggleReaction,
-    updateChat,
-    appearance,
-    setAppearance,
-    totalUnread,
+    tab, setTab, chats, messages, activeChatId, chatsLoading, openChat, createChat,
+    sendMessage, deleteMessages, togglePin, toggleReaction, updateChat,
+    appearance, setAppearance, totalUnread,
   }
-
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }
 
 export function useApp() {
-  const ctx = useContext(AppContext)
-  if (!ctx) throw new Error('useApp must be used inside AppProvider')
-  return ctx
+  const context = useContext(AppContext)
+  if (!context) throw new Error('useApp must be used inside AppProvider')
+  return context
 }
