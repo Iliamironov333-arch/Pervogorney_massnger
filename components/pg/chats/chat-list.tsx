@@ -8,7 +8,6 @@ import type { Chat } from '@/lib/pg/types'
 import { useApp } from '../app-provider'
 import { BrandMark, IconButton } from '../ui'
 import { ChatRow } from './chat-row'
-import { StoriesBar } from './stories-bar'
 import { NewChatSheet } from './new-chat-sheet'
 
 const folders: { id: string; label: string; match: (c: Chat) => boolean }[] = [
@@ -21,7 +20,7 @@ const folders: { id: string; label: string; match: (c: Chat) => boolean }[] = [
 ]
 
 export function ChatList() {
-  const { chats, messages, activeChatId, openChat } = useApp()
+  const { chats, messages, activeChatId, openChat, chatsLoading } = useApp()
   const [folder, setFolder] = useState('all')
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
@@ -143,7 +142,7 @@ export function ChatList() {
       </header>
 
       <div className="no-scrollbar flex-1 overflow-y-auto px-3 pb-32 md:pb-6">
-        {!searching && !showArchive && folder === 'all' ? <StoriesBar /> : null}
+        
 
         <div className="glass glass-sheen overflow-hidden rounded-3xl">
           {!searching && !showArchive && folder === 'all' && archived.length > 0 ? (
@@ -167,7 +166,7 @@ export function ChatList() {
 
           {visible.length === 0 ? (
             <p className="px-6 py-12 text-center text-sm text-muted-foreground">
-              {query ? 'Ничего не найдено' : 'В этой папке пока нет переписок'}
+              {chatsLoading ? 'Загружаем ваши чаты…' : query ? 'Ничего не найдено' : 'Здесь пока нет переписок. Начните новый чат.'}
             </p>
           ) : (
             <ul>
