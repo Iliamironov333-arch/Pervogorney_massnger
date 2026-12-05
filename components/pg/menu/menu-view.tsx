@@ -1,11 +1,11 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ArrowLeft, ChevronRight, Info, Lock, Search, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Gem, Info, Lock, Search, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useApp } from '../app-provider'
 import { GlassCard, IconButton } from '../ui'
-import { menuCategories, type MenuCategory } from './menu-data'
+import { gamesStores, menuCategories, type MenuCategory, type ShopProduct } from './menu-data'
 
 export function MenuView() {
   const { chats, openChat, setTab } = useApp()
@@ -115,7 +115,7 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
         </div>
       </header>
 
-      {category.restricted ? (
+      {category.id === 'games' ? <GamesShopView /> : null}\n\n      {category.restricted ? (
         <GlassCard className="flex items-start gap-3 p-4 text-sm leading-relaxed">
           <Lock aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
           <p>Раздел доступен только уполномоченным лицам. Права доступа назначаются через систему ролей.</p>
@@ -139,7 +139,7 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
         </button>
       ) : null}
 
-      <GlassCard as="section" className="overflow-hidden">
+      {category.id !== 'games' ? <GlassCard as="section" className="overflow-hidden">
         <ul className="divide-y divide-border">
           {category.items.map((item) => (
             <li key={item}>
@@ -154,5 +154,74 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
         </ul>
       </GlassCard>
     </>
+  )
+}
+
+
+function GamesShopView() {
+  const [storeId, setStoreId] = useState('tolan')
+  const [search, setSearch] = useState('')
+  const selectedStore = gamesStores.find((store) => store.id === storeId) ?? gamesStores[0]
+  const catalog = selectedStore.sharedCatalog
+    ? gamesStores.find((store) => store.id === selectedStore.sharedCatalog)?.products ?? []
+    : selectedStore.products
+  const filtered = catalog.filter((product) =>
+    `${product.name} ${product.category}`.toLowerCase().includes(search.trim().toLowerCase()),
+  )
+  const groups = filtered.reduce<Record<string, ShopProduct[]>>((result, product) => {
+    ;(result[product.category] ??= []).push(product)
+    return result
+  }, {})
+
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="glass glass-sheen rounded-3xl p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Каталог товаров</p>
+            <h2 className="mt-1 text-xl font-bold">Магазины Games</h2>
+          </div>
+          <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary"><Gem className="size-5" /></span>
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">Все цены указаны в изумрудах. Выбери магазин, чтобы посмотреть его ассортимент.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {gamesStores.map((store) => {
+          const active = store.id === storeId
+          const count = store.sharedCatalog ? gamesStores.find((item) => item.id === store.sharedCatalog)?.products.length ?? 0 : store.products.length
+          return (
+            <button key={store.id} type="button" onClick={() => { setStoreId(store.id); setSearch('') }} aria-pressed={active}
+              className={cn('glass glass-sheen flex min-h-20 flex-col items-start justify-between rounded-2xl p-3 text-left transition active:scale-[0.98]', active && 'border-primary/50 bg-primary/10 shadow-md shadow-primary/10')}>
+              <span className="font-semibold">{store.name}</span>
+              <span className="text-xs text-muted-foreground">{count} товаров{store.sharedCatalog ? ' · общий каталог' : ''}</span>
+            </button>
+          )
+        })}
+      </div>
+      <div className="glass glass-sheen flex h-11 items-center gap-2 rounded-full px-4">
+        <Search aria-hidden className="size-4 text-muted-foreground" />
+        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Найти товар или категорию" aria-label="Поиск товаров" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+        {search ? <button type="button" onClick={() => setSearch('')} aria-label="Очистить поиск"><X className="size-4" /></button> : null}
+      </div>
+      <div className="flex items-center justify-between px-1">
+        <div><h3 className="text-lg font-bold">{selectedStore.name}</h3><p className="text-sm text-muted-foreground">{selectedStore.description}</p></div>
+        <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{filtered.length} позиций</span>
+      </div>
+      {filtered.length === 0 ? <div className="glass rounded-2xl p-5 text-center text-sm text-muted-foreground">Ничего не найдено</div> : Object.entries(groups).map(([group, products]) => (
+        <div key={group} className="flex flex-col gap-2">
+          <h4 className="px-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{group}</h4>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {products.map((product) => (
+              <article key={product.id} className="glass glass-sheen flex items-center gap-3 rounded-2xl p-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Gem className="size-4.5" /></span>
+                <div className="min-w-0 flex-1"><p className="font-semibold leading-snug">{product.name}</p><p className="mt-0.5 text-xs text-muted-foreground">{product.category}</p></div>
+                <span className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1.5 text-sm font-bold tabular-nums text-primary">{product.price}<Gem className="size-3.5" /></span>
+              </article>
+            ))}
+          </div>
+        </div>
+      ))}
+      <div className="glass rounded-2xl p-3 text-xs leading-relaxed text-muted-foreground">Это каталог и витрины. Оформление покупок и списание изумрудов здесь пока не подключены.</div>
+    </section>
   )
 }
