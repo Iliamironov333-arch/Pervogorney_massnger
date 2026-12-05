@@ -51,6 +51,9 @@ export interface MessageAttachment {
   format?: string
   name: string
   bytes: number
+  uploadedAt?: string
+  expiresAt?: string
+  expired?: boolean
 }
 
 export interface Message {
