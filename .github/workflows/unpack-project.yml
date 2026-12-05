@@ -1,0 +1,31 @@
+name: Unpack uploaded project
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/unpack-project.yml"
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Extract project archive
+        run: |
+          test -f project.zip
+          mkdir -p /tmp/pg-project
+          unzip -q -o project.zip -d /tmp/pg-project
+          cp -a /tmp/pg-project/. .
+          rm -rf /tmp/pg-project
+          rm project.zip
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract uploaded project archive"
+            git push
+          fi
