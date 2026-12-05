@@ -114,67 +114,39 @@ export function SettingsView() {
 
 function SectionBody({ id }: { id: SectionId }) {
   switch (id) {
-    case 'appearance':
-      return <AppearanceSettings />
-    case 'account':
-      return <AccountSettings />
-    case 'notifications':
-      return <NotificationSettings />
-    case 'privacy':
-      return <PrivacySettings />
-    case 'devices':
-      return <DevicesSettings />
-    case 'data':
-      return <DataSettings />
+    case 'appearance': return <AppearanceSettings />
+    case 'account': return <AccountSettings />
+    case 'notifications': return <NotificationSettings />
+    case 'privacy': return <PrivacySettings />
+    case 'devices': return <DevicesSettings />
+    case 'data': return <DataSettings />
     case 'language':
-      return (
-            {[
-              { name: 'iPhone 16 Pro', meta: 'Это устройство · в сети', icon: Smartphone, current: true },
-              { name: 'MacBook Air · Safari', meta: 'Москва · сегодня, 09:14', icon: Monitor },
-              { name: 'iPad · Первогорный', meta: 'Сочи · 2 дня назад', icon: Smartphone },
-            ].map((d) => (
-              <li key={d.name} className="flex items-center gap-3 px-4 py-3">
-                <d.icon aria-hidden className="size-5 text-primary" />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{d.name}</span>
-                  <span className="block text-xs text-muted-foreground">{d.meta}</span>
-                </span>
-                {d.current ? null : (
-                  <button type="button" className="rounded-full px-3 py-1 text-sm font-semibold text-destructive hover:bg-destructive/10">
-                    Завершить
-                  </button>
-                )}
-              </li>
-            ))}
-          </Group>
-          <Group>
-            <NavRow label="История входов" />
-          </Group>
-        </>
-      )
-    case 'data':
-      return <DataSettings />
-    case 'language':
-      return (
-        <Group>
-          <ChoiceRow label="Русский" selected />
-          <ChoiceRow label="Как на устройстве" />
-          <li className="px-4 py-3 text-sm text-muted-foreground">Другие языки появятся позже</li>
-        </Group>
-      )
+      return <Group><ChoiceRow label="Русский" selected /><ChoiceRow label="Как на устройстве" /><li className="px-4 py-3 text-sm text-muted-foreground">Другие языки появятся позже</li></Group>
     case 'about':
-      return (
-        <Group>
-          <li className="flex items-center justify-between px-4 py-3">
-            <span className="font-medium">Версия</span>
-            <span className="text-sm text-muted-foreground">1.0.0 · Этап 1</span>
-          </li>
-          {['Правила использования', 'Политика конфиденциальности', 'Поддержка', 'Сообщить об ошибке', 'История обновлений'].map((l) => (
-            <NavRow key={l} label={l} />
-          ))}
-        </Group>
-      )
+      return <Group>
+        <li className="flex items-center justify-between px-4 py-3"><span className="font-medium">Версия</span><span className="text-sm text-muted-foreground">1.1.0</span></li>
+        <li><NavRow label="Правила использования" /></li>
+        <li><a href="/privacy" className="flex items-center px-4 py-3.5 hover:bg-foreground/5"><span className="flex-1 font-medium">Политика конфиденциальности</span><ChevronRight className="size-4.5 text-muted-foreground" /></a></li>
+        <li><NavRow label="Поддержка" /></li>
+        <li><NavRow label="Сообщить об ошибке" /></li>
+        <li><NavRow label="История обновлений" /></li>
+      </Group>
   }
+}
+
+function DevicesSettings() {
+  const { data: session } = authClient.useSession()
+  return <>
+    <Group label="Активный сеанс">
+      <li className="flex items-center gap-3 px-4 py-4">
+        <Smartphone className="size-5 text-primary" />
+        <span className="min-w-0 flex-1"><span className="block font-medium">Это устройство</span><span className="block truncate text-xs text-muted-foreground">{session?.user?.email || 'Текущий аккаунт'} · текущий сеанс</span></span>
+        <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">Активен</span>
+      </li>
+    </Group>
+    <GlassCard className="p-4 text-sm leading-relaxed text-muted-foreground">Смена пароля в разделе «Аккаунт» завершает остальные сеансы. Здесь не показываются неподтверждённые или вымышленные устройства.</GlassCard>
+    <Group><li className="flex items-center justify-between gap-3 px-4 py-3"><span className="font-medium">Завершить текущий сеанс</span><button type="button" onClick={() => authClient.signOut()} className="rounded-full bg-destructive/10 px-3 py-2 text-sm text-destructive">Выйти</button></li></Group>
+  </>
 }
 
 function AccountSettings() {
