@@ -90,6 +90,7 @@ export function Composer({
         type: isImage ? 'image' : isAudio ? 'audio' : 'video',
         url: uploaded.secure_url,
         publicId: uploaded.public_id,
+        assetFolder: uploaded.asset_folder || signature.folder,
         resourceType,
         format: uploaded.format,
         name: file.name,
