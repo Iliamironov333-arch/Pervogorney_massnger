@@ -66,6 +66,7 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
       const resourceType = raw.resourceType
       const url = typeof raw.url === 'string' ? raw.url : ''
       const publicId = typeof raw.publicId === 'string' ? raw.publicId : ''
+      const assetFolder = typeof raw.assetFolder === 'string' ? raw.assetFolder : ''
       const name = typeof raw.name === 'string' ? raw.name.slice(0, 255) : 'Медиафайл'
       const bytes = Number(raw.bytes)
       let parsedUrl: URL | null = null
@@ -73,8 +74,9 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
       const expectedFolder = `pervogorny-messenger/${session.user.id}/`
       const allowedType = type === 'image' || type === 'video' || type === 'audio'
       const allowedResource = resourceType === 'image' || resourceType === 'video'
+      const ownsAsset = publicId.startsWith(expectedFolder) || assetFolder === expectedFolder.slice(0, -1)
       if (!allowedType || !allowedResource || !parsedUrl || parsedUrl.protocol !== 'https:' ||
-        parsedUrl.hostname !== 'res.cloudinary.com' || !publicId.startsWith(expectedFolder) ||
+        parsedUrl.hostname !== 'res.cloudinary.com' || !ownsAsset ||
         !parsedUrl.pathname.includes(`/${publicId}`) ||
         (type === 'image' && resourceType !== 'image') ||
         ((type === 'video' || type === 'audio') && resourceType !== 'video') ||
