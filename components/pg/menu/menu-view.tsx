@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ArrowLeft, ChevronRight, Gem, Info, Lock, Search, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Gem, Info, Lock, Search, X, BriefcaseBusiness, CheckCircle2, Plus, Waves, Crown, UserRound, ShieldCheck, Hammer, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useApp } from '../app-provider'
 import { GlassCard, IconButton } from '../ui'
@@ -118,6 +118,7 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
       {category.id === 'games' ? <GamesShopView /> : null}
       {category.id === 'leagues' ? <LeagueDirectory /> : null}
       {category.id === 'professions' ? <ProfessionsView /> : null}
+      {category.id === 'projects' ? <ProjectsView /> : null}
 
       {category.restricted ? (
         <GlassCard className="flex items-start gap-3 p-4 text-sm leading-relaxed">
@@ -136,7 +137,7 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
           Открыть чат с Agent
         </button>
       ) : null}
-      {category.id !== 'games' && category.id !== 'leagues' && category.id !== 'professions' ? (
+      {category.id !== 'games' && category.id !== 'leagues' && category.id !== 'professions' && category.id !== 'projects' ? (
         <GlassCard as="section" className="overflow-hidden">
           <ul className="divide-y divide-border">
             {category.items.map((item) => (
@@ -206,13 +207,77 @@ function RanksPage({ onBack }: { onBack: () => void }) {
   </section>
 }
 
+const professionInfo = [
+  { name: 'Разведчик', duties: 'Изучает территорию, ищет подходящие места, сообщает о находках и рисках.', income: 'Оплата за разведывательные задания и подтверждённые отчёты.', icon: Search },
+  { name: 'Охранник', duties: 'Следит за порядком, помогает сохранять имущество и сообщает владельцу о проблемах.', income: 'Оплата за дежурства и выполненные поручения.', icon: ShieldCheck },
+  { name: 'Строитель', duties: 'Создаёт, собирает и обслуживает комнаты, мебель и объекты проектов.', income: 'Оплата за строительные этапы и принятый результат.', icon: Hammer },
+  { name: 'Разнорабочий', duties: 'Помогает в разных направлениях, выполняет несколько типов поручений.', income: 'Оплата за каждую подтверждённую задачу; можно совмещать несколько профессий.', icon: BriefcaseBusiness },
+]
+
 function ProfessionsView() {
-  const professions = ['Разведчик', 'Охранник', 'Строитель', 'Разнорабочий']
-  const [selected, setSelected] = useState<string[]>([])
-  return <section className="glass glass-sheen rounded-3xl p-4">
-    <h2 className="text-lg font-bold">Выбор профессий</h2><p className="mt-1 text-sm text-muted-foreground">Можно выбрать сразу несколько профессий.</p>
-    <div className="mt-3 flex flex-col gap-2">{professions.map((profession) => <label key={profession} className="flex cursor-pointer items-center gap-3 rounded-2xl border border-border/70 bg-background/20 px-3 py-3"><input type="checkbox" checked={selected.includes(profession)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, profession] : current.filter((item) => item !== profession))} className="size-4 accent-primary" /><span className="font-medium">{profession}</span></label>)}</div>
-    <p className="mt-3 text-xs text-muted-foreground">Выбрано: {selected.length ? selected.join(', ') : 'пока ничего'}</p>
+  const [current, setCurrent] = useState<string[]>(['Разнорабочий'])
+  const [chosen, setChosen] = useState<string[]>(['Разнорабочий'])
+  const [confirm, setConfirm] = useState(false)
+  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(false)
+  const toggle = (name: string) => setChosen((items) => items.includes(name) ? items.filter((item) => item !== name) : [...items, name])
+  async function submit() {
+    setBusy(true); setStatus('')
+    try {
+      const response = await fetch('/api/company-requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'profession_change', payload: { professions: chosen } }) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось отправить заявку')
+      setCurrent(chosen); setConfirm(false); setStatus('Заявка отправлена владельцу на рассмотрение.')
+    } catch (error) { setStatus(error instanceof Error ? error.message : 'Ошибка отправки') }
+    finally { setBusy(false) }
+  }
+  return <section className="flex flex-col gap-3">
+    <div className="glass glass-sheen rounded-3xl p-4">
+      <div className="flex items-center justify-between gap-2"><div><p className="text-xs uppercase tracking-wider text-muted-foreground">Моя профессия</p><h2 className="mt-1 text-xl font-bold">Разнорабочий</h2></div><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">По умолчанию</span></div>
+      <p className="mt-2 text-sm text-muted-foreground">Новый сотрудник начинает как разнорабочий. В этой профессии разрешено совмещать несколько направлений.</p>
+      <div className="mt-3 flex flex-wrap gap-2">{current.map((name) => <span key={name} className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">{name} · выбрано</span>)}</div>
+      <div className="mt-4 flex flex-col gap-2">{professionInfo.map((p) => <button key={p.name} type="button" onClick={() => toggle(p.name)} className={cn('flex items-center gap-3 rounded-2xl border p-3 text-left transition',chosen.includes(p.name)?'border-primary/40 bg-primary/10':'border-border/70 bg-background/20')}><span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><p.icon className="size-5"/></span><span className="min-w-0 flex-1"><span className="block font-semibold">{p.name}</span><span className="block text-xs text-muted-foreground">{p.name === 'Разнорабочий' ? 'Можно совместить с другими профессиями' : 'Выбрать направление'}</span></span>{chosen.includes(p.name)?<span className="text-xs font-bold text-primary">Выбрано</span>:<span className="text-xs text-muted-foreground">Выбрать</span>}</button>)}</div>
+      <button type="button" disabled={!chosen.length || (chosen.length===current.length && chosen.every((p)=>current.includes(p)))} onClick={()=>setConfirm(true)} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-foreground disabled:opacity-40"><CheckCircle2 className="size-4"/>Выбрать профессию</button>
+      {status?<p className="mt-3 rounded-xl bg-primary/10 p-3 text-sm text-primary">{status}</p>:null}
+    </div>
+    {professionInfo.map((p) => <article key={p.name} className="glass glass-sheen rounded-3xl p-4"><div className="flex items-center gap-3"><span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><p.icon className="size-5"/></span><h3 className="font-bold">{p.name}</h3></div><p className="mt-3 text-sm leading-relaxed"><b>Обязанности:</b> {p.duties}</p><p className="mt-2 text-sm leading-relaxed"><b>Доход:</b> {p.income}</p></article>)}
+    <div className="glass rounded-2xl p-4"><h3 className="font-semibold">Профессиональный профиль</h3><p className="mt-1 text-sm text-muted-foreground">Здесь будут отображаться стаж, выполненные поручения, рейтинг и история назначений.</p><div className="mt-3 grid grid-cols-3 gap-2">{[['Стаж','—'],['Задания','0'],['Рейтинг','—']].map(([label,value])=><div key={label} className="rounded-xl bg-foreground/5 p-2 text-center"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-bold">{value}</p></div>)}</div></div>
+    {confirm?<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/45 p-4"><div className="glass-strong glass-sheen w-full max-w-sm rounded-3xl p-5 shadow-2xl"><h3 className="text-lg font-bold">Подтвердить изменение?</h3><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Вы уверены, что хотите подтвердить и отправить заявку владельцу на изменение профессии?</p><p className="mt-3 rounded-xl bg-primary/10 p-3 text-sm font-semibold text-primary">{chosen.join(', ')}</p><div className="mt-4 grid grid-cols-2 gap-2"><button type="button" onClick={()=>setConfirm(false)} className="rounded-full border border-border px-3 py-3 text-sm font-semibold">Отмена</button><button type="button" disabled={busy} onClick={()=>void submit()} className="rounded-full bg-primary px-3 py-3 text-sm font-semibold text-primary-foreground">{busy?'Отправка…':'Да, отправить'}</button></div></div></div>:null}
+  </section>
+}
+
+const rooms = [
+  { id:'boss', name:'Комната босса', hammocks:2, tables:2, aromas:2, icon:Crown, items:['Гамак босса и команды ×2','Столик ×2','Еловый аромат ×2'] },
+  { id:'common', name:'Общая комната сотрудников', hammocks:1, tables:1, aromas:1, icon:Users, items:['Общий гамак','Столик','Еловый аромат'] },
+  { id:'spa', name:'Комната SPA', hammocks:1, tables:1, aromas:1, icon:Waves, items:['Гамак SPA','Большой стол','Еловый аромат'] },
+  { id:'butler', name:'Комната дворецкого', hammocks:1, tables:1, aromas:1, icon:UserRound, items:['Гамак дворецкого','Столик','Еловый аромат'] },
+]
+
+function ProjectsView() {
+  const [activeRoom,setActiveRoom]=useState('boss')
+  const [customItem,setCustomItem]=useState('')
+  const [kind,setKind]=useState('existing')
+  const [selected,setSelected]=useState('Еловый аромат')
+  const [roomProposal,setRoomProposal]=useState('')
+  const [notice,setNotice]=useState('')
+  const [confirm,setConfirm]=useState(false)
+  const [busy,setBusy]=useState(false)
+  const room=rooms.find((r)=>r.id===activeRoom)??rooms[0]
+  async function send(type:string,payload:Record<string,unknown>){
+    setBusy(true);setNotice('')
+    try{const response=await fetch('/api/company-requests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type,payload})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Не удалось отправить заявку');setNotice('Предложение отправлено владельцу.');setConfirm(false);setCustomItem('');setRoomProposal('')}
+    catch(e){setNotice(e instanceof Error?e.message:'Ошибка отправки')}finally{setBusy(false)}
+  }
+  return <section className="flex flex-col gap-3">
+    <div className="glass glass-sheen rounded-3xl p-4"><p className="text-xs uppercase tracking-wider text-muted-foreground">Проект · зона отдыха</p><h2 className="mt-1 text-xl font-bold">Снежный отель и комнаты</h2><p className="mt-2 text-sm text-muted-foreground">Все четыре комнаты отмечены как полностью реализованные.</p><div className="mt-3 flex items-center justify-between"><span className="text-sm font-semibold">Общая реализация</span><span className="font-bold text-primary">100%</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-foreground/10"><div className="h-full w-full rounded-full bg-primary"/></div></div>
+    <div className="grid grid-cols-2 gap-2">{rooms.map((r)=> <button key={r.id} type="button" onClick={()=>setActiveRoom(r.id)} className={cn('glass glass-sheen rounded-2xl p-3 text-left',activeRoom===r.id&&'border-primary/40 bg-primary/10')}><span className="flex items-center gap-2"><r.icon className="size-4 text-primary"/><b className="text-sm">{r.name}</b></span><span className="mt-2 block text-xs text-muted-foreground">{r.items.length} позиций</span><span className="mt-2 block text-sm font-bold text-primary">100% готово</span></button>)}</div>
+    <article className="glass glass-sheen rounded-3xl p-4"><div className="flex items-center justify-between gap-2"><div><h3 className="text-lg font-bold">{room.name}</h3><p className="text-xs text-muted-foreground">Игроков сейчас: данные о размещении подключим отдельно</p></div><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">100%</span></div><div className="mt-3 grid grid-cols-2 gap-2">{[['Гамаки',room.hammocks],['Столики',room.tables],['Еловый аромат',room.aromas],['Сундуки',1]].map(([label,count])=><div key={String(label)} className="rounded-xl bg-foreground/5 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-lg font-bold">{count} шт.</p></div>)}</div><div className="mt-3 flex flex-wrap gap-2">{room.items.map((item)=> <span key={item} className="rounded-full border border-border/70 px-3 py-1.5 text-xs">{item}</span>)}</div>
+      <button type="button" onClick={()=>{setKind('existing');setConfirm(true)}} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-foreground"><Plus className="size-4"/>Предложить добавить предмет</button>
+      <button type="button" onClick={()=>{setRoomProposal('');setConfirm(true);setKind('room')}} className="mt-2 flex h-11 w-full items-center justify-center rounded-full border border-primary/25 text-sm font-semibold text-primary">Предложить добавить комнату</button>
+    </article>
+    {notice?<p className="rounded-2xl bg-primary/10 p-3 text-sm text-primary">{notice}</p>:null}
+    {confirm?<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/45 p-4"><div className="glass-strong glass-sheen max-h-[85vh] w-full max-w-sm overflow-y-auto rounded-3xl p-5 shadow-2xl"><h3 className="text-lg font-bold">{kind==='room'?'Предложить новую комнату':'Предложить предмет'}</h3>{kind==='room'?<input value={roomProposal} onChange={(e)=>setRoomProposal(e.target.value)} placeholder="Название новой комнаты" className="mt-3 w-full rounded-xl bg-foreground/5 p-3 text-sm outline-none"/>:<><p className="mt-2 text-sm text-muted-foreground">Комната: {room.name}</p><div className="mt-3 flex flex-col gap-2">{['Еловый аромат','Гамак','Столик','Сундук'].map((item)=><label key={item} className="flex items-center gap-2 rounded-xl bg-foreground/5 p-3 text-sm"><input type="radio" checked={selected===item} onChange={()=>setSelected(item)} />{item}</label>)}</div><label className="mt-3 flex items-center gap-2 text-sm"><input type="radio" checked={kind==='new'} onChange={()=>setKind('new')}/>Предложить совершенно новый предмет</label>{kind==='new'?<input value={customItem} onChange={(e)=>setCustomItem(e.target.value)} placeholder="Название нового предмета" className="mt-3 w-full rounded-xl bg-foreground/5 p-3 text-sm outline-none"/>:null}<label className="mt-3 block text-xs text-muted-foreground">Или впишите свой предмет<input value={customItem} onChange={(e)=>setCustomItem(e.target.value)} placeholder="Название предмета" className="mt-2 w-full rounded-xl bg-foreground/5 p-3 text-sm outline-none"/></label></>}
+      <div className="mt-4 grid grid-cols-2 gap-2"><button type="button" onClick={()=>setConfirm(false)} className="rounded-full border border-border px-3 py-3 text-sm font-semibold">Отмена</button><button type="button" disabled={busy||(kind==='room'&&!roomProposal.trim())||(kind!=='room'&&kind==='new'&&!customItem.trim())} onClick={()=>void send(kind==='room'?'project_room':'project_item',kind==='room'?{name:roomProposal}:{room:room.name,item:customItem.trim()||selected,newItem:kind==='new'})} className="rounded-full bg-primary px-3 py-3 text-sm font-semibold text-primary-foreground">{busy?'Отправка…':'Отправить предложение'}</button></div></div></div>:null}
   </section>
 }
 

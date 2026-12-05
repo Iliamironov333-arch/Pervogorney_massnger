@@ -45,12 +45,23 @@ export async function POST(request: Request) {
   const { data: session } = await auth.getSession()
   if (!session?.user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
   try {
-    const body = await request.json() as { kind?: unknown; memberIds?: unknown }
+    const body = await request.json() as { kind?: unknown; memberIds?: unknown; title?: unknown }
     const ids = Array.isArray(body.memberIds) ? [...new Set(body.memberIds.filter((v): v is string => typeof v==='string' && v.length>0 && v.length<100))] : []
-    if (body.kind!=='personal' || ids.length!==1) return Response.json({ error:'Можно создать личную переписку с одним зарегистрированным пользователем' },{status:400})
+    const sql=database()
+    if (body.kind === 'group') {
+      if (ids.length < 2 || ids.length > 50) return Response.json({error:'Для группы выберите от 2 до 50 участников'},{status:400})
+      const valid = await sql`SELECT id::text AS id FROM neon_auth."user" WHERE id::text = ANY(${ids}) AND COALESCE(banned,false)=false`
+      if (valid.length !== ids.length) return Response.json({error:'Один или несколько участников не найдены'},{status:404})
+      const title = typeof body.title === 'string' ? body.title.trim().slice(0,80) : ''
+      const created = await sql`INSERT INTO messenger.chats(kind,title,created_by) VALUES('group',${title || 'Новая группа'},${session.user.id}) RETURNING id::text AS id`
+      const chatId = created[0].id as string
+      await sql`INSERT INTO messenger.chat_members(chat_id,user_id,role) VALUES(${chatId}::uuid,${session.user.id},'owner') ON CONFLICT DO NOTHING`
+      for (const memberId of ids) await sql`INSERT INTO messenger.chat_members(chat_id,user_id,role) VALUES(${chatId}::uuid,${memberId},'member') ON CONFLICT DO NOTHING`
+      return Response.json({id:chatId,existing:false},{status:201})
+    }
+    if (body.kind!=='personal' || ids.length!==1) return Response.json({ error:'Выберите одного пользователя для личной переписки' },{status:400})
     const peerId=ids[0]
     if(peerId===session.user.id) return Response.json({error:'Для заметок используйте Избранное'},{status:400})
-    const sql=database()
     const peer=await sql`SELECT id FROM neon_auth."user" WHERE id::text=${peerId} AND COALESCE(banned,false)=false LIMIT 1`
     if(!peer.length) return Response.json({error:'Пользователь не найден'},{status:404})
     const existing=await sql`SELECT c.id::text AS id FROM messenger.chats c WHERE c.kind='personal' AND EXISTS(SELECT 1 FROM messenger.chat_members a WHERE a.chat_id=c.id AND a.user_id=${session.user.id}) AND EXISTS(SELECT 1 FROM messenger.chat_members b WHERE b.chat_id=c.id AND b.user_id=${peerId}) AND (SELECT count(*) FROM messenger.chat_members x WHERE x.chat_id=c.id)=2 LIMIT 1`
