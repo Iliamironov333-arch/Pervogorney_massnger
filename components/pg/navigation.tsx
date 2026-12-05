@@ -1,11 +1,13 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { LayoutGrid, MessageCircle, Settings, UserRound, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { TabId } from '@/lib/pg/types'
 import { useApp } from './app-provider'
 import { Avatar, Badge, BrandMark } from './ui'
 import { people } from '@/lib/pg/data'
+import { authClient } from '@/lib/auth/client'
 
 export const tabs: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: 'chats', label: 'Чаты', icon: MessageCircle },
@@ -62,7 +64,22 @@ export function BottomBar({ hidden }: { hidden?: boolean }) {
 
 export function SideRail() {
   const { tab, setTab, totalUnread } = useApp()
+  const { data: session } = authClient.useSession()
   const me = people.me
+  const [accountName, setAccountName] = useState(session?.user?.name || 'Профиль')
+
+  useEffect(() => {
+    if (session?.user?.name) setAccountName(session.user.name)
+    if (!session?.user?.id) return
+    fetch('/api/profile', { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => {
+        if (data?.profile?.display_name) setAccountName(data.profile.display_name)
+      })
+      .catch(() => undefined)
+  }, [session?.user?.id, session?.user?.name])
+
+  const accountInitials = accountName.split(/\\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase() || 'П'
   return (
     <nav
       aria-label="Основная навигация"
@@ -106,9 +123,9 @@ export function SideRail() {
         className="mt-auto flex items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-foreground/6"
         aria-label="Открыть профиль"
       >
-        <Avatar initials={me.initials} tone={me.tone} size={40} online className="mx-auto xl:mx-0" />
+        <Avatar initials={accountInitials} tone={me.tone} size={40} online className="mx-auto xl:mx-0" />
         <span className="hidden min-w-0 xl:block">
-          <span className="block truncate text-sm font-semibold">{me.name}</span>
+          <span className="block truncate text-sm font-semibold">{accountName}</span>
           <span className="block truncate text-xs text-muted-foreground">{me.position}</span>
         </span>
       </button>
