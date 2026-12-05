@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   Bell,
@@ -19,7 +19,6 @@ import {
 import { cn } from '@/lib/utils'
 import type { MotionMode, ThemeId } from '@/lib/pg/types'
 import { people } from '@/lib/pg/data'
-import { authClient } from '@/lib/auth/client'
 import { useApp } from '../app-provider'
 import { Avatar, GlassCard, IconButton, SectionLabel, Switch } from '../ui'
 
@@ -37,17 +36,8 @@ const sections: { id: SectionId; title: string; icon: LucideIcon; hint: string }
 ]
 
 export function SettingsView() {
-  const { data: session } = authClient.useSession()
-  const [accountName, setAccountName] = useState(session?.user?.name || 'Профиль')
   const [active, setActive] = useState<SectionId | null>(null)
   const current = sections.find((s) => s.id === active)
-
-  useEffect(() => {
-    if (session?.user?.name) setAccountName(session.user.name)
-    fetch('/api/profile').then((r) => r.ok ? r.json() : null).then((data) => {
-      if (data?.profile?.display_name) setAccountName(data.profile.display_name)
-    }).catch(() => undefined)
-  }, [session?.user?.id, session?.user?.name])
 
   return (
     <div className="flex h-full">
@@ -59,10 +49,10 @@ export function SettingsView() {
       >
         <h1 className="font-display px-1 pb-4 text-3xl font-bold tracking-tight">Настройки</h1>
         <GlassCard className="mb-4 flex items-center gap-3 p-4">
-          <Avatar initials={(accountName || 'П').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()} tone={people.me.tone} size={52} online />
+          <Avatar initials={people.me.initials} tone={people.me.tone} size={52} online />
           <div className="min-w-0">
-            <p className="truncate font-semibold">{accountName}</p>
-            <p className="text-sm text-muted-foreground">{session?.user?.email || 'Ваш аккаунт'}</p>
+            <p className="truncate font-semibold">{people.me.name}</p>
+            <p className="text-sm text-muted-foreground">@gorin · {people.me.position}</p>
           </div>
         </GlassCard>
         <GlassCard className="overflow-hidden">
@@ -120,14 +110,44 @@ function SectionBody({ id }: { id: SectionId }) {
       return <AppearanceSettings />
     case 'account':
       return (
-        <AccountSettings />
+        <Group>
+          {['Имя', 'Фамилия', 'Аватар', 'Описание', 'Управление аккаунтом', 'Управление сеансами', 'Изменить пароль'].map((l) => (
+            <NavRow key={l} label={l} />
+          ))}
+        </Group>
       )
     case 'notifications':
       return <NotificationSettings />
     case 'privacy':
       return <PrivacySettings />
     case 'devices':
-      return <DevicesSettings />
+      return (
+        <>
+          <Group label="Активные устройства">
+            {[
+              { name: 'iPhone 16 Pro', meta: 'Это устройство · в сети', icon: Smartphone, current: true },
+              { name: 'MacBook Air · Safari', meta: 'Москва · сегодня, 09:14', icon: Monitor },
+              { name: 'iPad · Первогорный', meta: 'Сочи · 2 дня назад', icon: Smartphone },
+            ].map((d) => (
+              <li key={d.name} className="flex items-center gap-3 px-4 py-3">
+                <d.icon aria-hidden className="size-5 text-primary" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{d.name}</span>
+                  <span className="block text-xs text-muted-foreground">{d.meta}</span>
+                </span>
+                {d.current ? null : (
+                  <button type="button" className="rounded-full px-3 py-1 text-sm font-semibold text-destructive hover:bg-destructive/10">
+                    Завершить
+                  </button>
+                )}
+              </li>
+            ))}
+          </Group>
+          <Group>
+            <NavRow label="История входов" />
+          </Group>
+        </>
+      )
     case 'data':
       return <DataSettings />
     case 'language':
@@ -139,185 +159,286 @@ function SectionBody({ id }: { id: SectionId }) {
         </Group>
       )
     case 'about':
-      return <AboutSettings />
-
-function AccountSettings() {
-  const { data: session } = authClient.useSession()
-  const [name, setName] = useState(session?.user?.name ?? '')
-  const [description, setDescription] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
-  const [currentPassword, setCurrentPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [repeatNewPassword, setRepeatNewPassword] = useState('')
-  const [passwordMessage, setPasswordMessage] = useState('')
-
-  useEffect(() => {
-    if (session?.user?.name && !name) setName(session.user.name)
-    fetch('/api/profile').then((r) => r.ok ? r.json() : null).then((data) => {
-      if (data?.profile) {
-        setName(data.profile.display_name || session?.user?.name || '')
-        setDescription(data.profile.status_text || '')
-      }
-    }).catch(() => undefined)
-  }, [session?.user?.id])
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setBusy(true)
-    setMessage('')
-    setError('')
-    try {
-      const response = await fetch('/api/profile', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ displayName: name, statusText: description }),
-      })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Не удалось сохранить профиль')
-      try { await authClient.updateUser({ name: name.trim() }) } catch { /* The profile record remains the display source. */ }
-      setMessage('Изменения сохранены')
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Ошибка сохранения')
-    } finally {
-      setBusy(false)
-    }
+      return (
+        <Group>
+          <li className="flex items-center justify-between px-4 py-3">
+            <span className="font-medium">Версия</span>
+            <span className="text-sm text-muted-foreground">1.0.0 · Этап 1</span>
+          </li>
+          {['Правила использования', 'Политика конфиденциальности', 'Поддержка', 'Сообщить об ошибке', 'История обновлений'].map((l) => (
+            <NavRow key={l} label={l} />
+          ))}
+        </Group>
+      )
   }
-
-  async function changePassword(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setPasswordMessage('')
-    setError('')
-    if (newPassword.length < 8) { setError('Новый пароль должен содержать не менее 8 символов'); return }
-    if (newPassword !== repeatNewPassword) { setError('Новые пароли не совпадают'); return }
-    setBusy(true)
-    try {
-      await authClient.changePassword({ currentPassword, newPassword, revokeOtherSessions: true })
-      setCurrentPassword(''); setNewPassword(''); setRepeatNewPassword('')
-      setPasswordMessage('Пароль изменён. Другие сеансы завершены.')
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось изменить пароль')
-    } finally { setBusy(false) }
-  }
-
-  return (
-    <>
-      <Group label="Личные данные">
-        <li className="px-4 py-4">
-          <form onSubmit={save} className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Имя и фамилия
-              <input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className="h-11 rounded-xl border border-border bg-background/60 px-3 outline-none focus:ring-2 focus:ring-ring" placeholder="Как вас показывать в мессенджере" />
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Описание профиля
-              <textarea maxLength={240} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="resize-y rounded-xl border border-border bg-background/60 px-3 py-2 outline-none focus:ring-2 focus:ring-ring" placeholder="Расскажите немного о себе" />
-              <span className="text-right text-xs text-muted-foreground">{description.length}/240</span>
-            </label>
-            <div className="text-xs text-muted-foreground">Электронная почта аккаунта: {session?.user?.email || 'Не указана'}</div>
-            {message && <p role="status" className="rounded-xl bg-primary/10 px-3 py-2 text-sm text-primary">{message}</p>}
-            {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
-            <button disabled={busy} className="h-11 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60">{busy ? 'Сохраняем…' : 'Сохранить изменения'}</button>
-          </form>
-        </li>
-      </Group>
-      <Group label="Изменить пароль">
-        <li className="px-4 py-4">
-          <form onSubmit={changePassword} className="flex flex-col gap-3">
-            <input required type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="Текущий пароль" className="h-11 rounded-xl border border-border bg-background/60 px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
-            <input required minLength={8} maxLength={128} type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Новый пароль (от 8 символов)" className="h-11 rounded-xl border border-border bg-background/60 px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
-            <input required minLength={8} maxLength={128} type="password" autoComplete="new-password" value={repeatNewPassword} onChange={(e) => setRepeatNewPassword(e.target.value)} placeholder="Повторите новый пароль" className="h-11 rounded-xl border border-border bg-background/60 px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
-            {passwordMessage && <p role="status" className="rounded-xl bg-primary/10 px-3 py-2 text-sm text-primary">{passwordMessage}</p>}
-            <button disabled={busy} className="h-11 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60">{busy ? 'Сохраняем…' : 'Изменить пароль'}</button>
-          </form>
-        </li>
-      </Group>
-      <Group label="Безопасность">
-        <li className="px-4 py-3 text-sm text-muted-foreground">Телефон можно будет добавить позже. При смене пароля остальные активные сеансы завершаются.</li>
-        <li className="flex items-center justify-between gap-3 px-4 py-3">
-          <span><span className="block font-medium">Управление аккаунтом</span><span className="text-xs text-muted-foreground">Завершить текущий вход</span></span>
-          <button type="button" onClick={() => authClient.signOut()} className="rounded-full bg-destructive/10 px-3 py-2 text-sm font-semibold text-destructive">Выйти</button>
-        </li>
-      </Group>
-    </>
-  )
 }
 
-function DevicesSettings() {
-  const { data: session } = authClient.useSession()
+const themes: { id: ThemeId; label: string; swatch: string }[] = [
+  { id: 'light', label: 'Светлая', swatch: 'bg-[url(/images/wall-day.png)]' },
+  { id: 'dark', label: 'Тёмная', swatch: 'bg-[url(/images/wall-night.png)]' },
+  { id: 'auto', label: 'Авто', swatch: 'bg-[linear-gradient(135deg,var(--background)_50%,var(--foreground)_50%)]' },
+  { id: 'brand', label: 'Фирменная', swatch: 'bg-[url(/images/wall-day.png)]' },
+  { id: 'winter', label: 'Зимняя', swatch: 'bg-[url(/images/wall-winter.png)]' },
+  { id: 'newyear', label: 'Новогодняя', swatch: 'bg-[url(/images/wall-newyear.png)]' },
+]
+
+const accents: { label: string; value: string | null }[] = [
+  { label: 'Ледниковый', value: null },
+  { label: 'Хвоя', value: 'oklch(0.58 0.13 160)' },
+  { label: 'Закат', value: 'oklch(0.66 0.17 45)' },
+  { label: 'Брусника', value: 'oklch(0.56 0.19 15)' },
+  { label: 'Графит', value: 'oklch(0.4 0.02 260)' },
+]
+
+const motions: { id: MotionMode; label: string }[] = [
+  { id: 'full', label: 'Полные' },
+  { id: 'moderate', label: 'Умеренные' },
+  { id: 'minimal', label: 'Минимальные' },
+]
+
+function AppearanceSettings() {
+  const { appearance, setAppearance } = useApp()
   return (
     <>
-      <Group label="Активный сеанс">
-        <li className="flex items-center gap-3 px-4 py-4">
-          <Smartphone className="size-5 text-primary" />
-          <span className="min-w-0 flex-1">
-            <span className="block font-medium">Это устройство</span>
-            <span className="block truncate text-xs text-muted-foreground">{session?.user?.email || 'Текущий аккаунт'} · текущий сеанс</span>
-          </span>
-          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">Активен</span>
-        </li>
-      </Group>
-      <GlassCard className="p-4 text-sm leading-relaxed text-muted-foreground">
-        Здесь отображается только подтверждённый текущий сеанс. Список других устройств и удалённое завершение сеансов подключим через серверный API управления сессиями — вымышленные устройства не показываем.
-      </GlassCard>
-      <Group>
-        <li className="flex items-center justify-between gap-3 px-4 py-3">
-          <span className="font-medium">Завершить текущий сеанс</span>
-          <button type="button" onClick={() => authClient.signOut()} className="rounded-full bg-destructive/10 px-3 py-2 text-sm font-semibold text-destructive">Выйти</button>
-        </li>
-      </Group>
-    </>
-  )
-}
-
-function AboutSettings() {
-  const [document, setDocument] = useState<'privacy' | 'rules' | null>(null)
-  if (document === 'privacy') return (
-    <div className="flex flex-col gap-4">
-      <button type="button" onClick={() => setDocument(null)} className="self-start rounded-full px-3 py-2 text-sm text-primary hover:bg-primary/10">← Назад</button>
-      <GlassCard className="space-y-4 p-5 text-sm leading-relaxed">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">Первогорный · официальный документ</p>
-          <h3 className="mt-2 font-display text-xl font-bold">Политика конфиденциальности</h3>
-          <p className="mt-1 text-xs text-muted-foreground">Редакция от 5 декабря 2026 года</p>
+      <div>
+        <SectionLabel>Тема</SectionLabel>
+        <div role="radiogroup" aria-label="Тема" className="grid grid-cols-3 gap-3">
+          {themes.map((t) => {
+            const selected = appearance.theme === t.id
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setAppearance({ theme: t.id })}
+                className={cn(
+                  'glass flex flex-col gap-2 rounded-3xl p-2 text-sm font-medium transition active:scale-95',
+                  selected && 'ring-2 ring-primary',
+                )}
+              >
+                <span className={cn('relative aspect-[4/3] w-full rounded-2xl bg-cover bg-center', t.swatch)}>
+                  {selected ? (
+                    <span className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <Check aria-hidden className="size-3.5" strokeWidth={3} />
+                    </span>
+                  ) : null}
+                </span>
+                {t.label}
+              </button>
+            )
+          })}
         </div>
-        <p><b>1. Общие положения.</b> Настоящая Политика описывает, какие данные обрабатывает мессенджер «Первогорный», для каких целей и какими способами они защищаются. Используя сервис, пользователь подтверждает, что ознакомился с документом. Политика применяется к сайту, приложениям и связанным функциям мессенджера.</p>
-        <p><b>2. Какие данные обрабатываются.</b> Сервис может обрабатывать имя профиля, описание, адрес электронной почты, идентификатор аккаунта, аватар, настройки, сведения о сеансах, сообщения, вложения, реакции, данные чатов и технические журналы, необходимые для работы и защиты сервиса. Телефонный номер обрабатывается только после добровольного добавления соответствующей функции и подтверждения пользователем.</p>
-        <p><b>3. Цели обработки.</b> Данные используются для регистрации и входа, отображения профиля, доставки сообщений, синхронизации чатов, настройки интерфейса, предотвращения злоупотреблений, восстановления доступа, обеспечения безопасности и улучшения стабильности сервиса.</p>
-        <p><b>4. Сообщения и содержимое чатов.</b> Сообщения и файлы обрабатываются для передачи адресатам, хранения истории и отображения на устройствах участников. Пользователю следует учитывать, что участники чата могут сохранять, пересылать или делать копии полученного содержимого. Не отправляйте через сервис пароли, платёжные реквизиты и иные секреты.</p>
-        <p><b>5. Основания и минимизация.</b> Сервис стремится собирать только сведения, необходимые для заявленных функций. Обязательные данные ограничиваются теми, без которых невозможно создать аккаунт или обеспечить выбранный способ входа. Дополнительные сведения профиля предоставляются добровольно.</p>
-        <p><b>6. Хранение и защита.</b> Данные хранятся в инфраструктуре базы данных и серверных сервисов, используемых мессенджером. Применяются меры контроля доступа, защищённые соединения, разграничение серверных секретов и проверка прав пользователя. Ни одна система передачи или хранения данных не может гарантировать абсолютную безопасность.</p>
-        <p><b>7. Передача поставщикам инфраструктуры.</b> Для работы сервиса могут привлекаться поставщики хостинга, базы данных, доставки электронной почты и защиты трафика. Им передаются только данные, необходимые для предоставления соответствующей технической услуги. Сервис не продаёт персональные данные пользователей.</p>
-        <p><b>8. Доступ и исправление.</b> Пользователь может просматривать и изменять доступные сведения профиля в настройках. Запросы на исправление или удаление данных, которые нельзя изменить самостоятельно, направляются администрации через официальный канал поддержки.</p>
-        <p><b>9. Сроки хранения.</b> Данные хранятся столько, сколько необходимо для работы аккаунта, выполнения функций сервиса, обеспечения безопасности и разрешения спорных ситуаций. После прекращения использования сервиса отдельные технические записи могут сохраняться ограниченное время, если это необходимо для защиты системы или исполнения обязательных требований.</p>
-        <p><b>10. Несовершеннолетние пользователи.</b> Сервис предназначен для безопасного общения в рамках целей мессенджера. Не публикуйте чужие личные сведения без разрешения и сообщайте администрации о подозрительных запросах или попытках получить конфиденциальную информацию.</p>
-        <p><b>11. Файлы cookie и технические данные.</b> Сервис может использовать cookie и аналогичные технологии для поддержания авторизованной сессии, защиты запросов и сохранения необходимых настроек. Технические журналы могут содержать время запроса, сведения об устройстве и диагностическую информацию.</p>
-        <p><b>12. Изменения политики.</b> Актуальная редакция публикуется в разделе «О приложении». Существенные изменения могут сопровождаться уведомлением внутри сервиса. Дата редакции указывается в начале документа.</p>
-        <p><b>13. Контакты.</b> По вопросам конфиденциальности, исправления данных и безопасности обращайтесь через официальный раздел поддержки мессенджера «Первогорный».</p>
-        <p className="border-t border-border pt-3 text-xs text-muted-foreground">Это внутренняя политика сервиса. Перед публичным коммерческим запуском её необходимо проверить на соответствие законодательству страны оператора и фактическим процессам обработки данных. Указанные положения не заменяют юридическую проверку.</p>
-      </GlassCard>
-    </div>
-  )
-  if (document === 'rules') return (
-    <div className="flex flex-col gap-4">
-      <button type="button" onClick={() => setDocument(null)} className="self-start rounded-full px-3 py-2 text-sm text-primary hover:bg-primary/10">← Назад</button>
-      <GlassCard className="space-y-3 p-5 text-sm leading-relaxed">
-        <h3 className="font-display text-xl font-bold">Правила использования</h3>
-        <p>Используйте мессенджер уважительно и по назначению. Запрещены угрозы, травля, публикация чужих персональных данных без разрешения, мошенничество, спам, вредоносные файлы и попытки получить чужой доступ.</p>
-        <p>Уважайте приватность участников, проверяйте получателей перед отправкой материалов и сообщайте администрации о нарушениях. Администрация может ограничить доступ при подтверждённом нарушении правил.</p>
-      </GlassCard>
-    </div>
-  )
-  return (
-    <Group label="Информация и документы">
-      <li><button type="button" onClick={() => setDocument('rules')} className="flex w-full items-center px-4 py-3.5 text-left hover:bg-foreground/5"><span className="flex-1 font-medium">Правила использования</span><ChevronRight className="size-4.5 text-muted-foreground" /></button></li>
-      <li><button type="button" onClick={() => setDocument('privacy')} className="flex w-full items-center px-4 py-3.5 text-left hover:bg-foreground/5"><span className="flex-1 font-medium">Политика конфиденциальности</span><ChevronRight className="size-4.5 text-muted-foreground" /></button></li>
-      <li className="px-4 py-3.5 text-sm text-muted-foreground">Канал поддержки будет опубликован после подключения официального адреса.</li>
-      <li className="px-4 py-3.5 text-sm text-muted-foreground">Форма обратной связи появится после подключения канала поддержки.</li>
-      <li className="flex items-center justify-between px-4 py-3.5"><span className="font-medium">Версия</span><span className="text-sm text-muted-foreground">1.1.0</span></li>
-    </Group>
+      </div>
+
+      <div>
+        <SectionLabel>Акцентный цвет</SectionLabel>
+        <GlassCard className="flex flex-wrap gap-3 p-4">
+          {accents.map((a) => {
+            const selected = appearance.accent === a.value
+            return (
+              <button
+                key={a.label}
+                type="button"
+                aria-pressed={selected}
+                aria-label={a.label}
+                title={a.label}
+                onClick={() => setAppearance({ accent: a.value, theme: a.value && appearance.theme === 'auto' ? 'custom' : appearance.theme })}
+                className={cn(
+                  'flex size-11 items-center justify-center rounded-full shadow-md ring-offset-2 ring-offset-background transition active:scale-90',
+                  selected && 'ring-2 ring-foreground',
+                  a.value ? '' : 'bg-[oklch(0.6_0.15_235)]',
+                )}
+                style={a.value ? { background: a.value } : undefined}
+              >
+                {selected ? <Check aria-hidden className="size-5 text-primary-foreground" strokeWidth={3} /> : null}
+              </button>
+            )
+          })}
+        </GlassCard>
+      </div>
+
+      <div>
+        <SectionLabel>Анимации</SectionLabel>
+        <div role="radiogroup" aria-label="Анимации" className="glass flex rounded-full p-1">
+          {motions.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="radio"
+              aria-checked={appearance.motion === m.id}
+              onClick={() => setAppearance({ motion: m.id })}
+              className={cn(
+                'h-10 flex-1 rounded-full text-sm font-semibold transition',
+                appearance.motion === m.id ? 'bg-primary text-primary-foreground shadow-md' : 'text-muted-foreground',
+              )}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <SectionLabel>Обои</SectionLabel>
+        <GlassCard className="flex flex-col gap-5 p-5">
+          <Slider label="Затемнение" value={appearance.wallpaperDim} max={60} onChange={(v) => setAppearance({ wallpaperDim: v })} />
+          <Slider label="Размытие" value={appearance.wallpaperBlur} max={24} onChange={(v) => setAppearance({ wallpaperBlur: v })} />
+        </GlassCard>
+      </div>
+    </>
   )
 }
 
+function Slider({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (v: number) => void }) {
+  return (
+    <label className="flex flex-col gap-2">
+      <span className="flex justify-between text-sm font-medium">
+        {label}
+        <span className="tabular-nums text-muted-foreground">{value}</span>
+      </span>
+      <input
+        type="range"
+        min={0}
+        max={max}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full accent-primary"
+      />
+    </label>
+  )
+}
 
+function NotificationSettings() {
+  const groups = ['Личные сообщения', 'Группы', 'Каналы', 'Упоминания', 'Ответы', 'Реакции', 'Истории', 'Звонки', 'Задачи', 'Мероприятия', 'Объявления компании', 'Административные уведомления']
+  const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries([...groups, 'Звук', 'Вибрация', 'Предпросмотр'].map((g) => [g, g !== 'Реакции'])))
+  const [dnd, setDnd] = useState(false)
+  const toggle = (k: string) => (v: boolean) => setOn((p) => ({ ...p, [k]: v }))
+
+  return (
+    <>
+      <Group>
+        <ToggleRow label="Не беспокоить" checked={dnd} onChange={setDnd} />
+        {['Звук', 'Вибрация', 'Предпросмотр'].map((k) => (
+          <ToggleRow key={k} label={k} checked={on[k]} onChange={toggle(k)} />
+        ))}
+      </Group>
+      <Group label="Источники">
+        {groups.map((k) => (
+          <ToggleRow key={k} label={k} checked={on[k]} onChange={toggle(k)} />
+        ))}
+      </Group>
+    </>
+  )
+}
+
+const audiences = ['Все', 'Сотрудники', 'Мои контакты', 'Никто']
+
+function PrivacySettings() {
+  const rules = ['Кто видит профиль', 'Кто видит аватар', 'Кто видит статус', 'Кто видит последнее посещение', 'Кто может отправлять сообщения', 'Кто может звонить', 'Кто может добавлять в группы']
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(rules.map((r) => [r, 'Сотрудники'])))
+  return (
+    <>
+      <Group>
+        {rules.map((r) => (
+          <li key={r} className="flex items-center gap-3 px-4 py-3">
+            <label htmlFor={`pv-${r}`} className="flex-1 font-medium">
+              {r}
+            </label>
+            <select
+              id={`pv-${r}`}
+              value={values[r]}
+              onChange={(e) => setValues((p) => ({ ...p, [r]: e.target.value }))}
+              className="rounded-full border border-border bg-background/60 px-3 py-1.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+            >
+              {audiences.map((a) => (
+                <option key={a}>{a}</option>
+              ))}
+            </select>
+          </li>
+        ))}
+      </Group>
+      <Group>
+        <NavRow label="Заблокированные пользователи" value="0" />
+      </Group>
+    </>
+  )
+}
+
+function DataSettings() {
+  const [cache, setCache] = useState(412)
+  const [auto, setAuto] = useState({ photo: true, video: false, docs: true })
+  return (
+    <>
+      <GlassCard className="flex flex-col gap-3 p-5">
+        <div className="flex items-baseline justify-between">
+          <span className="font-semibold">Использование памяти</span>
+          <span className="text-sm text-muted-foreground tabular-nums">{(cache + 1240).toLocaleString('ru-RU')} МБ</span>
+        </div>
+        <div className="flex h-3 overflow-hidden rounded-full bg-foreground/10" aria-hidden>
+          <div className="bg-primary" style={{ width: '48%' }} />
+          <div className="bg-accent transition-all" style={{ width: `${(cache / 1652) * 100}%` }} />
+        </div>
+        <div className="flex gap-4 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Загруженные файлы</span>
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-accent" />Кэш {cache} МБ</span>
+        </div>
+        <button
+          type="button"
+          disabled={cache === 0}
+          onClick={() => setCache(0)}
+          className="mt-1 h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition active:scale-[0.98] disabled:opacity-50"
+        >
+          {cache === 0 ? 'Кэш очищен' : 'Очистить кэш'}
+        </button>
+      </GlassCard>
+      <Group label="Автозагрузка">
+        <ToggleRow label="Фотографии" checked={auto.photo} onChange={(v) => setAuto((p) => ({ ...p, photo: v }))} />
+        <ToggleRow label="Видео" checked={auto.video} onChange={(v) => setAuto((p) => ({ ...p, video: v }))} />
+        <ToggleRow label="Документы" checked={auto.docs} onChange={(v) => setAuto((p) => ({ ...p, docs: v }))} />
+      </Group>
+      <Group>
+        <NavRow label="Настройки хранения" />
+      </Group>
+    </>
+  )
+}
+
+function Group({ label, children }: { label?: string; children: ReactNode }) {
+  return (
+    <div>
+      {label ? <SectionLabel>{label}</SectionLabel> : null}
+      <GlassCard className="overflow-hidden">
+        <ul className="divide-y divide-border">{children}</ul>
+      </GlassCard>
+    </div>
+  )
+}
+
+function ToggleRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <li className="flex items-center justify-between gap-3 px-4 py-3">
+      <span className="font-medium">{label}</span>
+      <Switch label={label} checked={checked} onChange={onChange} />
+    </li>
+  )
+}
+
+function NavRow({ label, value }: { label: string; value?: string }) {
+  return (
+    <li className="flex items-center gap-3 px-4 py-3.5">
+      <span className="flex-1 font-medium">{label}</span>
+      {value ? <span className="text-sm text-muted-foreground">{value}</span> : null}
+      <ChevronRight aria-hidden className="size-4.5 text-muted-foreground" />
+    </li>
+  )
+}
+
+function ChoiceRow({ label, selected }: { label: string; selected?: boolean }) {
+  return (
+    <li className="flex items-center justify-between px-4 py-3.5">
+      <span className="font-medium">{label}</span>
+      {selected ? <Check aria-label="Выбрано" className="size-5 text-primary" /> : null}
+    </li>
+  )
+}
