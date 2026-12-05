@@ -23,7 +23,8 @@ export async function POST(request: Request) {
 
     const timestamp = Math.floor(Date.now() / 1000)
     const folder = `pervogorny-messenger/${session.user.id}`
-    const params = `folder=${folder}&timestamp=${timestamp}`
+    const tags = 'pervogorny_messenger_ttl30'
+    const params = `folder=${folder}&tags=${tags}&timestamp=${timestamp}`
     const digest = await crypto.subtle.digest(
       'SHA-1',
       new TextEncoder().encode(params + apiSecret),
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
       apiKey,
       timestamp,
       folder,
+      tags,
       signature: hex(digest),
       resourceType,
     }, {
