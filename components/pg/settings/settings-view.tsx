@@ -125,11 +125,11 @@ function SectionBody({ id }: { id: SectionId }) {
     case 'about':
       return <Group>
         <li className="flex items-center justify-between px-4 py-3"><span className="font-medium">Версия</span><span className="text-sm text-muted-foreground">1.1.0</span></li>
-        <li><NavRow label="Правила использования" /></li>
+        <NavRow label="Правила использования" />
         <li><a href="/privacy" className="flex items-center px-4 py-3.5 hover:bg-foreground/5"><span className="flex-1 font-medium">Политика конфиденциальности</span><ChevronRight className="size-4.5 text-muted-foreground" /></a></li>
-        <li><NavRow label="Поддержка" /></li>
-        <li><NavRow label="Сообщить об ошибке" /></li>
-        <li><NavRow label="История обновлений" /></li>
+        <NavRow label="Поддержка" />
+        <NavRow label="Сообщить об ошибке" />
+        <NavRow label="История обновлений" />
       </Group>
   }
 }
