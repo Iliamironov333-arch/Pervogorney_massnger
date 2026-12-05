@@ -209,7 +209,10 @@ function MessageBody({ message, mine, onReupload }: { message: Message; mine: bo
             <button
               type="button"
               disabled={reuploading}
-              onClick={() => reuploadInputRef.current?.click()}
+              onClick={(event) => {
+                event.stopPropagation()
+                reuploadInputRef.current?.click()
+              }}
               className="rounded-full bg-primary/12 px-3 py-1.5 text-xs font-semibold text-primary disabled:opacity-60"
             >
               {reuploading ? 'Загружаем…' : 'Загрузить файл снова'}
