@@ -72,7 +72,7 @@ export function ProfileView() {
     <div className="no-scrollbar h-full overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),1.25rem)] pb-32 lg:px-10 lg:pb-10">
       <div className="mx-auto flex max-w-4xl flex-col gap-5">
         <GlassCard as="section" className="flex flex-col items-center gap-3 px-5 pt-8 pb-6 text-center sm:flex-row sm:items-center sm:gap-6 sm:text-left">
-          <Avatar initials={(displayName || 'П').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()} tone={me.tone} size={104} online />
+          <Avatar initials={(displayName || 'П').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()} tone={people.me.tone} size={104} online />
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-2xl font-bold tracking-tight text-balance sm:text-3xl">{displayName}</h1>
             <p className="text-sm font-medium text-primary">{profile.username}</p>
@@ -215,7 +215,7 @@ export function ProfileView() {
           <div className="rounded-3xl bg-background p-5 shadow-inner">
             <QRCodeSVG value={`https://pervogorny.app/u/${profile.username.slice(1)}`} size={200} bgColor="transparent" fgColor="currentColor" className="text-foreground" />
           </div>
-          <p className="font-display text-lg font-semibold">{me.name}</p>
+          <p className="font-display text-lg font-semibold">{displayName}</p>
           <p className="text-sm text-muted-foreground">Отсканируйте, чтобы открыть профиль {profile.username}</p>
         </div>
       </Sheet>
