@@ -2,47 +2,37 @@ import { neon } from '@neondatabase/serverless'
 import { auth } from '@/lib/auth/server'
 
 export const runtime = 'edge'
+const database = () => neon(process.env.DATABASE_URL!)
 
-function database() {
-  const url = process.env.DATABASE_URL
-  if (!url) throw new Error('DATABASE_URL is not configured')
-  return neon(url)
+async function ensureSystemChats(userId: string) {
+  const sql = database()
+  for (const [kind, title] of [['saved', 'Избранное'], ['agent', 'Agent']] as const) {
+    const found = await sql`SELECT c.id FROM messenger.chats c JOIN messenger.chat_members cm ON cm.chat_id=c.id WHERE c.kind=${kind} AND c.created_by=${userId} AND cm.user_id=${userId} LIMIT 1`
+    if (found.length) continue
+    const created = await sql`INSERT INTO messenger.chats (kind,title,created_by) VALUES (${kind},${title},${userId}) RETURNING id::text AS id`
+    await sql`INSERT INTO messenger.chat_members (chat_id,user_id,role) VALUES (${created[0].id}::uuid,${userId},'owner') ON CONFLICT DO NOTHING`
+  }
 }
 
 export async function GET() {
   const { data: session } = await auth.getSession()
   if (!session?.user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
-
   try {
     const sql = database()
+    await ensureSystemChats(session.user.id)
     const rows = await sql`
-      SELECT
-        c.id::text AS id,
-        c.kind,
-        c.title,
-        c.description,
-        cm.role,
-        cm.pinned,
-        cm.muted,
-        cm.archived,
-        (SELECT count(*)::int FROM messenger.chat_members x WHERE x.chat_id = c.id) AS members,
-        (SELECT count(*)::int FROM messenger.messages m
-          WHERE m.chat_id = c.id
-            AND m.created_at > COALESCE(cm.last_read_at, 'epoch'::timestamptz)
-            AND m.author_id <> ${session.user.id}
-            AND m.deleted_at IS NULL) AS unread,
-        (SELECT json_build_object(
-          'id', m.id::text,
-          'authorId', m.author_id,
-          'text', m.body,
-          'createdAt', m.created_at
-        ) FROM messenger.messages m
-          WHERE m.chat_id = c.id AND m.deleted_at IS NULL
-          ORDER BY m.created_at DESC LIMIT 1) AS last_message
+      SELECT c.id::text AS id,c.kind,c.title,c.description,cm.pinned,cm.muted,cm.archived,
+        (SELECT count(*)::int FROM messenger.chat_members x WHERE x.chat_id=c.id) AS members,
+        other.id AS "personId",
+        CASE WHEN c.kind='personal' THEN COALESCE(NULLIF(op.display_name,''),other.name,c.title) ELSE c.title END AS title,
+        (SELECT count(*)::int FROM messenger.messages m WHERE m.chat_id=c.id AND m.created_at>COALESCE(cm.last_read_at,'epoch'::timestamptz) AND m.author_id<>${session.user.id} AND m.deleted_at IS NULL) AS unread,
+        (SELECT json_build_object('id',m.id::text,'authorId',m.author_id,'text',m.body,'time',to_char(m.created_at AT TIME ZONE 'UTC','HH24:MI')) FROM messenger.messages m WHERE m.chat_id=c.id AND m.deleted_at IS NULL ORDER BY m.created_at DESC LIMIT 1) AS last_message
       FROM messenger.chats c
-      JOIN messenger.chat_members cm ON cm.chat_id = c.id
-      WHERE cm.user_id = ${session.user.id}
-      ORDER BY cm.pinned DESC, c.updated_at DESC
+      JOIN messenger.chat_members cm ON cm.chat_id=c.id AND cm.user_id=${session.user.id}
+      LEFT JOIN LATERAL (SELECT u.id,u.name FROM messenger.chat_members x JOIN neon_auth."user" u ON u.id=x.user_id WHERE x.chat_id=c.id AND x.user_id<>${session.user.id} LIMIT 1) other ON true
+      LEFT JOIN messenger.profiles op ON op.user_id=other.id
+      WHERE c.kind IN ('personal','group','channel','saved','agent')
+      ORDER BY CASE c.kind WHEN 'saved' THEN 0 WHEN 'agent' THEN 1 ELSE 2 END,cm.pinned DESC,c.updated_at DESC
     `
     return Response.json({ chats: rows })
   } catch (error) {
@@ -54,38 +44,23 @@ export async function GET() {
 export async function POST(request: Request) {
   const { data: session } = await auth.getSession()
   if (!session?.user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
-
   try {
-    const body = await request.json() as { title?: unknown; kind?: unknown; description?: unknown; memberIds?: unknown }
-    const title = typeof body.title === 'string' ? body.title.trim() : ''
-    const kind = body.kind
-    const memberIds = Array.isArray(body.memberIds)
-      ? [...new Set(body.memberIds.filter((id): id is string => typeof id === 'string' && id.length > 0))]
-      : []
-    if (!title || title.length > 120 || !['personal', 'group', 'channel', 'saved'].includes(String(kind))) {
-      return Response.json({ error: 'Некорректные данные чата' }, { status: 400 })
-    }
-    const ids = [...new Set([session.user.id, ...memberIds])]
-    const sql = database()
-    const existing = await sql`SELECT id FROM neon_auth."user" WHERE id = ANY(${ids}::text[])`
-    if (existing.length !== ids.length) return Response.json({ error: 'Один или несколько участников не найдены' }, { status: 400 })
-
-    const created = await sql`
-      INSERT INTO messenger.chats (kind, title, description, created_by)
-      VALUES (${kind}, ${title}, ${typeof body.description === 'string' ? body.description.slice(0, 500) : null}, ${session.user.id})
-      RETURNING id::text AS id
-    `
-    const chatId = created[0]?.id as string
-    for (const userId of ids) {
-      await sql`
-        INSERT INTO messenger.chat_members (chat_id, user_id, role)
-        VALUES (${chatId}::uuid, ${userId}, ${userId === session.user.id ? 'owner' : 'member'})
-        ON CONFLICT (chat_id, user_id) DO NOTHING
-      `
-    }
-    return Response.json({ id: chatId }, { status: 201 })
-  } catch (error) {
-    console.error('POST /api/chats failed', error)
-    return Response.json({ error: 'Не удалось создать чат' }, { status: 500 })
+    const body = await request.json() as { kind?: unknown; memberIds?: unknown }
+    const ids = Array.isArray(body.memberIds) ? [...new Set(body.memberIds.filter((v): v is string => typeof v==='string' && v.length>0 && v.length<100))] : []
+    if (body.kind!=='personal' || ids.length!==1) return Response.json({ error:'Можно создать личную переписку с одним зарегистрированным пользователем' },{status:400})
+    const peerId=ids[0]
+    if(peerId===session.user.id) return Response.json({error:'Для заметок используйте Избранное'},{status:400})
+    const sql=database()
+    const peer=await sql`SELECT id FROM neon_auth."user" WHERE id=${peerId} AND COALESCE(banned,false)=false LIMIT 1`
+    if(!peer.length) return Response.json({error:'Пользователь не найден'},{status:404})
+    const existing=await sql`SELECT c.id::text AS id FROM messenger.chats c WHERE c.kind='personal' AND EXISTS(SELECT 1 FROM messenger.chat_members a WHERE a.chat_id=c.id AND a.user_id=${session.user.id}) AND EXISTS(SELECT 1 FROM messenger.chat_members b WHERE b.chat_id=c.id AND b.user_id=${peerId}) AND (SELECT count(*) FROM messenger.chat_members x WHERE x.chat_id=c.id)=2 LIMIT 1`
+    if(existing.length) return Response.json({id:existing[0].id,existing:true})
+    const created=await sql`INSERT INTO messenger.chats(kind,title,created_by) VALUES('personal','Личная переписка',${session.user.id}) RETURNING id::text AS id`
+    const chatId=created[0].id as string
+    await sql`INSERT INTO messenger.chat_members(chat_id,user_id,role) VALUES(${chatId}::uuid,${session.user.id},'owner'),(${chatId}::uuid,${peerId},'member') ON CONFLICT DO NOTHING`
+    return Response.json({id:chatId,existing:false},{status:201})
+  } catch(error) {
+    console.error('POST /api/chats failed',error)
+    return Response.json({error:'Не удалось создать переписку'},{status:500})
   }
 }
