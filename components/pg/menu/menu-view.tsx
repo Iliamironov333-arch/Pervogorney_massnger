@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ArrowLeft, ChevronRight, Gem, Info, Lock, Search, X, BriefcaseBusiness, CheckCircle2, Plus, Sofa, Coffee, Waves, Crown, UserRound, Send } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Gem, Info, Lock, Search, X, BriefcaseBusiness, CheckCircle2, Plus, Waves, Crown, UserRound, ShieldCheck, Hammer, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useApp } from '../app-provider'
 import { GlassCard, IconButton } from '../ui'
@@ -247,7 +247,7 @@ function ProfessionsView() {
 }
 
 const rooms = [
-  { id:'boss', name:'Комната босса', hammocks:2, tables:2, aromas:2, icon:Crown, items:['Гамак босса','Гамак команды ×2','Столик ×2','Еловый аромат ×2'] },
+  { id:'boss', name:'Комната босса', hammocks:2, tables:2, aromas:2, icon:Crown, items:['Гамак босса и команды ×2','Столик ×2','Еловый аромат ×2'] },
   { id:'common', name:'Общая комната сотрудников', hammocks:1, tables:1, aromas:1, icon:Users, items:['Общий гамак','Столик','Еловый аромат'] },
   { id:'spa', name:'Комната SPA', hammocks:1, tables:1, aromas:1, icon:Waves, items:['Гамак SPA','Большой стол','Еловый аромат'] },
   { id:'butler', name:'Комната дворецкого', hammocks:1, tables:1, aromas:1, icon:UserRound, items:['Гамак дворецкого','Столик','Еловый аромат'] },
