@@ -268,8 +268,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
           </>
         )}
 
-        {method !== 'email-code' && error && <p role="alert" className="mt-3 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>}
-
         <div className="mt-6 flex items-start gap-2 rounded-2xl bg-foreground/5 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
           <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" />
           Телефон можно будет добавить позже в настройках. Данные аккаунта защищены Neon Auth.
