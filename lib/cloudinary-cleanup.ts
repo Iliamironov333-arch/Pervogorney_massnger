@@ -52,7 +52,6 @@ export async function purgeExpiredCloudinaryMedia(env: CloudinaryEnv) {
     const searchBody = new URLSearchParams({
       expression: `tags=${RETENTION_TAG} AND created_at<30d`,
       max_results: String(Math.min(100, MAX_DELETE_PER_RUN - deleted)),
-      sort_by: '[{"created_at":"asc"}]',
     })
     const search = await cloudinaryFetch(
       `https://api.cloudinary.com/v1_1/${cloudName}/resources/search`,
