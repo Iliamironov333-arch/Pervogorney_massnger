@@ -1,0 +1,278 @@
+'use client'
+
+import { useState, type FormEvent, type ReactNode } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  KeyRound,
+  LockKeyhole,
+  Mail,
+  ShieldCheck,
+  Sparkles,
+  UserRound,
+} from 'lucide-react'
+import { authClient } from '@/lib/auth/client'
+import { BrandMark } from './ui'
+
+type AuthMethod = 'password' | 'email-code'
+type PasswordMode = 'sign-in' | 'sign-up'
+
+export function AuthGate({ children }: { children: ReactNode }) {
+  const { data: session, isPending } = authClient.useSession()
+  const [method, setMethod] = useState<AuthMethod | null>(null)
+  const [passwordMode, setPasswordMode] = useState<PasswordMode>('sign-in')
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [repeatPassword, setRepeatPassword] = useState('')
+  const [otp, setOtp] = useState('')
+  const [codeSent, setCodeSent] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  function chooseMethod(next: AuthMethod) {
+    setMethod(next)
+    setError('')
+    setNotice('')
+  }
+
+  function goBack() {
+    setMethod(null)
+    setError('')
+    setNotice('')
+    setCodeSent(false)
+    setOtp('')
+  }
+
+  async function submitPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+
+    if (passwordMode === 'sign-up' && password !== repeatPassword) {
+      setError('Пароли не совпадают. Проверьте оба поля.')
+      return
+    }
+
+    setBusy(true)
+    try {
+      if (passwordMode === 'sign-up') {
+        await authClient.signUp.email({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+        })
+      } else {
+        await authClient.signIn.email({
+          email: email.trim(),
+          password,
+        })
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Не удалось связаться с сервером')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function sendEmailCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    setBusy(true)
+    try {
+      await authClient.emailOtp.sendVerificationOtp({
+        email: email.trim(),
+        type: 'sign-in',
+      })
+      setCodeSent(true)
+      setNotice('Код отправлен. Проверьте входящие письма и папку «Спам».')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Не удалось отправить код')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function verifyEmailCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    setBusy(true)
+    try {
+      await authClient.signIn.emailOtp({
+        email: email.trim(),
+        otp: otp.trim(),
+      })
+      if (name.trim()) {
+        try {
+          await authClient.updateUser({ name: name.trim() })
+        } catch {
+          setNotice('Вход выполнен. Имя можно будет указать позже в профиле.')
+        }
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Не удалось подтвердить код')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (isPending) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center p-5">
+        <div className="glass-strong glass-sheen flex items-center gap-3 rounded-3xl px-6 py-5 text-sm text-muted-foreground">
+          <span className="size-2 animate-pulse rounded-full bg-primary" />
+          Проверяем защищённую сессию…
+        </div>
+      </div>
+    )
+  }
+
+  if (session?.user) return children
+
+  return (
+    <main className="relative flex min-h-dvh items-center justify-center overflow-hidden px-4 py-8">
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-cover bg-center" style={{ backgroundImage: 'var(--wallpaper)' }} />
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10" style={{ background: 'var(--wallpaper-tint)' }} />
+
+      <section className="glass-strong glass-sheen w-full max-w-md rounded-[2rem] p-6 shadow-2xl sm:p-8">
+        <div className="mb-7 flex flex-col items-center gap-4 text-center">
+          <BrandMark />
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            {method === 'password' ? <KeyRound className="size-7" /> : method === 'email-code' ? <Mail className="size-7" /> : <ShieldCheck className="size-7" />}
+          </div>
+          <div>
+            <h1 className="font-display text-xl font-bold sm:text-2xl">
+              {method === null
+                ? 'Добро пожаловать'
+                : method === 'password'
+                  ? passwordMode === 'sign-in' ? 'Вход по паролю' : 'Создание аккаунта'
+                  : codeSent ? 'Подтверждение почты' : 'Вход по почте'}
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              {method === null
+                ? 'Выберите удобный способ входа в мессенджер «Первогорный»'
+                : method === 'password'
+                  ? 'Защищённый вход с помощью пароля'
+                  : codeSent
+                    ? `Введите код, отправленный на ${email.trim()}`
+                    : 'Получите одноразовый код на электронную почту'}
+            </p>
+          </div>
+        </div>
+
+        {method === null ? (
+          <div className="flex flex-col gap-3">
+            <button type="button" onClick={() => chooseMethod('password')} className="glass group flex min-h-[76px] items-center gap-4 rounded-2xl px-4 py-4 text-left transition hover:bg-primary/5">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <LockKeyhole className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">Войти по паролю</span>
+                <span className="mt-1 block text-xs text-muted-foreground">Электронная почта и пароль</span>
+              </span>
+              <ArrowRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-primary" />
+            </button>
+            <button type="button" onClick={() => chooseMethod('email-code')} className="glass group flex min-h-[76px] items-center gap-4 rounded-2xl px-4 py-4 text-left transition hover:bg-primary/5">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Mail className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">Войти по электронной почте</span>
+                <span className="mt-1 block text-xs text-muted-foreground">Получить код подтверждения</span>
+              </span>
+              <ArrowRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-primary" />
+            </button>
+          </div>
+        ) : (
+          <>
+            <button type="button" onClick={goBack} className="mb-5 inline-flex items-center gap-2 rounded-full px-2 py-1.5 text-xs font-medium text-muted-foreground transition hover:text-foreground">
+              <ArrowLeft className="size-4" />
+              Выбрать другой способ
+            </button>
+
+            {method === 'password' ? (
+              <>
+                <div className="mb-5 grid grid-cols-2 rounded-full bg-foreground/5 p-1">
+                  <button type="button" onClick={() => { setPasswordMode('sign-in'); setError('') }} className={`rounded-full px-3 py-2.5 text-sm font-semibold transition ${passwordMode === 'sign-in' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'}`}>
+                    Войти
+                  </button>
+                  <button type="button" onClick={() => { setPasswordMode('sign-up'); setError('') }} className={`rounded-full px-3 py-2.5 text-sm font-semibold transition ${passwordMode === 'sign-up' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'}`}>
+                    Регистрация
+                  </button>
+                </div>
+
+                <form onSubmit={submitPassword} className="flex flex-col gap-3">
+                  {passwordMode === 'sign-up' && (
+                    <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
+                      <UserRound className="size-4.5 text-muted-foreground" />
+                      <input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ваше имя" autoComplete="name" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                    </label>
+                  )}
+                  <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
+                    <Mail className="size-4.5 text-muted-foreground" />
+                    <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Электронная почта" autoComplete="email" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                  </label>
+                  <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
+                    <LockKeyhole className="size-4.5 text-muted-foreground" />
+                    <input required minLength={8} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Пароль (не менее 8 символов)" autoComplete={passwordMode === 'sign-in' ? 'current-password' : 'new-password'} className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                  </label>
+                  {passwordMode === 'sign-up' && (
+                    <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
+                      <CheckCircle2 className="size-4.5 text-muted-foreground" />
+                      <input required minLength={8} type="password" value={repeatPassword} onChange={(e) => setRepeatPassword(e.target.value)} placeholder="Повторите пароль" autoComplete="new-password" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                    </label>
+                  )}
+                  {error && <p role="alert" className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>}
+                  <button disabled={busy} type="submit" className="mt-2 flex h-12 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60">
+                    {busy ? 'Подождите…' : passwordMode === 'sign-in' ? 'Войти в мессенджер' : 'Создать аккаунт'}
+                    {!busy && <ArrowRight className="size-4" />}
+                  </button>
+                </form>
+              </>
+            ) : (
+              <form onSubmit={codeSent ? verifyEmailCode : sendEmailCode} className="flex flex-col gap-3">
+                {!codeSent ? (
+                  <>
+                    <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
+                      <Mail className="size-4.5 text-muted-foreground" />
+                      <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Электронная почта" autoComplete="email" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                    </label>
+                    <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
+                      <UserRound className="size-4.5 text-muted-foreground" />
+                      <input maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ваше имя (для нового аккаунта)" autoComplete="name" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                    </label>
+                  </>
+                ) : (
+                  <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
+                    <ShieldCheck className="size-4.5 text-muted-foreground" />
+                    <input required inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="Код из письма" className="min-w-0 flex-1 bg-transparent text-sm tracking-[0.25em] outline-none placeholder:tracking-normal placeholder:text-muted-foreground" />
+                  </label>
+                )}
+                {error && <p role="alert" className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>}
+                {notice && <p role="status" className="rounded-2xl bg-primary/10 px-4 py-3 text-sm text-foreground">{notice}</p>}
+                <button disabled={busy} type="submit" className="mt-2 flex h-12 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60">
+                  {busy ? 'Подождите…' : codeSent ? 'Подтвердить код и войти' : 'Отправить код'}
+                  {!busy && <ArrowRight className="size-4" />}
+                </button>
+                {codeSent && (
+                  <button type="button" disabled={busy} onClick={() => { setCodeSent(false); setOtp(''); setError(''); setNotice('') }} className="rounded-full px-4 py-2 text-xs font-medium text-muted-foreground transition hover:text-foreground">
+                    Изменить адрес почты
+                  </button>
+                )}
+              </form>
+            )}
+          </>
+        )}
+
+        <div className="mt-6 flex items-start gap-2 rounded-2xl bg-foreground/5 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+          <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" />
+          Телефон можно будет добавить позже в настройках. Данные аккаунта защищены Neon Auth.
+        </div>
+      </section>
+    </main>
+  )
+}

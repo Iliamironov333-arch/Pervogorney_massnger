@@ -1,6 +1,7 @@
 'use client'
 
 import { AppProvider, useApp } from './app-provider'
+import { AuthGate } from './auth-gate'
 import { BottomBar, SideRail } from './navigation'
 import { ChatsView } from './chats/chats-view'
 import { MenuView } from './menu/menu-view'
@@ -42,8 +43,10 @@ function Screens() {
 
 export function AppShell() {
   return (
-    <AppProvider>
-      <Screens />
-    </AppProvider>
+    <AuthGate>
+      <AppProvider>
+        <Screens />
+      </AppProvider>
+    </AuthGate>
   )
 }
