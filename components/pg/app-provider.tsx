@@ -1,7 +1,7 @@
 'use client'
 
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode,
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react'
 import { initialChats, initialMessages, ME_ID, people } from '@/lib/pg/data'
 import { authClient } from '@/lib/auth/client'
@@ -45,6 +45,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [chats, setChats] = useState<Chat[]>(initialChats)
   const [messages, setMessages] = useState<Record<string, Message[]>>(initialMessages)
   const [activeChatId, setActiveChatId] = useState<string | null>(null)
+  const activeChatRef = useRef<string | null>(null)
+  useEffect(() => { activeChatRef.current = activeChatId }, [activeChatId])
   const [chatsLoading, setChatsLoading] = useState(true)
   const [appearance, setAppearanceState] = useState<Appearance>({
     theme: 'light', accent: null, motion: 'full', wallpaperDim: 10, wallpaperBlur: 0,
@@ -100,7 +102,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setMessages((prev) => {
         const next = { ...prev }
         for (const row of data.chats) {
-          if (String(row.id) === activeChatId) continue
+          if (String(row.id) === activeChatRef.current) continue
           const last = row.last_message as (Message | null)
           if (last) next[String(row.id)] = [{ ...last, authorId: last.authorId === userId ? ME_ID : last.authorId }]
           else if (!next[String(row.id)]) next[String(row.id)] = []
@@ -112,14 +114,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } finally {
       setChatsLoading(false)
     }
-  }, [userId, activeChatId])
+  }, [userId])
 
   useEffect(() => {
     setChatsLoading(true)
     setActiveChatId(null)
+    activeChatRef.current = null
     setMessages({})
     void refreshChats()
-  }, [refreshChats])
+  }, [userId])
 
   useEffect(() => {
     if (!userId) return
