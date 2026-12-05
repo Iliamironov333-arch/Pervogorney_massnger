@@ -1,0 +1,444 @@
+'use client'
+
+import { useState, type ReactNode } from 'react'
+import {
+  ArrowLeft,
+  Bell,
+  Check,
+  ChevronRight,
+  Database,
+  Info,
+  Languages,
+  Lock,
+  Monitor,
+  Palette,
+  Smartphone,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import type { MotionMode, ThemeId } from '@/lib/pg/types'
+import { people } from '@/lib/pg/data'
+import { useApp } from '../app-provider'
+import { Avatar, GlassCard, IconButton, SectionLabel, Switch } from '../ui'
+
+type SectionId = 'appearance' | 'account' | 'notifications' | 'privacy' | 'devices' | 'data' | 'language' | 'about'
+
+const sections: { id: SectionId; title: string; icon: LucideIcon; hint: string }[] = [
+  { id: 'appearance', title: 'Оформление', icon: Palette, hint: 'Темы, цвета, анимации' },
+  { id: 'account', title: 'Аккаунт', icon: UserRound, hint: 'Имя, аватар, пароль' },
+  { id: 'notifications', title: 'Уведомления', icon: Bell, hint: 'Звук, вибрация, «Не беспокоить»' },
+  { id: 'privacy', title: 'Приватность', icon: Lock, hint: 'Кто видит и кто пишет' },
+  { id: 'devices', title: 'Устройства', icon: Smartphone, hint: 'Активные сеансы' },
+  { id: 'data', title: 'Данные и память', icon: Database, hint: 'Кэш и автозагрузка' },
+  { id: 'language', title: 'Язык', icon: Languages, hint: 'Русский' },
+  { id: 'about', title: 'О приложении', icon: Info, hint: 'Версия 1.0 · Этап 1' },
+]
+
+export function SettingsView() {
+  const [active, setActive] = useState<SectionId | null>(null)
+  const current = sections.find((s) => s.id === active)
+
+  return (
+    <div className="flex h-full">
+      <aside
+        className={cn(
+          'no-scrollbar h-full w-full shrink-0 overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),1.25rem)] pb-32 md:block md:w-80 md:border-r md:border-glass-border lg:w-96 lg:pb-10',
+          active ? 'hidden' : 'block',
+        )}
+      >
+        <h1 className="font-display px-1 pb-4 text-3xl font-bold tracking-tight">Настройки</h1>
+        <GlassCard className="mb-4 flex items-center gap-3 p-4">
+          <Avatar initials={people.me.initials} tone={people.me.tone} size={52} online />
+          <div className="min-w-0">
+            <p className="truncate font-semibold">{people.me.name}</p>
+            <p className="text-sm text-muted-foreground">@gorin · {people.me.position}</p>
+          </div>
+        </GlassCard>
+        <GlassCard className="overflow-hidden">
+          <ul className="divide-y divide-border">
+            {sections.map((s) => (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  onClick={() => setActive(s.id)}
+                  aria-current={active === s.id ? 'page' : undefined}
+                  className={cn(
+                    'flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-foreground/5',
+                    active === s.id && 'bg-primary/10',
+                  )}
+                >
+                  <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                    <s.icon aria-hidden className="size-4.5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{s.title}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{s.hint}</span>
+                  </span>
+                  <ChevronRight aria-hidden className="size-4.5 text-muted-foreground" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </GlassCard>
+      </aside>
+
+      <section
+        aria-label={current?.title ?? 'Оформление'}
+        className={cn(
+          'no-scrollbar h-full min-w-0 flex-1 overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),1.25rem)] pb-32 lg:px-10 lg:pb-10',
+          active ? 'block' : 'hidden md:block',
+        )}
+      >
+        <div key={active ?? 'appearance'} className="animate-rise mx-auto flex max-w-2xl flex-col gap-5">
+          <header className="flex items-center gap-2">
+            <IconButton label="Назад к настройкам" onClick={() => setActive(null)} className="glass md:hidden">
+              <ArrowLeft className="size-5" />
+            </IconButton>
+            <h2 className="font-display text-2xl font-bold tracking-tight">{current?.title ?? 'Оформление'}</h2>
+          </header>
+          <SectionBody id={active ?? 'appearance'} />
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function SectionBody({ id }: { id: SectionId }) {
+  switch (id) {
+    case 'appearance':
+      return <AppearanceSettings />
+    case 'account':
+      return (
+        <Group>
+          {['Имя', 'Фамилия', 'Аватар', 'Описание', 'Управление аккаунтом', 'Управление сеансами', 'Изменить пароль'].map((l) => (
+            <NavRow key={l} label={l} />
+          ))}
+        </Group>
+      )
+    case 'notifications':
+      return <NotificationSettings />
+    case 'privacy':
+      return <PrivacySettings />
+    case 'devices':
+      return (
+        <>
+          <Group label="Активные устройства">
+            {[
+              { name: 'iPhone 16 Pro', meta: 'Это устройство · в сети', icon: Smartphone, current: true },
+              { name: 'MacBook Air · Safari', meta: 'Москва · сегодня, 09:14', icon: Monitor },
+              { name: 'iPad · Первогорный', meta: 'Сочи · 2 дня назад', icon: Smartphone },
+            ].map((d) => (
+              <li key={d.name} className="flex items-center gap-3 px-4 py-3">
+                <d.icon aria-hidden className="size-5 text-primary" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{d.name}</span>
+                  <span className="block text-xs text-muted-foreground">{d.meta}</span>
+                </span>
+                {d.current ? null : (
+                  <button type="button" className="rounded-full px-3 py-1 text-sm font-semibold text-destructive hover:bg-destructive/10">
+                    Завершить
+                  </button>
+                )}
+              </li>
+            ))}
+          </Group>
+          <Group>
+            <NavRow label="История входов" />
+          </Group>
+        </>
+      )
+    case 'data':
+      return <DataSettings />
+    case 'language':
+      return (
+        <Group>
+          <ChoiceRow label="Русский" selected />
+          <ChoiceRow label="Как на устройстве" />
+          <li className="px-4 py-3 text-sm text-muted-foreground">Другие языки появятся позже</li>
+        </Group>
+      )
+    case 'about':
+      return (
+        <Group>
+          <li className="flex items-center justify-between px-4 py-3">
+            <span className="font-medium">Версия</span>
+            <span className="text-sm text-muted-foreground">1.0.0 · Этап 1</span>
+          </li>
+          {['Правила использования', 'Политика конфиденциальности', 'Поддержка', 'Сообщить об ошибке', 'История обновлений'].map((l) => (
+            <NavRow key={l} label={l} />
+          ))}
+        </Group>
+      )
+  }
+}
+
+const themes: { id: ThemeId; label: string; swatch: string }[] = [
+  { id: 'light', label: 'Светлая', swatch: 'bg-[url(/images/wall-day.png)]' },
+  { id: 'dark', label: 'Тёмная', swatch: 'bg-[url(/images/wall-night.png)]' },
+  { id: 'auto', label: 'Авто', swatch: 'bg-[linear-gradient(135deg,var(--background)_50%,var(--foreground)_50%)]' },
+  { id: 'brand', label: 'Фирменная', swatch: 'bg-[url(/images/wall-day.png)]' },
+  { id: 'winter', label: 'Зимняя', swatch: 'bg-[url(/images/wall-winter.png)]' },
+  { id: 'newyear', label: 'Новогодняя', swatch: 'bg-[url(/images/wall-newyear.png)]' },
+]
+
+const accents: { label: string; value: string | null }[] = [
+  { label: 'Ледниковый', value: null },
+  { label: 'Хвоя', value: 'oklch(0.58 0.13 160)' },
+  { label: 'Закат', value: 'oklch(0.66 0.17 45)' },
+  { label: 'Брусника', value: 'oklch(0.56 0.19 15)' },
+  { label: 'Графит', value: 'oklch(0.4 0.02 260)' },
+]
+
+const motions: { id: MotionMode; label: string }[] = [
+  { id: 'full', label: 'Полные' },
+  { id: 'moderate', label: 'Умеренные' },
+  { id: 'minimal', label: 'Минимальные' },
+]
+
+function AppearanceSettings() {
+  const { appearance, setAppearance } = useApp()
+  return (
+    <>
+      <div>
+        <SectionLabel>Тема</SectionLabel>
+        <div role="radiogroup" aria-label="Тема" className="grid grid-cols-3 gap-3">
+          {themes.map((t) => {
+            const selected = appearance.theme === t.id
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setAppearance({ theme: t.id })}
+                className={cn(
+                  'glass flex flex-col gap-2 rounded-3xl p-2 text-sm font-medium transition active:scale-95',
+                  selected && 'ring-2 ring-primary',
+                )}
+              >
+                <span className={cn('relative aspect-[4/3] w-full rounded-2xl bg-cover bg-center', t.swatch)}>
+                  {selected ? (
+                    <span className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <Check aria-hidden className="size-3.5" strokeWidth={3} />
+                    </span>
+                  ) : null}
+                </span>
+                {t.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <div>
+        <SectionLabel>Акцентный цвет</SectionLabel>
+        <GlassCard className="flex flex-wrap gap-3 p-4">
+          {accents.map((a) => {
+            const selected = appearance.accent === a.value
+            return (
+              <button
+                key={a.label}
+                type="button"
+                aria-pressed={selected}
+                aria-label={a.label}
+                title={a.label}
+                onClick={() => setAppearance({ accent: a.value, theme: a.value && appearance.theme === 'auto' ? 'custom' : appearance.theme })}
+                className={cn(
+                  'flex size-11 items-center justify-center rounded-full shadow-md ring-offset-2 ring-offset-background transition active:scale-90',
+                  selected && 'ring-2 ring-foreground',
+                  a.value ? '' : 'bg-[oklch(0.6_0.15_235)]',
+                )}
+                style={a.value ? { background: a.value } : undefined}
+              >
+                {selected ? <Check aria-hidden className="size-5 text-primary-foreground" strokeWidth={3} /> : null}
+              </button>
+            )
+          })}
+        </GlassCard>
+      </div>
+
+      <div>
+        <SectionLabel>Анимации</SectionLabel>
+        <div role="radiogroup" aria-label="Анимации" className="glass flex rounded-full p-1">
+          {motions.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="radio"
+              aria-checked={appearance.motion === m.id}
+              onClick={() => setAppearance({ motion: m.id })}
+              className={cn(
+                'h-10 flex-1 rounded-full text-sm font-semibold transition',
+                appearance.motion === m.id ? 'bg-primary text-primary-foreground shadow-md' : 'text-muted-foreground',
+              )}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <SectionLabel>Обои</SectionLabel>
+        <GlassCard className="flex flex-col gap-5 p-5">
+          <Slider label="Затемнение" value={appearance.wallpaperDim} max={60} onChange={(v) => setAppearance({ wallpaperDim: v })} />
+          <Slider label="Размытие" value={appearance.wallpaperBlur} max={24} onChange={(v) => setAppearance({ wallpaperBlur: v })} />
+        </GlassCard>
+      </div>
+    </>
+  )
+}
+
+function Slider({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (v: number) => void }) {
+  return (
+    <label className="flex flex-col gap-2">
+      <span className="flex justify-between text-sm font-medium">
+        {label}
+        <span className="tabular-nums text-muted-foreground">{value}</span>
+      </span>
+      <input
+        type="range"
+        min={0}
+        max={max}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full accent-primary"
+      />
+    </label>
+  )
+}
+
+function NotificationSettings() {
+  const groups = ['Личные сообщения', 'Группы', 'Каналы', 'Упоминания', 'Ответы', 'Реакции', 'Истории', 'Звонки', 'Задачи', 'Мероприятия', 'Объявления компании', 'Административные уведомления']
+  const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries([...groups, 'Звук', 'Вибрация', 'Предпросмотр'].map((g) => [g, g !== 'Реакции'])))
+  const [dnd, setDnd] = useState(false)
+  const toggle = (k: string) => (v: boolean) => setOn((p) => ({ ...p, [k]: v }))
+
+  return (
+    <>
+      <Group>
+        <ToggleRow label="Не беспокоить" checked={dnd} onChange={setDnd} />
+        {['Звук', 'Вибрация', 'Предпросмотр'].map((k) => (
+          <ToggleRow key={k} label={k} checked={on[k]} onChange={toggle(k)} />
+        ))}
+      </Group>
+      <Group label="Источники">
+        {groups.map((k) => (
+          <ToggleRow key={k} label={k} checked={on[k]} onChange={toggle(k)} />
+        ))}
+      </Group>
+    </>
+  )
+}
+
+const audiences = ['Все', 'Сотрудники', 'Мои контакты', 'Никто']
+
+function PrivacySettings() {
+  const rules = ['Кто видит профиль', 'Кто видит аватар', 'Кто видит статус', 'Кто видит последнее посещение', 'Кто может отправлять сообщения', 'Кто может звонить', 'Кто может добавлять в группы']
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(rules.map((r) => [r, 'Сотрудники'])))
+  return (
+    <>
+      <Group>
+        {rules.map((r) => (
+          <li key={r} className="flex items-center gap-3 px-4 py-3">
+            <label htmlFor={`pv-${r}`} className="flex-1 font-medium">
+              {r}
+            </label>
+            <select
+              id={`pv-${r}`}
+              value={values[r]}
+              onChange={(e) => setValues((p) => ({ ...p, [r]: e.target.value }))}
+              className="rounded-full border border-border bg-background/60 px-3 py-1.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+            >
+              {audiences.map((a) => (
+                <option key={a}>{a}</option>
+              ))}
+            </select>
+          </li>
+        ))}
+      </Group>
+      <Group>
+        <NavRow label="Заблокированные пользователи" value="0" />
+      </Group>
+    </>
+  )
+}
+
+function DataSettings() {
+  const [cache, setCache] = useState(412)
+  const [auto, setAuto] = useState({ photo: true, video: false, docs: true })
+  return (
+    <>
+      <GlassCard className="flex flex-col gap-3 p-5">
+        <div className="flex items-baseline justify-between">
+          <span className="font-semibold">Использование памяти</span>
+          <span className="text-sm text-muted-foreground tabular-nums">{(cache + 1240).toLocaleString('ru-RU')} МБ</span>
+        </div>
+        <div className="flex h-3 overflow-hidden rounded-full bg-foreground/10" aria-hidden>
+          <div className="bg-primary" style={{ width: '48%' }} />
+          <div className="bg-accent transition-all" style={{ width: `${(cache / 1652) * 100}%` }} />
+        </div>
+        <div className="flex gap-4 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Загруженные файлы</span>
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-accent" />Кэш {cache} МБ</span>
+        </div>
+        <button
+          type="button"
+          disabled={cache === 0}
+          onClick={() => setCache(0)}
+          className="mt-1 h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition active:scale-[0.98] disabled:opacity-50"
+        >
+          {cache === 0 ? 'Кэш очищен' : 'Очистить кэш'}
+        </button>
+      </GlassCard>
+      <Group label="Автозагрузка">
+        <ToggleRow label="Фотографии" checked={auto.photo} onChange={(v) => setAuto((p) => ({ ...p, photo: v }))} />
+        <ToggleRow label="Видео" checked={auto.video} onChange={(v) => setAuto((p) => ({ ...p, video: v }))} />
+        <ToggleRow label="Документы" checked={auto.docs} onChange={(v) => setAuto((p) => ({ ...p, docs: v }))} />
+      </Group>
+      <Group>
+        <NavRow label="Настройки хранения" />
+      </Group>
+    </>
+  )
+}
+
+function Group({ label, children }: { label?: string; children: ReactNode }) {
+  return (
+    <div>
+      {label ? <SectionLabel>{label}</SectionLabel> : null}
+      <GlassCard className="overflow-hidden">
+        <ul className="divide-y divide-border">{children}</ul>
+      </GlassCard>
+    </div>
+  )
+}
+
+function ToggleRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <li className="flex items-center justify-between gap-3 px-4 py-3">
+      <span className="font-medium">{label}</span>
+      <Switch label={label} checked={checked} onChange={onChange} />
+    </li>
+  )
+}
+
+function NavRow({ label, value }: { label: string; value?: string }) {
+  return (
+    <li className="flex items-center gap-3 px-4 py-3.5">
+      <span className="flex-1 font-medium">{label}</span>
+      {value ? <span className="text-sm text-muted-foreground">{value}</span> : null}
+      <ChevronRight aria-hidden className="size-4.5 text-muted-foreground" />
+    </li>
+  )
+}
+
+function ChoiceRow({ label, selected }: { label: string; selected?: boolean }) {
+  return (
+    <li className="flex items-center justify-between px-4 py-3.5">
+      <span className="font-medium">{label}</span>
+      {selected ? <Check aria-label="Выбрано" className="size-5 text-primary" /> : null}
+    </li>
+  )
+}

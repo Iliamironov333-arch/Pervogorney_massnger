@@ -1,0 +1,82 @@
+export type Tone = 'primary' | 'accent' | 'ink'
+
+export interface Person {
+  id: string
+  name: string
+  initials: string
+  tone: Tone
+  online?: boolean
+  lastSeen?: string
+  position?: string
+}
+
+export type ChatKind = 'personal' | 'group' | 'channel' | 'saved' | 'agent'
+
+export interface Chat {
+  id: string
+  kind: ChatKind
+  title: string
+  initials: string
+  tone: Tone
+  personId?: string
+  pinned?: boolean
+  muted?: boolean
+  archived?: boolean
+  verified?: boolean
+  work?: boolean
+  unread: number
+  members?: number
+  subscribers?: number
+  topics?: string[]
+  description?: string
+  draft?: string
+}
+
+export type MessageStatus = 'sending' | 'sent' | 'delivered' | 'read' | 'error'
+
+export interface Reaction {
+  emoji: string
+  count: number
+  mine?: boolean
+}
+
+export type MessageKind = 'text' | 'voice' | 'file' | 'poll' | 'service'
+
+export interface Message {
+  id: string
+  authorId: string
+  text: string
+  time: string
+  kind?: MessageKind
+  status?: MessageStatus
+  reactions?: Reaction[]
+  replyToId?: string
+  edited?: boolean
+  pinned?: boolean
+  views?: number
+  forwardedFrom?: string
+  voice?: { duration: string; bars: number[] }
+  file?: { name: string; size: string }
+  poll?: { question: string; options: { label: string; votes: number }[] }
+}
+
+export interface Story {
+  id: string
+  personId: string
+  seen?: boolean
+  text: string
+  caption?: string
+}
+
+export type TabId = 'chats' | 'menu' | 'profile' | 'settings'
+
+export type ThemeId =
+  | 'light'
+  | 'dark'
+  | 'auto'
+  | 'brand'
+  | 'winter'
+  | 'newyear'
+  | 'custom'
+
+export type MotionMode = 'full' | 'moderate' | 'minimal'

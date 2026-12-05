@@ -1,0 +1,354 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Archive,
+  ArrowLeft,
+  BadgeCheck,
+  Bell,
+  BellOff,
+  Copy,
+  MoreVertical,
+  Phone,
+  Pin,
+  Sparkles,
+  Trash2,
+  Video,
+  X,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { ME_ID, people } from '@/lib/pg/data'
+import type { Chat, Message } from '@/lib/pg/types'
+import { useApp } from '../app-provider'
+import { Avatar, IconButton } from '../ui'
+import { MessageBubble } from './message-bubble'
+import { Composer } from './composer'
+import { CallOverlay } from './call-overlay'
+import { previewText } from './chat-row'
+
+function subtitle(chat: Chat) {
+  if (chat.kind === 'personal' && chat.personId) {
+    const p = people[chat.personId]
+    return p?.online ? 'в сети' : (p?.lastSeen ?? 'был(а) недавно')
+  }
+  if (chat.kind === 'group') return `${chat.members} участников`
+  if (chat.kind === 'channel') return `${chat.subscribers?.toLocaleString('ru-RU')} подписчиков`
+  if (chat.kind === 'agent') return 'ИИ-помощник компании'
+  return 'Заметки, файлы и ссылки для себя'
+}
+
+export function Conversation({ chat }: { chat: Chat }) {
+  const { messages, openChat, sendMessage, deleteMessages, togglePin, toggleReaction, updateChat, appearance } = useApp()
+  const list = useMemo(() => messages[chat.id] ?? [], [messages, chat.id])
+  const [menuFor, setMenuFor] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string[]>([])
+  const [replyTo, setReplyTo] = useState<Message | null>(null)
+  const [topic, setTopic] = useState(chat.topics?.[0] ?? null)
+  const [chatMenu, setChatMenu] = useState(false)
+  const [call, setCall] = useState<'audio' | 'video' | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+  const endRef = useRef<HTMLDivElement>(null)
+
+  const byId = useMemo(() => Object.fromEntries(list.map((m) => [m.id, m])), [list])
+  const pinned = list.filter((m) => m.pinned).at(-1)
+  const visible = topic && topic !== chat.topics?.[0] ? [] : list
+  const selectionMode = selected.length > 0
+  const isChannel = chat.kind === 'channel'
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'end' })
+  }, [list.length, topic])
+
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), 1800)
+    return () => clearTimeout(t)
+  }, [toast])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (menuFor) setMenuFor(null)
+      else if (chatMenu) setChatMenu(false)
+      else if (selectionMode) setSelected([])
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuFor, chatMenu, selectionMode])
+
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setToast('Скопировано')
+    } catch {
+      setToast('Не удалось скопировать')
+    }
+  }
+
+  const toggleSelect = (id: string) =>
+    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background: `color-mix(in oklch, var(--background) ${appearance.wallpaperDim}%, transparent)`,
+          backdropFilter: appearance.wallpaperBlur ? `blur(${appearance.wallpaperBlur}px)` : undefined,
+        }}
+      />
+
+      <header className="relative z-20 px-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-2">
+        {selectionMode ? (
+          <div className="glass-strong glass-sheen flex h-14 items-center gap-1 rounded-full px-1.5">
+            <IconButton label="Отменить выделение" onClick={() => setSelected([])}>
+              <X className="size-5" />
+            </IconButton>
+            <span className="font-display flex-1 font-semibold">Выбрано: {selected.length}</span>
+            <IconButton
+              label="Скопировать выбранные"
+              onClick={() => {
+                copy(selected.map((id) => byId[id]?.text).filter(Boolean).join('\n'))
+                setSelected([])
+              }}
+            >
+              <Copy className="size-5" />
+            </IconButton>
+            <IconButton
+              label="Удалить выбранные"
+              className="text-destructive hover:text-destructive"
+              onClick={() => {
+                deleteMessages(chat.id, selected)
+                setSelected([])
+              }}
+            >
+              <Trash2 className="size-5" />
+            </IconButton>
+          </div>
+        ) : (
+          <div className="glass-strong glass-sheen flex h-14 items-center gap-1 rounded-full pr-1.5 pl-1.5">
+            <IconButton label="К списку чатов" onClick={() => openChat(null)} className="lg:hidden">
+              <ArrowLeft className="size-5" />
+            </IconButton>
+            <Avatar
+              initials={chat.initials}
+              tone={chat.tone}
+              kind={chat.kind}
+              size={40}
+              online={chat.personId ? people[chat.personId]?.online : false}
+              className="ml-1"
+            />
+            <div className="min-w-0 flex-1 px-2">
+              <h2 className="flex items-center gap-1 truncate text-[15px] font-semibold">
+                <span className="truncate">{chat.title}</span>
+                {chat.verified ? <BadgeCheck aria-label="Официальный" className="size-4 shrink-0 text-primary" /> : null}
+              </h2>
+              <p className={cn('truncate text-xs', chat.personId && people[chat.personId]?.online ? 'text-primary' : 'text-muted-foreground')}>
+                {subtitle(chat)}
+              </p>
+            </div>
+            {chat.kind === 'personal' ? (
+              <>
+                <IconButton label="Аудиозвонок" onClick={() => setCall('audio')}>
+                  <Phone className="size-5" />
+                </IconButton>
+                <IconButton label="Видеозвонок" onClick={() => setCall('video')} className="hidden sm:inline-flex">
+                  <Video className="size-5" />
+                </IconButton>
+              </>
+            ) : chat.kind === 'group' ? (
+              <IconButton label="Видеоконференция" onClick={() => setCall('video')}>
+                <Video className="size-5" />
+              </IconButton>
+            ) : null}
+            <div className="relative">
+              <IconButton label="Действия с чатом" aria-expanded={chatMenu} aria-haspopup="menu" onClick={() => setChatMenu((v) => !v)}>
+                <MoreVertical className="size-5" />
+              </IconButton>
+              {chatMenu ? (
+                <>
+                  <button type="button" tabIndex={-1} aria-label="Закрыть меню" className="fixed inset-0 z-10 cursor-default" onClick={() => setChatMenu(false)} />
+                  <div role="menu" className="glass-strong animate-in fade-in zoom-in-95 absolute top-12 right-0 z-20 flex w-56 flex-col overflow-hidden rounded-3xl py-1 duration-200">
+                    {[
+                      { icon: Pin, label: chat.pinned ? 'Открепить чат' : 'Закрепить чат', run: () => updateChat(chat.id, { pinned: !chat.pinned }) },
+                      { icon: chat.muted ? Bell : BellOff, label: chat.muted ? 'Включить звук' : 'Без звука', run: () => updateChat(chat.id, { muted: !chat.muted }) },
+                      {
+                        icon: Archive,
+                        label: chat.archived ? 'Вернуть из архива' : 'В архив',
+                        run: () => {
+                          updateChat(chat.id, { archived: !chat.archived })
+                          openChat(null)
+                        },
+                      },
+                    ].map(({ icon: Icon, label, run }) => (
+                      <button
+                        key={label}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          run()
+                          setChatMenu(false)
+                        }}
+                        className="flex items-center gap-3 px-4 py-2.5 text-left text-sm font-medium transition hover:bg-foreground/6"
+                      >
+                        <Icon aria-hidden className="size-4.5" />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </div>
+        )}
+
+        {pinned && !selectionMode ? (
+          <button
+            type="button"
+            onClick={() => document.getElementById(`msg-${pinned.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+            className="glass mt-2 flex w-full items-center gap-3 rounded-2xl px-4 py-2 text-left"
+          >
+            <span className="h-8 w-[3px] rounded-full bg-primary" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold text-primary">Закреплённое сообщение</span>
+              <span className="block truncate text-sm">{previewText(pinned)}</span>
+            </span>
+            <Pin aria-hidden className="size-4 rotate-45 text-muted-foreground" />
+          </button>
+        ) : null}
+
+        {chat.topics ? (
+          <div role="tablist" aria-label="Темы группы" className="no-scrollbar mt-2 flex gap-2 overflow-x-auto">
+            {chat.topics.map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={topic === t}
+                onClick={() => setTopic(t)}
+                className={cn(
+                  'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition',
+                  topic === t ? 'bg-primary text-primary-foreground' : 'glass text-foreground/80',
+                )}
+              >
+                # {t}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </header>
+
+      {menuFor ? (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Закрыть меню сообщения"
+          className="absolute inset-0 z-20 cursor-default bg-foreground/10 backdrop-blur-[2px]"
+          onClick={() => setMenuFor(null)}
+        />
+      ) : null}
+
+      <div className="no-scrollbar relative flex-1 overflow-y-auto px-3 py-2 sm:px-6">
+        <div className="mx-auto flex max-w-3xl flex-col gap-1.5">
+          {chat.kind === 'agent' ? (
+            <div className="glass mx-auto my-2 flex max-w-sm items-start gap-3 rounded-3xl px-4 py-3 text-sm leading-relaxed">
+              <Sparkles aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
+              <p>Агент Первогорный отвечает по базе знаний компании. Подключение ответов ИИ — этап 3.</p>
+            </div>
+          ) : null}
+
+          {visible.length === 0 ? (
+            <p className="glass mx-auto my-10 rounded-full px-4 py-2 text-sm text-muted-foreground">
+              {topic ? `В теме «${topic}» пока нет сообщений` : 'Сообщений пока нет'}
+            </p>
+          ) : (
+            <div className="flex justify-center py-2">
+              <span className="glass rounded-full px-3 py-1 text-xs font-semibold">Сегодня</span>
+            </div>
+          )}
+
+          {visible.map((m, i) => {
+            const prev = visible[i - 1]
+            const mine = m.authorId === ME_ID
+            return (
+              <div key={m.id} id={`msg-${m.id}`} className={cn(prev && prev.authorId !== m.authorId && 'mt-2')}>
+                <MessageBubble
+                  message={m}
+                  mine={mine}
+                  channel={isChannel}
+                  showAuthor={chat.kind === 'group' && !mine && prev?.authorId !== m.authorId}
+                  replyTo={m.replyToId ? byId[m.replyToId] : undefined}
+                  selected={selected.includes(m.id)}
+                  selectionMode={selectionMode}
+                  menuOpen={menuFor === m.id}
+                  actions={{
+                    onToggleMenu: () => setMenuFor((cur) => (cur === m.id ? null : m.id)),
+                    onSelect: () => {
+                      toggleSelect(m.id)
+                      setMenuFor(null)
+                    },
+                    onReply: () => {
+                      setReplyTo(m)
+                      setMenuFor(null)
+                    },
+                    onCopy: () => {
+                      copy(m.text)
+                      setMenuFor(null)
+                    },
+                    onPin: () => {
+                      togglePin(chat.id, m.id)
+                      setMenuFor(null)
+                    },
+                    onDelete: () => {
+                      deleteMessages(chat.id, [m.id])
+                      setMenuFor(null)
+                    },
+                    onReact: (emoji) => {
+                      toggleReaction(chat.id, m.id, emoji)
+                      setMenuFor(null)
+                    },
+                  }}
+                />
+              </div>
+            )
+          })}
+          <div ref={endRef} className="h-2" />
+        </div>
+      </div>
+
+      <div className="relative z-10 mx-auto w-full max-w-3xl px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:px-6">
+        {isChannel ? (
+          <button
+            type="button"
+            onClick={() => updateChat(chat.id, { muted: !chat.muted })}
+            className="glass-strong glass-sheen flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-primary"
+          >
+            {chat.muted ? <Bell aria-hidden className="size-4.5" /> : <BellOff aria-hidden className="size-4.5" />}
+            {chat.muted ? 'Включить уведомления' : 'Выключить уведомления'}
+          </button>
+        ) : (
+          <Composer
+            key={chat.id}
+            initialDraft={chat.draft ?? ''}
+            replyTo={replyTo}
+            onCancelReply={() => setReplyTo(null)}
+            onDraft={(draft) => updateChat(chat.id, { draft: draft || undefined })}
+            onSend={(text) => {
+              sendMessage(chat.id, text, replyTo?.id)
+              setReplyTo(null)
+            }}
+          />
+        )}
+      </div>
+
+      {toast ? (
+        <div role="status" className="glass-strong animate-in fade-in slide-in-from-bottom-2 absolute bottom-24 left-1/2 z-40 -translate-x-1/2 rounded-full px-4 py-2 text-sm font-medium">
+          {toast}
+        </div>
+      ) : null}
+
+      {call ? <CallOverlay chat={chat} video={call === 'video'} onEnd={() => setCall(null)} /> : null}
+    </div>
+  )
+}

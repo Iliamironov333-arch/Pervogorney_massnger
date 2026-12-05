@@ -1,0 +1,319 @@
+'use client'
+
+import { useState } from 'react'
+import {
+  CheckCircle2,
+  Circle,
+  Copy,
+  Eye,
+  FileText,
+  Forward,
+  Pause,
+  Pin,
+  PinOff,
+  Play,
+  Reply,
+  Trash2,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { people } from '@/lib/pg/data'
+import type { Message } from '@/lib/pg/types'
+import { MessageStatusIcon } from './message-status'
+import { previewText } from './chat-row'
+
+export const quickReactions = ['👍', '❤️', '🔥', '👏', '😂', '🏆']
+
+export interface BubbleActions {
+  onToggleMenu: () => void
+  onSelect: () => void
+  onReply: () => void
+  onCopy: () => void
+  onPin: () => void
+  onDelete: () => void
+  onReact: (emoji: string) => void
+}
+
+export function MessageBubble({
+  message,
+  mine,
+  showAuthor,
+  replyTo,
+  channel,
+  selected,
+  selectionMode,
+  menuOpen,
+  actions,
+}: {
+  message: Message
+  mine: boolean
+  showAuthor: boolean
+  replyTo?: Message
+  channel?: boolean
+  selected: boolean
+  selectionMode: boolean
+  menuOpen: boolean
+  actions: BubbleActions
+}) {
+  if (message.kind === 'service') {
+    return (
+      <div className="flex justify-center py-1">
+        <span className="glass rounded-full px-3 py-1 text-xs font-medium text-muted-foreground">{message.text}</span>
+      </div>
+    )
+  }
+
+  const author = people[message.authorId]
+
+  return (
+    <div className={cn('animate-rise flex items-start gap-2', mine ? 'flex-row-reverse' : 'flex-row', menuOpen && 'relative z-30')}>
+      {selectionMode ? (
+        <button
+          type="button"
+          onClick={actions.onSelect}
+          aria-label={selected ? 'Снять выделение' : 'Выделить сообщение'}
+          className="mt-2 shrink-0 text-primary"
+        >
+          {selected ? <CheckCircle2 className="size-5" fill="currentColor" stroke="var(--background)" /> : <Circle className="size-5 opacity-50" />}
+        </button>
+      ) : null}
+
+      <div className={cn('flex max-w-[82%] flex-col gap-1 sm:max-w-[70%]', mine ? 'items-end' : 'items-start')}>
+        <button
+          type="button"
+          onClick={selectionMode ? actions.onSelect : actions.onToggleMenu}
+          onContextMenu={(e) => {
+            e.preventDefault()
+            actions.onToggleMenu()
+          }}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          className={cn(
+            'relative rounded-3xl px-3.5 pt-2 pb-1.5 text-left text-[15px] leading-relaxed transition-transform duration-200 active:scale-[0.98]',
+            mine
+              ? 'rounded-br-lg bg-bubble-out text-bubble-out-foreground shadow-lg shadow-primary/20'
+              : 'glass-strong rounded-bl-lg',
+            selected && 'ring-2 ring-primary ring-offset-2 ring-offset-transparent',
+          )}
+        >
+          {showAuthor && author ? (
+            <span className="block text-[13px] font-semibold text-primary">{author.name}</span>
+          ) : null}
+
+          {message.pinned ? (
+            <span className={cn('flex items-center gap-1 text-[11px] font-medium', mine ? 'opacity-80' : 'text-muted-foreground')}>
+              <Pin aria-hidden className="size-3 rotate-45" /> Закреплено
+            </span>
+          ) : null}
+
+          {replyTo ? (
+            <span
+              className={cn(
+                'my-1 block rounded-xl border-l-[3px] px-2.5 py-1 text-[13px]',
+                mine ? 'border-bubble-out-foreground/70 bg-bubble-out-foreground/15' : 'border-primary bg-primary/10',
+              )}
+            >
+              <span className="block font-semibold">{people[replyTo.authorId]?.name ?? 'Сообщение'}</span>
+              <span className="line-clamp-1 opacity-80">{previewText(replyTo)}</span>
+            </span>
+          ) : null}
+
+          <MessageBody message={message} mine={mine} />
+
+          <span className={cn('float-right mt-1.5 ml-3 flex items-center gap-1 text-[11px] tabular-nums', mine ? 'opacity-80' : 'text-muted-foreground')}>
+            {channel && message.views ? (
+              <>
+                <Eye aria-hidden className="size-3" />
+                <span className="mr-1">{message.views.toLocaleString('ru-RU')}</span>
+              </>
+            ) : null}
+            {message.edited ? 'изм. ' : null}
+            {message.time}
+            {mine && message.status ? <MessageStatusIcon status={message.status} inverted /> : null}
+          </span>
+        </button>
+
+        {message.reactions && message.reactions.length > 0 ? (
+          <div className="flex flex-wrap gap-1">
+            {message.reactions.map((r) => (
+              <button
+                key={r.emoji}
+                type="button"
+                onClick={() => actions.onReact(r.emoji)}
+                aria-pressed={!!r.mine}
+                aria-label={`Реакция ${r.emoji}, ${r.count}`}
+                className={cn(
+                  'flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums transition',
+                  r.mine ? 'bg-primary text-primary-foreground' : 'glass',
+                )}
+              >
+                <span aria-hidden>{r.emoji}</span>
+                {r.count}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        {menuOpen ? <MessageMenu message={message} actions={actions} /> : null}
+      </div>
+    </div>
+  )
+}
+
+function MessageBody({ message, mine }: { message: Message; mine: boolean }) {
+  const [playing, setPlaying] = useState(false)
+  const [speed, setSpeed] = useState(1)
+  const [voted, setVoted] = useState<number | null>(null)
+
+  if (message.kind === 'file' && message.file) {
+    return (
+      <span className="flex items-center gap-3 py-1">
+        <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-2xl', mine ? 'bg-bubble-out-foreground/20' : 'bg-primary text-primary-foreground')}>
+          <FileText aria-hidden className="size-5" />
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold">{message.file.name}</span>
+          <span className={cn('block text-xs', mine ? 'opacity-80' : 'text-muted-foreground')}>{message.file.size}</span>
+        </span>
+      </span>
+    )
+  }
+
+  if (message.kind === 'voice' && message.voice) {
+    return (
+      <span className="flex items-center gap-2.5 py-1">
+        <span
+          role="button"
+          tabIndex={0}
+          aria-label={playing ? 'Пауза' : 'Воспроизвести'}
+          onClick={(e) => {
+            e.stopPropagation()
+            setPlaying((p) => !p)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              e.stopPropagation()
+              setPlaying((p) => !p)
+            }
+          }}
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
+        >
+          {playing ? <Pause className="size-4.5" fill="currentColor" /> : <Play className="ml-0.5 size-4.5" fill="currentColor" />}
+        </span>
+        <span aria-hidden className="flex h-7 items-center gap-[2px]">
+          {message.voice.bars.map((b, i) => (
+            <span
+              key={i}
+              className={cn('w-[3px] rounded-full', playing && i < 12 ? 'bg-primary' : 'bg-foreground/30')}
+              style={{ height: `${b * 100}%` }}
+            />
+          ))}
+        </span>
+        <span className="flex flex-col items-start text-xs text-muted-foreground">
+          {message.voice.duration}
+          <span
+            role="button"
+            tabIndex={0}
+            aria-label={`Скорость ${speed}x`}
+            onClick={(e) => {
+              e.stopPropagation()
+              setSpeed((s) => (s === 1 ? 1.5 : s === 1.5 ? 2 : 1))
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.stopPropagation()
+                setSpeed((s) => (s === 1 ? 1.5 : s === 1.5 ? 2 : 1))
+              }
+            }}
+            className="rounded-full bg-foreground/10 px-1.5 font-semibold text-foreground"
+          >
+            {speed}x
+          </span>
+        </span>
+      </span>
+    )
+  }
+
+  if (message.kind === 'poll' && message.poll) {
+    const options = message.poll.options.map((o, i) => ({ ...o, votes: o.votes + (voted === i ? 1 : 0) }))
+    const total = options.reduce((n, o) => n + o.votes, 0)
+    return (
+      <span className="flex min-w-64 flex-col gap-2 py-1">
+        <span className="font-semibold">{message.poll.question}</span>
+        <span className="text-xs text-muted-foreground">Анонимный опрос · {total} голосов</span>
+        {options.map((o, i) => {
+          const pct = Math.round((o.votes / total) * 100)
+          return (
+            <span
+              key={o.label}
+              role="button"
+              tabIndex={0}
+              aria-pressed={voted === i}
+              onClick={(e) => {
+                e.stopPropagation()
+                setVoted(i)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.stopPropagation()
+                  setVoted(i)
+                }
+              }}
+              className="relative overflow-hidden rounded-xl border border-border px-3 py-2 text-sm"
+            >
+              {voted !== null ? (
+                <span className="absolute inset-y-0 left-0 bg-primary/15 transition-all duration-500" style={{ width: `${pct}%` }} />
+              ) : null}
+              <span className="relative flex justify-between gap-3">
+                <span className={cn(voted === i && 'font-semibold text-primary')}>{o.label}</span>
+                {voted !== null ? <span className="font-semibold tabular-nums">{pct}%</span> : null}
+              </span>
+            </span>
+          )
+        })}
+      </span>
+    )
+  }
+
+  return <span className="text-pretty whitespace-pre-wrap">{message.text}</span>
+}
+
+function MessageMenu({ message, actions }: { message: Message; actions: BubbleActions }) {
+  const items = [
+    { icon: Reply, label: 'Ответить', run: actions.onReply },
+    { icon: Copy, label: 'Скопировать', run: actions.onCopy },
+    { icon: message.pinned ? PinOff : Pin, label: message.pinned ? 'Открепить' : 'Закрепить', run: actions.onPin },
+    { icon: Forward, label: 'Выбрать', run: actions.onSelect },
+    { icon: Trash2, label: 'Удалить', run: actions.onDelete, danger: true },
+  ]
+  return (
+    <div role="menu" aria-label="Действия с сообщением" className="glass-strong animate-in fade-in zoom-in-95 flex w-60 flex-col overflow-hidden rounded-3xl duration-200">
+      <div className="flex justify-between border-b border-border px-2 py-2">
+        {quickReactions.map((emoji) => (
+          <button
+            key={emoji}
+            type="button"
+            role="menuitem"
+            aria-label={`Реакция ${emoji}`}
+            onClick={() => actions.onReact(emoji)}
+            className="flex size-8 items-center justify-center rounded-full text-lg transition hover:scale-125 hover:bg-foreground/8"
+          >
+            {emoji}
+          </button>
+        ))}
+      </div>
+      {items.map(({ icon: Icon, label, run, danger }) => (
+        <button
+          key={label}
+          type="button"
+          role="menuitem"
+          onClick={run}
+          className={cn('flex items-center gap-3 px-4 py-2.5 text-sm font-medium transition hover:bg-foreground/6', danger && 'text-destructive')}
+        >
+          <Icon aria-hidden className="size-4.5" />
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
