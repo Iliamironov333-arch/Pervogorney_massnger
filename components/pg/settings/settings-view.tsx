@@ -123,9 +123,11 @@ function SectionBody({ id }: { id: SectionId }) {
     case 'privacy':
       return <PrivacySettings />
     case 'devices':
+      return <DevicesSettings />
+    case 'data':
+      return <DataSettings />
+    case 'language':
       return (
-        <>
-          <Group label="Активные устройства">
             {[
               { name: 'iPhone 16 Pro', meta: 'Это устройство · в сети', icon: Smartphone, current: true },
               { name: 'MacBook Air · Safari', meta: 'Москва · сегодня, 09:14', icon: Monitor },
@@ -490,11 +492,20 @@ function ToggleRow({ label, checked, onChange }: { label: string; checked: boole
 }
 
 function NavRow({ label, value }: { label: string; value?: string }) {
+  const [expanded, setExpanded] = useState(false)
+  const detail = label === 'Заблокированные пользователи'
+    ? 'Список заблокированных пользователей пока пуст.'
+    : label === 'Настройки хранения'
+      ? 'Автозагрузка файлов настраивается выше. Очистка кэша доступна в этом разделе.'
+      : 'Дополнительные параметры появятся здесь после подключения серверной функции.'
   return (
-    <li className="flex items-center gap-3 px-4 py-3.5">
-      <span className="flex-1 font-medium">{label}</span>
-      {value ? <span className="text-sm text-muted-foreground">{value}</span> : null}
-      <ChevronRight aria-hidden className="size-4.5 text-muted-foreground" />
+    <li className="px-4 py-3.5">
+      <button type="button" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} className="flex w-full items-center gap-3 text-left">
+        <span className="flex-1 font-medium">{label}</span>
+        {value ? <span className="text-sm text-muted-foreground">{value}</span> : null}
+        <ChevronRight aria-hidden className={cn("size-4.5 text-muted-foreground transition-transform duration-300", expanded && "rotate-90")} />
+      </button>
+      {expanded && <p className="mt-3 rounded-xl bg-foreground/5 px-3 py-2 text-sm leading-relaxed text-muted-foreground animate-rise">{detail}</p>}
     </li>
   )
 }
