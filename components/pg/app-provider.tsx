@@ -122,7 +122,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     activeChatRef.current = null
     setMessages({})
     void refreshChats()
-  }, [userId])
+  }, [refreshChats])
 
   useEffect(() => {
     if (!userId) return
