@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import { initialChats, initialMessages, ME_ID, people } from '@/lib/pg/data'
+import { authClient } from '@/lib/auth/client'
 import type {
   Chat,
   Message,
@@ -49,6 +50,7 @@ const nowTime = () =>
   new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const { data: session } = authClient.useSession()
   const [tab, setTab] = useState<TabId>('chats')
   const [chats, setChats] = useState<Chat[]>(initialChats)
   const [messages, setMessages] = useState(initialMessages)
@@ -56,6 +58,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true
+    if (!session?.user) {
+      people.me.name = 'Профиль'
+      people.me.initials = 'П'
+      setChats((prev) => [...prev])
+      return () => { alive = false }
+    }
+    if (session.user.name) {
+      people.me.name = session.user.name
+      people.me.initials = session.user.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+    }
     fetch('/api/profile').then((r) => r.ok ? r.json() : null).then((data) => {
       if (!alive || !data?.profile?.display_name) return
       const displayName = String(data.profile.display_name)
@@ -64,7 +76,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setChats((prev) => [...prev])
     }).catch(() => undefined)
     return () => { alive = false }
-  }, [])
+  }, [session?.user?.id, session?.user?.name])
   const [appearance, setAppearanceState] = useState<Appearance>({
     theme: 'light',
     accent: null,
