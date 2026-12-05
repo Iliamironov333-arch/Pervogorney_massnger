@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import {
   Award,
@@ -17,17 +17,44 @@ import {
   Trophy,
 } from 'lucide-react'
 import { people, profile } from '@/lib/pg/data'
+import { authClient } from '@/lib/auth/client'
 import { Avatar, GlassCard, IconButton, SectionLabel, Switch } from '../ui'
 import { Sheet } from '../sheet'
 
 const publicFields = ['Имя', 'Аватар', 'Описание', 'Должность', 'Ранг', 'Лига', 'Статус'] as const
 
 export function ProfileView() {
-  const me = people.me
+  const { data: session } = authClient.useSession()
+  const [displayName, setDisplayName] = useState(session?.user?.name || 'Профиль')
   const [qr, setQr] = useState(false)
   const [editing, setEditing] = useState(false)
   const [status, setStatus] = useState(profile.status)
   const [bio, setBio] = useState(profile.bio)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (session?.user?.name) setDisplayName(session.user.name)
+    fetch('/api/profile').then((r) => r.ok ? r.json() : null).then((data) => {
+      if (data?.profile) {
+        setDisplayName(data.profile.display_name || session?.user?.name || 'Профиль')
+        setBio(data.profile.status_text || '')
+      }
+    }).catch(() => undefined)
+  }, [session?.user?.id, session?.user?.name])
+
+  async function toggleEdit() {
+    if (!editing) { setEditing(true); return }
+    setSaving(true)
+    try {
+      const response = await fetch('/api/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName, statusText: bio }) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось сохранить профиль')
+      try { await authClient.updateUser({ name: displayName.trim() }) } catch { /* Profile API remains the display source. */ }
+      setEditing(false)
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Ошибка сохранения')
+    } finally { setSaving(false) }
+  }
   const [visible, setVisible] = useState<Record<string, boolean>>({
     Имя: true,
     Аватар: true,
@@ -45,9 +72,9 @@ export function ProfileView() {
     <div className="no-scrollbar h-full overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),1.25rem)] pb-32 lg:px-10 lg:pb-10">
       <div className="mx-auto flex max-w-4xl flex-col gap-5">
         <GlassCard as="section" className="flex flex-col items-center gap-3 px-5 pt-8 pb-6 text-center sm:flex-row sm:items-center sm:gap-6 sm:text-left">
-          <Avatar initials={me.initials} tone={me.tone} size={104} online />
+          <Avatar initials={(displayName || 'П').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()} tone={me.tone} size={104} online />
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-2xl font-bold tracking-tight text-balance sm:text-3xl">{me.name}</h1>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-balance sm:text-3xl">{displayName}</h1>
             <p className="text-sm font-medium text-primary">{profile.username}</p>
             {editing ? (
               <div className="mt-3 flex flex-col gap-2">
@@ -77,11 +104,11 @@ export function ProfileView() {
           <div className="flex gap-2 sm:flex-col">
             <button
               type="button"
-              onClick={() => setEditing((v) => !v)}
+              onClick={toggleEdit} disabled={saving}
               className="flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/25 transition active:scale-95"
             >
               <Pencil aria-hidden className="size-4" />
-              {editing ? 'Сохранить' : 'Изменить'}
+              {saving ? 'Сохраняем…' : editing ? 'Сохранить' : 'Изменить'}
             </button>
             <IconButton label="QR-код профиля" onClick={() => setQr(true)} className="glass">
               <QrCode className="size-5" />
