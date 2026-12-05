@@ -78,9 +78,16 @@ export function MessageBubble({
       ) : null}
 
       <div className={cn('flex max-w-[82%] flex-col gap-1 sm:max-w-[70%]', mine ? 'items-end' : 'items-start')}>
-        <button
-          type="button"
+        <div
+          role="button"
+          tabIndex={0}
           onClick={selectionMode ? actions.onSelect : actions.onToggleMenu}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              selectionMode ? actions.onSelect() : actions.onToggleMenu()
+            }
+          }}
           onContextMenu={(e) => {
             e.preventDefault()
             actions.onToggleMenu()
@@ -130,7 +137,7 @@ export function MessageBubble({
             {message.time}
             {mine && message.status ? <MessageStatusIcon status={message.status} inverted /> : null}
           </span>
-        </button>
+        </div>
 
         {message.reactions && message.reactions.length > 0 ? (
           <div className="flex flex-wrap gap-1">
@@ -163,6 +170,53 @@ function MessageBody({ message, mine }: { message: Message; mine: boolean }) {
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [voted, setVoted] = useState<number | null>(null)
+
+  if (message.attachment?.type === 'image') {
+    return (
+      <span className="block max-w-[min(70vw,420px)] py-1">
+        <img
+          src={message.attachment.url}
+          alt={message.attachment.name}
+          loading="lazy"
+          className="max-h-80 w-full rounded-2xl object-cover"
+        />
+        <span className="mt-1 block truncate text-xs opacity-75">{message.attachment.name}</span>
+      </span>
+    )
+  }
+
+  if (message.attachment?.type === 'video') {
+    return (
+      <span className="block w-[min(70vw,420px)] py-1">
+        <video
+          src={message.attachment.url}
+          controls
+          playsInline
+          preload="metadata"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+          className="max-h-80 w-full rounded-2xl bg-black"
+        />
+        <span className="mt-1 block truncate text-xs opacity-75">{message.attachment.name}</span>
+      </span>
+    )
+  }
+
+  if (message.attachment?.type === 'audio') {
+    return (
+      <span className="block min-w-56 py-1">
+        <audio
+          src={message.attachment.url}
+          controls
+          preload="metadata"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+          className="max-w-full"
+        />
+        <span className="mt-1 block truncate text-xs opacity-75">{message.attachment.name}</span>
+      </span>
+    )
+  }
 
   if (message.kind === 'file' && message.file) {
     return (
