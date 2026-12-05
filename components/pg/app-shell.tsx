@@ -43,10 +43,10 @@ function Screens() {
 
 export function AppShell() {
   return (
-    <AuthGate>
-      <AppProvider>
+    <AppProvider>
+      <AuthGate>
         <Screens />
-      </AppProvider>
-    </AuthGate>
+      </AuthGate>
+    </AppProvider>
   )
 }
