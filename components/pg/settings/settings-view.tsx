@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowLeft,
   Bell,
@@ -148,6 +148,10 @@ function AccountSettings() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [repeatNewPassword, setRepeatNewPassword] = useState('')
+  const [passwordMessage, setPasswordMessage] = useState('')
 
   useEffect(() => {
     if (session?.user?.name && !name) setName(session.user.name)
@@ -159,7 +163,7 @@ function AccountSettings() {
     }).catch(() => undefined)
   }, [session?.user?.id])
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setBusy(true)
     setMessage('')
@@ -179,6 +183,22 @@ function AccountSettings() {
     } finally {
       setBusy(false)
     }
+  }
+
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setPasswordMessage('')
+    setError('')
+    if (newPassword.length < 8) { setError('Новый пароль должен содержать не менее 8 символов'); return }
+    if (newPassword !== repeatNewPassword) { setError('Новые пароли не совпадают'); return }
+    setBusy(true)
+    try {
+      await authClient.changePassword({ currentPassword, newPassword, revokeOtherSessions: true })
+      setCurrentPassword(''); setNewPassword(''); setRepeatNewPassword('')
+      setPasswordMessage('Пароль изменён. Другие сеансы завершены.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Не удалось изменить пароль')
+    } finally { setBusy(false) }
   }
 
   return (
@@ -202,8 +222,19 @@ function AccountSettings() {
           </form>
         </li>
       </Group>
+      <Group label="Изменить пароль">
+        <li className="px-4 py-4">
+          <form onSubmit={changePassword} className="flex flex-col gap-3">
+            <input required type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="Текущий пароль" className="h-11 rounded-xl border border-border bg-background/60 px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
+            <input required minLength={8} maxLength={128} type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Новый пароль (от 8 символов)" className="h-11 rounded-xl border border-border bg-background/60 px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
+            <input required minLength={8} maxLength={128} type="password" autoComplete="new-password" value={repeatNewPassword} onChange={(e) => setRepeatNewPassword(e.target.value)} placeholder="Повторите новый пароль" className="h-11 rounded-xl border border-border bg-background/60 px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
+            {passwordMessage && <p role="status" className="rounded-xl bg-primary/10 px-3 py-2 text-sm text-primary">{passwordMessage}</p>}
+            <button disabled={busy} className="h-11 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60">{busy ? 'Сохраняем…' : 'Изменить пароль'}</button>
+          </form>
+        </li>
+      </Group>
       <Group label="Безопасность">
-        <li className="px-4 py-3 text-sm text-muted-foreground">Телефон можно добавить позже. Пароль и адрес почты управляются защищённым сервисом авторизации.</li>
+        <li className="px-4 py-3 text-sm text-muted-foreground">Телефон можно будет добавить позже. При смене пароля остальные активные сеансы завершаются.</li>
         <li className="flex items-center justify-between gap-3 px-4 py-3">
           <span><span className="block font-medium">Управление аккаунтом</span><span className="text-xs text-muted-foreground">Завершить текущий вход</span></span>
           <button type="button" onClick={() => authClient.signOut()} className="rounded-full bg-destructive/10 px-3 py-2 text-sm font-semibold text-destructive">Выйти</button>
@@ -282,8 +313,8 @@ function AboutSettings() {
     <Group label="Информация и документы">
       <li><button type="button" onClick={() => setDocument('rules')} className="flex w-full items-center px-4 py-3.5 text-left hover:bg-foreground/5"><span className="flex-1 font-medium">Правила использования</span><ChevronRight className="size-4.5 text-muted-foreground" /></button></li>
       <li><button type="button" onClick={() => setDocument('privacy')} className="flex w-full items-center px-4 py-3.5 text-left hover:bg-foreground/5"><span className="flex-1 font-medium">Политика конфиденциальности</span><ChevronRight className="size-4.5 text-muted-foreground" /></button></li>
-      <li><a href="mailto:support@pervogorny.app" className="flex items-center px-4 py-3.5 hover:bg-foreground/5"><span className="flex-1 font-medium">Поддержка</span><ChevronRight className="size-4.5 text-muted-foreground" /></a></li>
-      <li><button type="button" onClick={() => window.location.href = 'mailto:support@pervogorny.app?subject=Ошибка%20в%20мессенджере'} className="flex w-full items-center px-4 py-3.5 text-left hover:bg-foreground/5"><span className="flex-1 font-medium">Сообщить об ошибке</span><ChevronRight className="size-4.5 text-muted-foreground" /></button></li>
+      <li className="px-4 py-3.5 text-sm text-muted-foreground">Канал поддержки будет опубликован после подключения официального адреса.</li>
+      <li className="px-4 py-3.5 text-sm text-muted-foreground">Форма обратной связи появится после подключения канала поддержки.</li>
       <li className="flex items-center justify-between px-4 py-3.5"><span className="font-medium">Версия</span><span className="text-sm text-muted-foreground">1.1.0</span></li>
     </Group>
   )
