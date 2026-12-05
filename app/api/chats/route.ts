@@ -29,7 +29,7 @@ export async function GET() {
         (SELECT json_build_object('id',m.id::text,'authorId',m.author_id,'text',m.body,'time',to_char(m.created_at AT TIME ZONE 'UTC','HH24:MI')) FROM messenger.messages m WHERE m.chat_id=c.id AND m.deleted_at IS NULL ORDER BY m.created_at DESC LIMIT 1) AS last_message
       FROM messenger.chats c
       JOIN messenger.chat_members cm ON cm.chat_id=c.id AND cm.user_id=${session.user.id}
-      LEFT JOIN LATERAL (SELECT u.id,u.name FROM messenger.chat_members x JOIN neon_auth."user" u ON u.id=x.user_id WHERE x.chat_id=c.id AND x.user_id<>${session.user.id} LIMIT 1) other ON true
+      LEFT JOIN LATERAL (SELECT u.id,u.name FROM messenger.chat_members x JOIN neon_auth."user" u ON u.id::text=x.user_id WHERE x.chat_id=c.id AND x.user_id<>${session.user.id} LIMIT 1) other ON true
       LEFT JOIN messenger.profiles op ON op.user_id=other.id::text
       WHERE c.kind IN ('personal','group','channel','saved','agent')
       ORDER BY CASE c.kind WHEN 'saved' THEN 0 WHEN 'agent' THEN 1 ELSE 2 END,cm.pinned DESC,c.updated_at DESC
