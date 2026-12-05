@@ -3,6 +3,59 @@ import { auth } from '@/lib/auth/server'
 
 export const runtime = 'edge'
 const database = () => neon(process.env.DATABASE_URL!)
+const RETENTION_MS = 30 * 24 * 60 * 60 * 1000
+
+function validateAttachment(raw: unknown, userId: string) {
+  if (!raw || typeof raw !== 'object') return null
+  const value = raw as Record<string, unknown>
+  const type = value.type
+  const resourceType = value.resourceType
+  const url = typeof value.url === 'string' ? value.url : ''
+  const publicId = typeof value.publicId === 'string' ? value.publicId : ''
+  const assetFolder = typeof value.assetFolder === 'string' ? value.assetFolder : ''
+  const name = typeof value.name === 'string' ? value.name.slice(0, 255) : 'Медиафайл'
+  const bytes = Number(value.bytes)
+  let parsedUrl: URL | null = null
+  try { parsedUrl = new URL(url) } catch { parsedUrl = null }
+
+  const expectedFolder = `pervogorny-messenger/${userId}/`
+  const allowedType = type === 'image' || type === 'video' || type === 'audio'
+  const allowedResource = resourceType === 'image' || resourceType === 'video'
+  const ownsAsset = publicId.startsWith(expectedFolder) || assetFolder === expectedFolder.slice(0, -1)
+  if (!allowedType || !allowedResource || !parsedUrl || parsedUrl.protocol !== 'https:' ||
+    parsedUrl.hostname !== 'res.cloudinary.com' || !ownsAsset ||
+    !parsedUrl.pathname.includes(`/${publicId}`) ||
+    (type === 'image' && resourceType !== 'image') ||
+    ((type === 'video' || type === 'audio') && resourceType !== 'video') ||
+    !Number.isFinite(bytes) || bytes < 1 || bytes > 104857600) return null
+
+  const uploadedAt = new Date().toISOString()
+  return {
+    type,
+    url,
+    publicId,
+    assetFolder: assetFolder || expectedFolder.slice(0, -1),
+    resourceType,
+    format: typeof value.format === 'string' ? value.format.slice(0, 20) : undefined,
+    name,
+    bytes,
+    uploadedAt,
+    expiresAt: new Date(Date.now() + RETENTION_MS).toISOString(),
+  }
+}
+
+function normalizeAttachment(raw: any, createdAt: string) {
+  if (!raw || typeof raw !== 'object') return raw
+  const uploadedAt = typeof raw.uploadedAt === 'string' ? raw.uploadedAt : createdAt
+  const parsedUpload = Date.parse(uploadedAt)
+  const expiresAt = typeof raw.expiresAt === 'string'
+    ? raw.expiresAt
+    : new Date((Number.isFinite(parsedUpload) ? parsedUpload : Date.now()) + RETENTION_MS).toISOString()
+  const expired = Date.now() >= Date.parse(expiresAt)
+  const attachment = { ...raw, uploadedAt, expiresAt, expired }
+  if (expired) delete attachment.url
+  return attachment
+}
 
 async function authorizedMember(chatId: string, userId: string) {
   const rows = await database()`SELECT 1 FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${userId} LIMIT 1`
@@ -19,7 +72,7 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
     const sql = database()
     const rows = await sql`
       SELECT m.id::text AS id, m.author_id AS "authorId", m.body AS text,
-        m.attachment AS attachment,
+        m.attachment AS attachment, m.created_at AS "createdAt",
         to_char(m.created_at AT TIME ZONE 'UTC', 'HH24:MI') AS time,
         m.reply_to_id::text AS "replyToId", (m.edited_at IS NOT NULL) AS edited,
         COALESCE(p.display_name, u.name, 'Пользователь') AS "authorName"
@@ -31,7 +84,10 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
     `
     await sql`UPDATE messenger.chat_members SET last_read_at = now() WHERE chat_id = ${chatId}::uuid AND user_id = ${session.user.id}`
     return Response.json({
-      messages: rows.reverse().map((row: any) => ({ ...row, kind: row.attachment?.type ?? 'text' })),
+      messages: rows.reverse().map((row: any) => {
+        const attachment = normalizeAttachment(row.attachment, new Date(row.createdAt).toISOString())
+        return { ...row, attachment, kind: attachment?.type ?? 'text' }
+      }),
     })
   } catch (error) {
     console.error('GET chat messages failed', error)
@@ -50,50 +106,8 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
     const replyToId = typeof body.replyToId === 'string' ? body.replyToId : null
     if (text.length > 4000) return Response.json({ error: 'Сообщение не должно превышать 4000 символов' }, { status: 400 })
 
-    let attachment: {
-      type: 'image' | 'video' | 'audio'
-      url: string
-      publicId: string
-      resourceType: 'image' | 'video'
-      format?: string
-      name: string
-      bytes: number
-    } | null = null
-
-    if (body.attachment && typeof body.attachment === 'object') {
-      const raw = body.attachment as Record<string, unknown>
-      const type = raw.type
-      const resourceType = raw.resourceType
-      const url = typeof raw.url === 'string' ? raw.url : ''
-      const publicId = typeof raw.publicId === 'string' ? raw.publicId : ''
-      const assetFolder = typeof raw.assetFolder === 'string' ? raw.assetFolder : ''
-      const name = typeof raw.name === 'string' ? raw.name.slice(0, 255) : 'Медиафайл'
-      const bytes = Number(raw.bytes)
-      let parsedUrl: URL | null = null
-      try { parsedUrl = new URL(url) } catch { parsedUrl = null }
-      const expectedFolder = `pervogorny-messenger/${session.user.id}/`
-      const allowedType = type === 'image' || type === 'video' || type === 'audio'
-      const allowedResource = resourceType === 'image' || resourceType === 'video'
-      const ownsAsset = publicId.startsWith(expectedFolder) || assetFolder === expectedFolder.slice(0, -1)
-      if (!allowedType || !allowedResource || !parsedUrl || parsedUrl.protocol !== 'https:' ||
-        parsedUrl.hostname !== 'res.cloudinary.com' || !ownsAsset ||
-        !parsedUrl.pathname.includes(`/${publicId}`) ||
-        (type === 'image' && resourceType !== 'image') ||
-        ((type === 'video' || type === 'audio') && resourceType !== 'video') ||
-        !Number.isFinite(bytes) || bytes < 1 || bytes > 104857600) {
-        return Response.json({ error: 'Недопустимое вложение' }, { status: 400 })
-      }
-      attachment = {
-        type,
-        url,
-        publicId,
-        resourceType,
-        format: typeof raw.format === 'string' ? raw.format.slice(0, 20) : undefined,
-        name,
-        bytes,
-      }
-    }
-
+    const attachment = body.attachment ? validateAttachment(body.attachment, session.user.id) : null
+    if (body.attachment && !attachment) return Response.json({ error: 'Недопустимое вложение' }, { status: 400 })
     if (!text && !attachment) return Response.json({ error: 'Добавьте текст или вложение' }, { status: 400 })
     if (replyToId) {
       const parent = await database()`SELECT 1 FROM messenger.messages WHERE id = ${replyToId}::uuid AND chat_id = ${chatId}::uuid AND deleted_at IS NULL LIMIT 1`
@@ -113,8 +127,37 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
     await sql`UPDATE messenger.chat_members SET last_read_at = now() WHERE chat_id = ${chatId}::uuid AND user_id = ${session.user.id}`
     return Response.json({ message: { ...rows[0], kind: attachment?.type ?? 'text', status: 'sent' } }, { status: 201 })
   } catch (error) {
-    console.error('POST chat message failed', error)
+    console.error('POST chat messages failed', error)
     return Response.json({ error: 'Не удалось сохранить сообщение. Проверьте подключение к базе данных.' }, { status: 500 })
+  }
+}
+
+export async function PATCH(request: Request, context: { params: Promise<{ chatId: string }> }) {
+  const { data: session } = await auth.getSession()
+  if (!session?.user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  const { chatId } = await context.params
+  try {
+    if (!(await authorizedMember(chatId, session.user.id))) return Response.json({ error: 'Chat not found' }, { status: 404 })
+    const body = await request.json() as { messageId?: unknown; attachment?: unknown }
+    const messageId = typeof body.messageId === 'string' ? body.messageId : ''
+    const attachment = validateAttachment(body.attachment, session.user.id)
+    if (!messageId || !attachment) return Response.json({ error: 'Недопустимое вложение' }, { status: 400 })
+
+    const rows = await database()`
+      UPDATE messenger.messages
+      SET attachment = ${JSON.stringify(attachment)}::jsonb, body = ${attachment.name}
+      WHERE id = ${messageId}::uuid AND chat_id = ${chatId}::uuid
+        AND author_id = ${session.user.id} AND deleted_at IS NULL
+      RETURNING id::text AS id, author_id AS "authorId", body AS text,
+        attachment AS attachment, to_char(created_at AT TIME ZONE 'UTC', 'HH24:MI') AS time,
+        reply_to_id::text AS "replyToId"
+    `
+    if (!rows.length) return Response.json({ error: 'Можно повторно загрузить только своё сообщение' }, { status: 404 })
+    await database()`UPDATE messenger.chats SET updated_at = now() WHERE id = ${chatId}::uuid`
+    return Response.json({ message: { ...rows[0], kind: attachment.type, status: 'sent' } })
+  } catch (error) {
+    console.error('PATCH chat attachment failed', error)
+    return Response.json({ error: 'Не удалось повторно загрузить вложение' }, { status: 500 })
   }
 }
 
