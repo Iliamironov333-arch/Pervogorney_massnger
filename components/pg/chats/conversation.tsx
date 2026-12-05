@@ -25,6 +25,7 @@ import { MessageBubble } from './message-bubble'
 import { Composer } from './composer'
 import { CallOverlay } from './call-overlay'
 import { previewText } from './chat-row'
+import { uploadCloudinaryAttachment } from '@/lib/pg/cloudinary-upload'
 
 function subtitle(chat: Chat) {
   if (chat.kind === 'personal' && chat.personId) {
@@ -38,7 +39,7 @@ function subtitle(chat: Chat) {
 }
 
 export function Conversation({ chat }: { chat: Chat }) {
-  const { messages, openChat, sendMessage, sendAttachment, deleteMessages, togglePin, toggleReaction, updateChat, appearance } = useApp()
+  const { messages, openChat, sendMessage, sendAttachment, replaceAttachment, deleteMessages, togglePin, toggleReaction, updateChat, appearance } = useApp()
   const list = useMemo(() => messages[chat.id] ?? [], [messages, chat.id])
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const [selected, setSelected] = useState<string[]>([])
@@ -50,6 +51,12 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [toast, setToast] = useState<string | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
   const closeCall = useCallback(() => setCall(null), [])
+
+  const reuploadAttachment = useCallback(async (messageId: string, file: File) => {
+    const attachment = await uploadCloudinaryAttachment(file)
+    await replaceAttachment(chat.id, messageId, attachment)
+    setToast('Вложение загружено снова')
+  }, [chat.id, replaceAttachment])
 
   useEffect(() => {
     if (chat.kind !== 'personal' || call) return
@@ -306,6 +313,7 @@ export function Conversation({ chat }: { chat: Chat }) {
                 <MessageBubble
                   message={m}
                   mine={mine}
+                  onReupload={(file) => reuploadAttachment(m.id, file)}
                   channel={isChannel}
                   showAuthor={chat.kind === 'group' && !mine && prev?.authorId !== m.authorId}
                   replyTo={m.replyToId ? byId[m.replyToId] : undefined}
