@@ -26,6 +26,7 @@ interface AppState {
   createChat: (userId: string) => Promise<void>
   sendMessage: (chatId: string, text: string, replyToId?: string) => void
   sendAttachment: (chatId: string, attachment: MessageAttachment, replyToId?: string) => void
+  replaceAttachment: (chatId: string, messageId: string, attachment: MessageAttachment) => Promise<void>
   deleteMessages: (chatId: string, ids: string[]) => void
   togglePin: (chatId: string, id: string) => void
   toggleReaction: (chatId: string, id: string, emoji: string) => void
@@ -201,6 +202,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })()
   }, [refreshChats])
 
+  const replaceAttachment = useCallback(async (chatId: string, messageId: string, attachment: MessageAttachment) => {
+    const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messageId, attachment }),
+    })
+    const data = await response.json()
+    if (!response.ok) throw new Error(data.error || 'Не удалось обновить вложение')
+    const message = { ...data.message, authorId: ME_ID, status: 'sent' as const }
+    setMessages((prev) => ({
+      ...prev,
+      [chatId]: (prev[chatId] ?? []).map((item) => item.id === messageId ? message : item),
+    }))
+    void refreshChats()
+  }, [refreshChats])
+
   const deleteMessages = useCallback((chatId: string, ids: string[]) => {
     void fetch(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
       method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }),
@@ -257,7 +274,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const totalUnread = useMemo(() => chats.filter((chat) => !chat.archived && !chat.muted).reduce((sum, chat) => sum + chat.unread, 0), [chats])
   const value: AppState = {
     tab, setTab, chats, messages, activeChatId, chatsLoading, openChat, createChat,
-    sendMessage, sendAttachment, deleteMessages, togglePin, toggleReaction, updateChat,
+    sendMessage, sendAttachment, replaceAttachment, deleteMessages, togglePin, toggleReaction, updateChat,
     appearance, setAppearance, totalUnread,
   }
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
