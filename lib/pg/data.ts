@@ -3,7 +3,7 @@ import type { Chat, Message, Person, Story } from './types'
 export const ME_ID = 'me'
 
 export const people: Record<string, Person> = {
-  me: { id: 'me', name: 'Алексей Горин', initials: 'АГ', tone: 'primary', online: true, position: 'Координатор проектов' },
+  me: { id: 'me', name: 'Профиль', initials: 'П', tone: 'primary', online: true, position: 'Пользователь' },
   maria: { id: 'maria', name: 'Мария Вершинина', initials: 'МВ', tone: 'accent', online: true, position: 'Руководитель мероприятий' },
   dmitry: { id: 'dmitry', name: 'Дмитрий Склонов', initials: 'ДС', tone: 'ink', lastSeen: 'был(а) 12 минут назад', position: 'Инженер снежного отеля' },
   irina: { id: 'irina', name: 'Ирина Ледникова', initials: 'ИЛ', tone: 'primary', lastSeen: 'был(а) вчера', position: 'Кадровая служба' },
@@ -45,7 +45,7 @@ export const initialMessages: Record<string, Message[]> = {
     { id: 'o3', authorId: 'official', text: 'Поздравляем 14 сотрудников с переходом в новые лиги на этой неделе. Таблица лидеров обновлена.', time: '15:48', views: 640, reactions: [{ emoji: '🏆', count: 64 }, { emoji: '❤️', count: 22 }] },
   ],
   agent: [
-    { id: 'a1', authorId: 'agent', text: 'Здравствуйте, Алексей! Я Agent — помощник компании. Могу найти документ, объяснить правило лиг или подсказать, где находится нужный раздел.', time: '08:00' },
+    { id: 'a1', authorId: 'agent', text: 'Здравствуйте! Я Agent — помощник компании. Могу найти документ, объяснить правило лиг или подсказать, где находится нужный раздел.', time: '08:00' },
     { id: 'a2', authorId: 'me', text: 'Сколько дней отдыха я могу взять при текущем проценте?', time: '08:03', status: 'read' },
     { id: 'a3', authorId: 'agent', text: 'Ваш рабочий процент — 68%. По действующим правилам это 6 дней отдыха с сохранением процента выше нуля. Оформить заявку можно в «Меню → Рабочие проценты → Заявки на отдых».', time: '08:03' },
   ],
