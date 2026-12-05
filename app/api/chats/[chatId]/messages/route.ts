@@ -8,8 +8,8 @@ const RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 function validateAttachment(raw: unknown, userId: string) {
   if (!raw || typeof raw !== 'object') return null
   const value = raw as Record<string, unknown>
-  const type = value.type
-  const resourceType = value.resourceType
+  const type = value.type as 'image' | 'video' | 'audio' | undefined
+  const resourceType = value.resourceType as 'image' | 'video' | undefined
   const url = typeof value.url === 'string' ? value.url : ''
   const publicId = typeof value.publicId === 'string' ? value.publicId : ''
   const assetFolder = typeof value.assetFolder === 'string' ? value.assetFolder : ''
