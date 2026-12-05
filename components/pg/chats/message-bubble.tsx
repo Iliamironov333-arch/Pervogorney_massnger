@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   CheckCircle2,
   Circle,
@@ -43,6 +43,7 @@ export function MessageBubble({
   selectionMode,
   menuOpen,
   actions,
+  onReupload,
 }: {
   message: Message
   mine: boolean
@@ -53,6 +54,7 @@ export function MessageBubble({
   selectionMode: boolean
   menuOpen: boolean
   actions: BubbleActions
+  onReupload?: (file: File) => Promise<void>
 }) {
   if (message.kind === 'service') {
     return (
@@ -124,7 +126,7 @@ export function MessageBubble({
             </span>
           ) : null}
 
-          <MessageBody message={message} mine={mine} />
+          <MessageBody message={message} mine={mine} onReupload={onReupload} />
 
           <span className={cn('float-right mt-1.5 ml-3 flex items-center gap-1 text-[11px] tabular-nums', mine ? 'opacity-80' : 'text-muted-foreground')}>
             {channel && message.views ? (
@@ -166,10 +168,59 @@ export function MessageBubble({
   )
 }
 
-function MessageBody({ message, mine }: { message: Message; mine: boolean }) {
+function MessageBody({ message, mine, onReupload }: { message: Message; mine: boolean; onReupload?: (file: File) => Promise<void> }) {
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [voted, setVoted] = useState<number | null>(null)
+  const reuploadInputRef = useRef<HTMLInputElement>(null)
+  const [reuploading, setReuploading] = useState(false)
+  const [reuploadError, setReuploadError] = useState<string | null>(null)
+
+  if (message.attachment?.expired) {
+    const attachmentType = message.attachment.type
+    const accept = attachmentType === 'image' ? 'image/*' : attachmentType === 'video' ? 'video/*' : 'audio/*'
+    return (
+      <span className="flex min-w-56 flex-col gap-2 py-2">
+        <span className="text-sm font-semibold">Вложение больше не хранится</span>
+        <span className="text-xs opacity-75">Cloudinary удалил файл по истечении 30 дней. Сообщение и его дата сохранены.</span>
+        {mine && onReupload ? (
+          <span>
+            <input
+              ref={reuploadInputRef}
+              type="file"
+              accept={accept}
+              className="hidden"
+              onChange={async (event) => {
+                const file = event.currentTarget.files?.[0]
+                if (!file) return
+                setReuploadError(null)
+                setReuploading(true)
+                try {
+                  await onReupload(file)
+                } catch (error) {
+                  setReuploadError(error instanceof Error ? error.message : 'Не удалось загрузить файл')
+                } finally {
+                  setReuploading(false)
+                  event.currentTarget.value = ''
+                }
+              }}
+            />
+            <button
+              type="button"
+              disabled={reuploading}
+              onClick={() => reuploadInputRef.current?.click()}
+              className="rounded-full bg-primary/12 px-3 py-1.5 text-xs font-semibold text-primary disabled:opacity-60"
+            >
+              {reuploading ? 'Загружаем…' : 'Загрузить файл снова'}
+            </button>
+            {reuploadError ? <span role="alert" className="mt-1 block text-xs text-destructive">{reuploadError}</span> : null}
+          </span>
+        ) : (
+          <span className="text-xs opacity-75">Попросите отправителя загрузить файл повторно.</span>
+        )}
+      </span>
+    )
+  }
 
   if (message.attachment?.type === 'image') {
     return (
