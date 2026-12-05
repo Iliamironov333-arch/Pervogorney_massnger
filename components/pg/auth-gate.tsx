@@ -138,7 +138,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-cover bg-center" style={{ backgroundImage: 'var(--wallpaper)' }} />
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10" style={{ background: 'var(--wallpaper-tint)' }} />
 
-      <section className="glass-strong glass-sheen w-full max-w-md rounded-[2rem] p-6 shadow-2xl sm:p-8">
+      <section className="glass-strong glass-sheen animate-rise w-full max-w-md rounded-[2rem] p-6 shadow-2xl transition-all duration-500 sm:p-8">
         <div className="mb-7 flex flex-col items-center gap-4 text-center">
           <BrandMark />
           <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
@@ -165,8 +165,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
         </div>
 
         {method === null ? (
-          <div className="flex flex-col gap-3">
-            <button type="button" onClick={() => chooseMethod('password')} className="glass group flex min-h-[76px] items-center gap-4 rounded-2xl px-4 py-4 text-left transition hover:bg-primary/5">
+          <div key="method-choices" className="animate-rise flex flex-col gap-3">
+            <button type="button" onClick={() => chooseMethod('password')} className="glass group flex min-h-[76px] items-center gap-4 rounded-2xl px-4 py-4 text-left transition-all duration-300 hover:-translate-y-0.5 hover:bg-primary/5 active:scale-[0.99]">
               <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <LockKeyhole className="size-5" />
               </span>
@@ -176,7 +176,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               </span>
               <ArrowRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-primary" />
             </button>
-            <button type="button" onClick={() => chooseMethod('email-code')} className="glass group flex min-h-[76px] items-center gap-4 rounded-2xl px-4 py-4 text-left transition hover:bg-primary/5">
+            <button type="button" onClick={() => chooseMethod('email-code')} className="glass group flex min-h-[76px] items-center gap-4 rounded-2xl px-4 py-4 text-left transition-all duration-300 hover:-translate-y-0.5 hover:bg-primary/5 active:scale-[0.99]">
               <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <Mail className="size-5" />
               </span>
@@ -188,7 +188,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             </button>
           </div>
         ) : (
-          <>
+          <div key={method === "password" ? "password-" + passwordMode : codeSent ? "email-verify" : "email-send"} className="animate-rise">
             <button type="button" onClick={goBack} className="mb-5 inline-flex items-center gap-2 rounded-full px-2 py-1.5 text-xs font-medium text-muted-foreground transition hover:text-foreground">
               <ArrowLeft className="size-4" />
               Выбрать другой способ
@@ -265,7 +265,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
                 )}
               </form>
             )}
-          </>
+          </div>
         )}
 
         <div className="mt-6 flex items-start gap-2 rounded-2xl bg-foreground/5 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
