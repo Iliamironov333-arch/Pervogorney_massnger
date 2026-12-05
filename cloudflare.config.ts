@@ -1,9 +1,10 @@
-import { bindings, defineConfig, defineWorker } from "cf/config";
+import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
 
 export default defineConfig({
   worker: defineWorker({
     name: "pervogorny-messenger",
-    entrypoint: "vinext/server/fetch-handler",
+    entrypoint: "./worker/index.ts",
+    triggers: [triggers.scheduled({ schedule: "0 * * * *" })],
     compatibilityDate: "2026-12-05",
     assets: {
       htmlHandling: "none",

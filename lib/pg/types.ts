@@ -44,13 +44,16 @@ export type MessageKind = 'text' | 'voice' | 'file' | 'poll' | 'service' | 'imag
 
 export interface MessageAttachment {
   type: 'image' | 'video' | 'audio'
-  url: string
+  url?: string
   publicId: string
   assetFolder?: string
   resourceType: 'image' | 'video'
   format?: string
   name: string
   bytes: number
+  uploadedAt?: string
+  expiresAt?: string
+  expired?: boolean
 }
 
 export interface Message {

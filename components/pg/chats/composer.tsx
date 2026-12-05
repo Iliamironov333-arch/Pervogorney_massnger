@@ -1,11 +1,12 @@
 'use client'
 
-import { useRef, useState } from 'react'
-import { Mic, Paperclip, Reply, SendHorizontal, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Mic, Paperclip, Reply, SendHorizontal, Square, X } from 'lucide-react'
 import { people } from '@/lib/pg/data'
 import type { Message, MessageAttachment } from '@/lib/pg/types'
 import { IconButton } from '../ui'
 import { previewText } from './chat-row'
+import { uploadCloudinaryAttachment } from '@/lib/pg/cloudinary-upload'
 
 export function Composer({
   initialDraft,
@@ -25,6 +26,12 @@ export function Composer({
   const [text, setText] = useState(initialDraft)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
+  const [recording, setRecording] = useState(false)
+  const [recordingSeconds, setRecordingSeconds] = useState(0)
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const chunksRef = useRef<Blob[]>([])
+  const recordingStartedAt = useRef(0)
   const ref = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -45,57 +52,10 @@ export function Composer({
 
   const uploadFile = async (file: File) => {
     setUploadError(null)
-    const isImage = file.type.startsWith('image/')
-    const isVideo = file.type.startsWith('video/')
-    const isAudio = file.type.startsWith('audio/')
-    if (!isImage && !isVideo && !isAudio) {
-      setUploadError('Можно прикрепить фото, аудио или видео')
-      return
-    }
-    const limit = isImage ? 10 * 1024 * 1024 : 100 * 1024 * 1024
-    if (file.size > limit) {
-      setUploadError(isImage ? 'Фото должно быть не больше 10 МБ' : 'Аудио или видео должно быть не больше 100 МБ')
-      return
-    }
-
     setUploading(true)
     try {
-      const resourceType = isImage ? 'image' : 'video'
-      const signatureResponse = await fetch('/api/uploads/signature', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ resourceType }),
-        cache: 'no-store',
-      })
-      const signature = await signatureResponse.json()
-      if (!signatureResponse.ok) throw new Error(signature.error || 'Не удалось подготовить загрузку')
-
-      const form = new FormData()
-      form.append('file', file)
-      form.append('api_key', signature.apiKey)
-      form.append('timestamp', String(signature.timestamp))
-      form.append('folder', signature.folder)
-      form.append('signature', signature.signature)
-
-      const uploadResponse = await fetch(
-        `https://api.cloudinary.com/v1_1/${signature.cloudName}/${resourceType}/upload`,
-        { method: 'POST', body: form },
-      )
-      const uploaded = await uploadResponse.json()
-      if (!uploadResponse.ok || !uploaded.secure_url || !uploaded.public_id) {
-        throw new Error(uploaded.error?.message || 'Cloudinary не принял файл')
-      }
-
-      onSendAttachment({
-        type: isImage ? 'image' : isAudio ? 'audio' : 'video',
-        url: uploaded.secure_url,
-        publicId: uploaded.public_id,
-        assetFolder: uploaded.asset_folder || signature.folder,
-        resourceType,
-        format: uploaded.format,
-        name: file.name,
-        bytes: uploaded.bytes ?? file.size,
-      })
+      const attachment = await uploadCloudinaryAttachment(file)
+      onSendAttachment(attachment)
     } catch (error) {
       setUploadError(error instanceof Error ? error.message : 'Не удалось загрузить файл')
     } finally {
@@ -103,6 +63,65 @@ export function Composer({
       if (fileRef.current) fileRef.current.value = ''
     }
   }
+
+  const startRecording = async () => {
+    setUploadError(null)
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+        throw new Error('Запись голосовых не поддерживается этим браузером')
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      streamRef.current = stream
+      const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm']
+        .find((type) => MediaRecorder.isTypeSupported(type))
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+      recorderRef.current = recorder
+      chunksRef.current = []
+      recordingStartedAt.current = Date.now()
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunksRef.current.push(event.data)
+      }
+      recorder.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' })
+        chunksRef.current = []
+        stream.getTracks().forEach((track) => track.stop())
+        streamRef.current = null
+        recorderRef.current = null
+        setRecording(false)
+        setRecordingSeconds(0)
+        if (!blob.size) {
+          setUploadError('Запись не получилась. Попробуйте ещё раз.')
+          return
+        }
+        const type = blob.type || 'audio/webm'
+        const extension = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm'
+        void uploadFile(new File([blob], `Голосовое-${Date.now()}.${extension}`, { type }))
+      }
+      recorder.start()
+      setRecording(true)
+    } catch (error) {
+      streamRef.current?.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
+      setUploadError(error instanceof Error ? error.message : 'Не удалось начать запись голосового')
+    }
+  }
+
+  const stopRecording = () => {
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop()
+  }
+
+  useEffect(() => {
+    if (!recording) return
+    const timer = window.setInterval(() => {
+      setRecordingSeconds(Math.floor((Date.now() - recordingStartedAt.current) / 1000))
+    }, 250)
+    return () => window.clearInterval(timer)
+  }, [recording])
+
+  useEffect(() => () => {
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop()
+    streamRef.current?.getTracks().forEach((track) => track.stop())
+  }, [])
 
   return (
     <div className="glass-strong glass-sheen flex flex-col rounded-4xl">
@@ -121,6 +140,7 @@ export function Composer({
         </div>
       ) : null}
       {uploading ? <p className="px-4 pt-2 text-xs text-primary">Загружаем медиа в Cloudinary…</p> : null}
+      {recording ? <p className="px-4 pt-2 text-xs text-primary">Идёт запись голосового · {recordingSeconds} сек. Нажмите на микрофон, чтобы отправить.</p> : null}
       {uploadError ? <p role="alert" className="px-4 pt-2 text-xs text-destructive">{uploadError}</p> : null}
       <form
         onSubmit={(e) => {
@@ -178,8 +198,14 @@ export function Composer({
             <SendHorizontal className="size-5" />
           </IconButton>
         ) : (
-          <IconButton label="Голосовое сообщение — запись появится позже" disabled>
-            <Mic className="size-5" />
+          <IconButton
+            label={recording ? 'Остановить и отправить голосовое' : 'Записать голосовое сообщение'}
+            type="button"
+            disabled={uploading}
+            onClick={() => recording ? stopRecording() : void startRecording()}
+            className={recording ? 'bg-primary text-primary-foreground' : undefined}
+          >
+            {recording ? <Square className="size-4.5" fill="currentColor" /> : <Mic className="size-5" />}
           </IconButton>
         )}
       </form>
