@@ -44,7 +44,7 @@ export type MessageKind = 'text' | 'voice' | 'file' | 'poll' | 'service' | 'imag
 
 export interface MessageAttachment {
   type: 'image' | 'video' | 'audio'
-  url: string
+  url?: string
   publicId: string
   assetFolder?: string
   resourceType: 'image' | 'video'
