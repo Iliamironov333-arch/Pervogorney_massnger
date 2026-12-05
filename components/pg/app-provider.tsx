@@ -5,7 +5,7 @@ import {
 } from 'react'
 import { initialChats, initialMessages, ME_ID, people } from '@/lib/pg/data'
 import { authClient } from '@/lib/auth/client'
-import type { Chat, Message, MotionMode, TabId, ThemeId } from '@/lib/pg/types'
+import type { Chat, Message, MessageAttachment, MotionMode, TabId, ThemeId } from '@/lib/pg/types'
 
 interface Appearance {
   theme: ThemeId
@@ -25,6 +25,7 @@ interface AppState {
   openChat: (id: string | null) => void
   createChat: (userId: string) => Promise<void>
   sendMessage: (chatId: string, text: string, replyToId?: string) => void
+  sendAttachment: (chatId: string, attachment: MessageAttachment, replyToId?: string) => void
   deleteMessages: (chatId: string, ids: string[]) => void
   togglePin: (chatId: string, id: string) => void
   toggleReaction: (chatId: string, id: string, emoji: string) => void
@@ -175,6 +176,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })()
   }, [refreshChats, updateChat])
 
+  const sendAttachment = useCallback((chatId: string, attachment: MessageAttachment, replyToId?: string) => {
+    const tempId = `pending-${crypto.randomUUID()}`
+    const optimistic: Message = {
+      id: tempId, authorId: ME_ID, text: attachment.name, time: nowTime(),
+      kind: attachment.type, attachment, status: 'sending', replyToId,
+    }
+    setMessages((prev) => ({ ...prev, [chatId]: [...(prev[chatId] ?? []), optimistic] }))
+    void (async () => {
+      try {
+        const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: '', replyToId, attachment }),
+        })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || 'Не удалось сохранить вложение')
+        const message = { ...data.message, authorId: ME_ID, status: 'sent' as const }
+        setMessages((prev) => ({ ...prev, [chatId]: (prev[chatId] ?? []).map((item) => item.id === tempId ? message : item) }))
+        void refreshChats()
+      } catch (error) {
+        console.error('Send attachment failed', error)
+        setMessages((prev) => ({ ...prev, [chatId]: (prev[chatId] ?? []).map((item) => item.id === tempId ? { ...item, status: 'error' } : item) }))
+      }
+    })()
+  }, [refreshChats])
+
   const deleteMessages = useCallback((chatId: string, ids: string[]) => {
     void fetch(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
       method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }),
@@ -231,7 +257,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const totalUnread = useMemo(() => chats.filter((chat) => !chat.archived && !chat.muted).reduce((sum, chat) => sum + chat.unread, 0), [chats])
   const value: AppState = {
     tab, setTab, chats, messages, activeChatId, chatsLoading, openChat, createChat,
-    sendMessage, deleteMessages, togglePin, toggleReaction, updateChat,
+    sendMessage, sendAttachment, deleteMessages, togglePin, toggleReaction, updateChat,
     appearance, setAppearance, totalUnread,
   }
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

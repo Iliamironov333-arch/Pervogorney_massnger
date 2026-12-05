@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { Mic, Paperclip, Reply, SendHorizontal, X } from 'lucide-react'
 import { people } from '@/lib/pg/data'
-import type { Message } from '@/lib/pg/types'
+import type { Message, MessageAttachment } from '@/lib/pg/types'
 import { IconButton } from '../ui'
 import { previewText } from './chat-row'
 
@@ -12,16 +12,21 @@ export function Composer({
   replyTo,
   onCancelReply,
   onSend,
+  onSendAttachment,
   onDraft,
 }: {
   initialDraft: string
   replyTo: Message | null
   onCancelReply: () => void
   onSend: (text: string) => void
+  onSendAttachment: (attachment: MessageAttachment) => void
   onDraft: (text: string) => void
 }) {
   const [text, setText] = useState(initialDraft)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
   const ref = useRef<HTMLTextAreaElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
 
   const resize = () => {
     const el = ref.current
@@ -36,6 +41,66 @@ export function Composer({
     onSend(value)
     setText('')
     requestAnimationFrame(resize)
+  }
+
+  const uploadFile = async (file: File) => {
+    setUploadError(null)
+    const isImage = file.type.startsWith('image/')
+    const isVideo = file.type.startsWith('video/')
+    const isAudio = file.type.startsWith('audio/')
+    if (!isImage && !isVideo && !isAudio) {
+      setUploadError('Можно прикрепить фото, аудио или видео')
+      return
+    }
+    const limit = isImage ? 10 * 1024 * 1024 : 100 * 1024 * 1024
+    if (file.size > limit) {
+      setUploadError(isImage ? 'Фото должно быть не больше 10 МБ' : 'Аудио или видео должно быть не больше 100 МБ')
+      return
+    }
+
+    setUploading(true)
+    try {
+      const resourceType = isImage ? 'image' : 'video'
+      const signatureResponse = await fetch('/api/uploads/signature', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resourceType }),
+        cache: 'no-store',
+      })
+      const signature = await signatureResponse.json()
+      if (!signatureResponse.ok) throw new Error(signature.error || 'Не удалось подготовить загрузку')
+
+      const form = new FormData()
+      form.append('file', file)
+      form.append('api_key', signature.apiKey)
+      form.append('timestamp', String(signature.timestamp))
+      form.append('folder', signature.folder)
+      form.append('signature', signature.signature)
+
+      const uploadResponse = await fetch(
+        `https://api.cloudinary.com/v1_1/${signature.cloudName}/${resourceType}/upload`,
+        { method: 'POST', body: form },
+      )
+      const uploaded = await uploadResponse.json()
+      if (!uploadResponse.ok || !uploaded.secure_url || !uploaded.public_id) {
+        throw new Error(uploaded.error?.message || 'Cloudinary не принял файл')
+      }
+
+      onSendAttachment({
+        type: isImage ? 'image' : isAudio ? 'audio' : 'video',
+        url: uploaded.secure_url,
+        publicId: uploaded.public_id,
+        resourceType,
+        format: uploaded.format,
+        name: file.name,
+        bytes: uploaded.bytes ?? file.size,
+      })
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'Не удалось загрузить файл')
+    } finally {
+      setUploading(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
   }
 
   return (
@@ -54,6 +119,8 @@ export function Composer({
           </IconButton>
         </div>
       ) : null}
+      {uploading ? <p className="px-4 pt-2 text-xs text-primary">Загружаем медиа в Cloudinary…</p> : null}
+      {uploadError ? <p role="alert" className="px-4 pt-2 text-xs text-destructive">{uploadError}</p> : null}
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -61,7 +128,22 @@ export function Composer({
         }}
         className="flex items-end gap-1 p-1.5"
       >
-        <IconButton label="Прикрепить файл — этап 5" disabled>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*,video/*,audio/*"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.currentTarget.files?.[0]
+            if (file) void uploadFile(file)
+          }}
+        />
+        <IconButton
+          label="Прикрепить фото, аудио или видео"
+          type="button"
+          disabled={uploading}
+          onClick={() => fileRef.current?.click()}
+        >
           <Paperclip className="size-5" />
         </IconButton>
         <label htmlFor="composer" className="sr-only">
@@ -95,7 +177,7 @@ export function Composer({
             <SendHorizontal className="size-5" />
           </IconButton>
         ) : (
-          <IconButton label="Голосовое сообщение — этап 5" disabled>
+          <IconButton label="Голосовое сообщение — запись появится позже" disabled>
             <Mic className="size-5" />
           </IconButton>
         )}

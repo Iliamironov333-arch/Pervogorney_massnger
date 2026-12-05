@@ -40,7 +40,17 @@ export interface Reaction {
   mine?: boolean
 }
 
-export type MessageKind = 'text' | 'voice' | 'file' | 'poll' | 'service'
+export type MessageKind = 'text' | 'voice' | 'file' | 'poll' | 'service' | 'image' | 'video' | 'audio'
+
+export interface MessageAttachment {
+  type: 'image' | 'video' | 'audio'
+  url: string
+  publicId: string
+  resourceType: 'image' | 'video'
+  format?: string
+  name: string
+  bytes: number
+}
 
 export interface Message {
   id: string
@@ -57,6 +67,7 @@ export interface Message {
   forwardedFrom?: string
   voice?: { duration: string; bars: number[] }
   file?: { name: string; size: string }
+  attachment?: MessageAttachment
   poll?: { question: string; options: { label: string; votes: number }[] }
 }
 
