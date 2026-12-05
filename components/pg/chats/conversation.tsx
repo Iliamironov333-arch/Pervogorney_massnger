@@ -38,7 +38,7 @@ function subtitle(chat: Chat) {
 }
 
 export function Conversation({ chat }: { chat: Chat }) {
-  const { messages, openChat, sendMessage, deleteMessages, togglePin, toggleReaction, updateChat, appearance } = useApp()
+  const { messages, openChat, sendMessage, sendAttachment, deleteMessages, togglePin, toggleReaction, updateChat, appearance } = useApp()
   const list = useMemo(() => messages[chat.id] ?? [], [messages, chat.id])
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const [selected, setSelected] = useState<string[]>([])
@@ -366,6 +366,10 @@ export function Conversation({ chat }: { chat: Chat }) {
             onDraft={(draft) => updateChat(chat.id, { draft: draft || undefined })}
             onSend={(text) => {
               sendMessage(chat.id, text, replyTo?.id)
+              setReplyTo(null)
+            }}
+            onSendAttachment={(attachment) => {
+              sendAttachment(chat.id, attachment, replyTo?.id)
               setReplyTo(null)
             }}
           />
