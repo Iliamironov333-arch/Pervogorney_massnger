@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Archive,
   ArrowLeft,
@@ -45,9 +45,39 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [replyTo, setReplyTo] = useState<Message | null>(null)
   const [topic, setTopic] = useState(chat.topics?.[0] ?? null)
   const [chatMenu, setChatMenu] = useState(false)
-  const [call, setCall] = useState<'audio' | 'video' | null>(null)
+  const [call, setCall] = useState<{ id: string; mode: 'audio' | 'video'; initiator: boolean } | null>(null)
+  const [callError, setCallError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
+  const closeCall = useCallback(() => setCall(null), [])
+
+  useEffect(() => {
+    if (chat.kind !== 'personal' || call) return
+    let alive = true
+    const checkIncoming = async () => {
+      try {
+        const response = await fetch(`/api/calls?chatId=${encodeURIComponent(chat.id)}`, { cache: 'no-store' })
+        if (!response.ok) return
+        const data = await response.json()
+        if (alive && data.call) setCall({ id: data.call.id, mode: data.call.mode, initiator: false })
+      } catch { /* The next poll retries. */ }
+    }
+    void checkIncoming()
+    const timer = window.setInterval(() => void checkIncoming(), 1600)
+    return () => { alive = false; window.clearInterval(timer) }
+  }, [chat.id, chat.kind, call])
+
+  const startCall = async (mode: 'audio' | 'video') => {
+    setCallError(null)
+    try {
+      const response = await fetch('/api/calls', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatId: chat.id, mode }) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось начать звонок')
+      setCall({ id: data.call.id, mode, initiator: true })
+    } catch (error) {
+      setCallError(error instanceof Error ? error.message : 'Ошибка звонка')
+    }
+  }
 
   const byId = useMemo(() => Object.fromEntries(list.map((m) => [m.id, m])), [list])
   const pinned = list.filter((m) => m.pinned).at(-1)
@@ -150,10 +180,10 @@ export function Conversation({ chat }: { chat: Chat }) {
             </div>
             {chat.kind === 'personal' ? (
               <>
-                <IconButton label="Аудиозвонок" onClick={() => setCall('audio')}>
+                <IconButton label="Аудиозвонок" onClick={() => void startCall('audio')}>
                   <Phone className="size-5" />
                 </IconButton>
-                <IconButton label="Видеозвонок" onClick={() => setCall('video')} className="hidden sm:inline-flex">
+                <IconButton label="Видеозвонок" onClick={() => void startCall('video')} className="hidden sm:inline-flex">
                   <Video className="size-5" />
                 </IconButton>
               </>
@@ -342,13 +372,15 @@ export function Conversation({ chat }: { chat: Chat }) {
         )}
       </div>
 
+      {callError ? <div role="alert" className="glass-strong animate-in fade-in absolute bottom-24 left-1/2 z-40 -translate-x-1/2 rounded-full px-4 py-2 text-sm text-destructive">{callError}</div> : null}
+
       {toast ? (
         <div role="status" className="glass-strong animate-in fade-in slide-in-from-bottom-2 absolute bottom-24 left-1/2 z-40 -translate-x-1/2 rounded-full px-4 py-2 text-sm font-medium">
           {toast}
         </div>
       ) : null}
 
-      {call ? <CallOverlay chat={chat} video={call === 'video'} onEnd={() => setCall(null)} /> : null}
+      {call ? <CallOverlay chat={chat} callId={call.id} video={call.mode === 'video'} initiator={call.initiator} onEnd={closeCall} /> : null}
     </div>
   )
 }
