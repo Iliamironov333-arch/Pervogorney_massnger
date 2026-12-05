@@ -58,19 +58,18 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
     setBusy(true)
     try {
-      const result =
-        passwordMode === 'sign-up'
-          ? await authClient.signUp.email({
-              name: name.trim(),
-              email: email.trim(),
-              password,
-            })
-          : await authClient.signIn.email({
-              email: email.trim(),
-              password,
-            })
-
-      if (result.error) setError(result.error.message || 'Не удалось выполнить вход')
+      if (passwordMode === 'sign-up') {
+        await authClient.signUp.email({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+        })
+      } else {
+        await authClient.signIn.email({
+          email: email.trim(),
+          password,
+        })
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Не удалось связаться с сервером')
     } finally {
@@ -84,16 +83,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
     setNotice('')
     setBusy(true)
     try {
-      const result = await authClient.emailOtp.sendVerificationOtp({
+      await authClient.emailOtp.sendVerificationOtp({
         email: email.trim(),
         type: 'sign-in',
       })
-      if (result.error) {
-        setError(result.error.message || 'Не удалось отправить код')
-      } else {
-        setCodeSent(true)
-        setNotice('Код отправлен. Проверьте входящие письма и папку «Спам».')
-      }
+      setCodeSent(true)
+      setNotice('Код отправлен. Проверьте входящие письма и папку «Спам».')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Не удалось отправить код')
     } finally {
@@ -107,15 +102,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
     setNotice('')
     setBusy(true)
     try {
-      const result = await authClient.signIn.emailOtp({
+      await authClient.signIn.emailOtp({
         email: email.trim(),
         otp: otp.trim(),
       })
-      if (result.error) {
-        setError(result.error.message || 'Код не подошёл или срок его действия истёк')
-      } else if (name.trim()) {
-        const profileResult = await authClient.updateUser({ name: name.trim() })
-        if (profileResult.error) {
+      if (name.trim()) {
+        try {
+          await authClient.updateUser({ name: name.trim() })
+        } catch {
           setNotice('Вход выполнен. Имя можно будет указать позже в профиле.')
         }
       }
