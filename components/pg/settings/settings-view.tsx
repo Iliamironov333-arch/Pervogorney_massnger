@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowLeft,
   Bell,
@@ -19,6 +19,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { MotionMode, ThemeId } from '@/lib/pg/types'
 import { people } from '@/lib/pg/data'
+import { authClient } from '@/lib/auth/client'
 import { useApp } from '../app-provider'
 import { Avatar, GlassCard, IconButton, SectionLabel, Switch } from '../ui'
 
@@ -36,8 +37,15 @@ const sections: { id: SectionId; title: string; icon: LucideIcon; hint: string }
 ]
 
 export function SettingsView() {
+  const { data: session } = authClient.useSession()
+  const [accountName, setAccountName] = useState(session?.user?.name || 'Профиль')
   const [active, setActive] = useState<SectionId | null>(null)
   const current = sections.find((s) => s.id === active)
+
+  useEffect(() => {
+    if (session?.user?.name) setAccountName(session.user.name)
+    fetch('/api/profile').then((r) => r.ok ? r.json() : null).then((data) => { if (data?.profile?.display_name) setAccountName(data.profile.display_name) }).catch(() => undefined)
+  }, [session?.user?.id, session?.user?.name])
 
   return (
     <div className="flex h-full">
@@ -49,10 +57,10 @@ export function SettingsView() {
       >
         <h1 className="font-display px-1 pb-4 text-3xl font-bold tracking-tight">Настройки</h1>
         <GlassCard className="mb-4 flex items-center gap-3 p-4">
-          <Avatar initials={people.me.initials} tone={people.me.tone} size={52} online />
+          <Avatar initials={(accountName || 'П').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()} tone={people.me.tone} size={52} online />
           <div className="min-w-0">
-            <p className="truncate font-semibold">{people.me.name}</p>
-            <p className="text-sm text-muted-foreground">@gorin · {people.me.position}</p>
+            <p className="truncate font-semibold">{accountName}</p>
+            <p className="text-sm text-muted-foreground">{session?.user?.email || 'Ваш аккаунт'}</p>
           </div>
         </GlassCard>
         <GlassCard className="overflow-hidden">
@@ -109,13 +117,7 @@ function SectionBody({ id }: { id: SectionId }) {
     case 'appearance':
       return <AppearanceSettings />
     case 'account':
-      return (
-        <Group>
-          {['Имя', 'Фамилия', 'Аватар', 'Описание', 'Управление аккаунтом', 'Управление сеансами', 'Изменить пароль'].map((l) => (
-            <NavRow key={l} label={l} />
-          ))}
-        </Group>
-      )
+      return <AccountSettings />
     case 'notifications':
       return <NotificationSettings />
     case 'privacy':
@@ -171,6 +173,69 @@ function SectionBody({ id }: { id: SectionId }) {
         </Group>
       )
   }
+}
+
+function AccountSettings() {
+  const { data: session } = authClient.useSession()
+  const [name, setName] = useState(session?.user?.name || '')
+  const [description, setDescription] = useState('')
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [repeatPassword, setRepeatPassword] = useState('')
+  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    fetch('/api/profile').then((r) => r.ok ? r.json() : null).then((data) => {
+      if (data?.profile) {
+        setName(data.profile.display_name || session?.user?.name || '')
+        setDescription(data.profile.status_text || '')
+      }
+    }).catch(() => undefined)
+  }, [session?.user?.id])
+
+  async function saveProfile(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setBusy(true); setStatus('')
+    try {
+      const r = await fetch('/api/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: name, statusText: description }) })
+      const data = await r.json()
+      if (!r.ok) throw new Error(data.error || 'Не удалось сохранить')
+      try { await authClient.updateUser({ name: name.trim() }) } catch {}
+      setStatus('Профиль сохранён')
+    } catch (e) { setStatus(e instanceof Error ? e.message : 'Ошибка сохранения') }
+    finally { setBusy(false) }
+  }
+
+  async function changePassword(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setBusy(true); setStatus('')
+    if (newPassword.length < 8 || newPassword !== repeatPassword) {
+      setStatus(newPassword.length < 8 ? 'Пароль должен содержать не менее 8 символов' : 'Пароли не совпадают')
+      setBusy(false); return
+    }
+    try {
+      await authClient.changePassword({ currentPassword, newPassword, revokeOtherSessions: true })
+      setCurrentPassword(''); setNewPassword(''); setRepeatPassword('')
+      setStatus('Пароль изменён, другие сеансы завершены')
+    } catch (e) { setStatus(e instanceof Error ? e.message : 'Не удалось изменить пароль') }
+    finally { setBusy(false) }
+  }
+
+  return <>
+    <Group label="Личные данные"><li className="p-4"><form onSubmit={saveProfile} className="flex flex-col gap-3">
+      <label className="flex flex-col gap-1.5 text-sm font-medium">Имя и фамилия<input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">Описание<textarea maxLength={240} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="rounded-xl border border-border bg-background/60 px-3 py-2" /></label>
+      <p className="text-xs text-muted-foreground">Почта аккаунта: {session?.user?.email || 'Не указана'}</p>
+      <button disabled={busy} className="h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-60">{busy ? 'Сохраняем…' : 'Сохранить профиль'}</button>
+    </form></li></Group>
+    <Group label="Изменить пароль"><li className="p-4"><form onSubmit={changePassword} className="flex flex-col gap-3">
+      <input required type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="Текущий пароль" className="h-11 rounded-xl border border-border bg-background/60 px-3 text-sm" />
+      <input required minLength={8} maxLength={128} type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Новый пароль" className="h-11 rounded-xl border border-border bg-background/60 px-3 text-sm" />
+      <input required minLength={8} maxLength={128} type="password" autoComplete="new-password" value={repeatPassword} onChange={(e) => setRepeatPassword(e.target.value)} placeholder="Повторите новый пароль" className="h-11 rounded-xl border border-border bg-background/60 px-3 text-sm" />
+      <button disabled={busy} className="h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-60">{busy ? 'Сохраняем…' : 'Изменить пароль и завершить другие сеансы'}</button>
+    </form></li></Group>
+    {status && <p role="status" className="rounded-2xl bg-primary/10 px-4 py-3 text-sm">{status}</p>}
+    <Group label="Аккаунт"><li className="flex items-center justify-between px-4 py-3"><span className="font-medium">Выйти на этом устройстве</span><button type="button" onClick={() => authClient.signOut()} className="rounded-full bg-destructive/10 px-3 py-2 text-sm text-destructive">Выйти</button></li></Group>
+  </>
 }
 
 const themes: { id: ThemeId; label: string; swatch: string }[] = [
