@@ -5,7 +5,7 @@ import { ArrowLeft, ChevronRight, Gem, Info, Lock, Search, X } from 'lucide-reac
 import { cn } from '@/lib/utils'
 import { useApp } from '../app-provider'
 import { GlassCard, IconButton } from '../ui'
-import { companyLeagues, gamesStores, menuCategories, type MenuCategory, type ShopProduct } from './menu-data'
+import { companyLeagues, gamesStores, menuCategories, type MenuCategory } from './menu-data'
 
 export function MenuView() {
   const { chats, openChat, setTab } = useApp()
@@ -185,7 +185,7 @@ function LeagueDirectory() {
         <span className="min-w-0 flex-1"><span className="block font-semibold">{league.name}</span><span className="block text-xs text-muted-foreground">{league.subtitle}</span></span>
         <span className="text-xs text-muted-foreground">{league.levels.length} ур.</span><ChevronRight className={cn('size-4 text-muted-foreground transition-transform', expanded.includes(league.id) && 'rotate-90')} />
       </button>
-      {expanded.includes(league.id) ? <ol className="divide-y divide-border border-t border-border/70">{league.levels.map((level, index) => {
+      {(expanded.includes(league.id) || Boolean(query.trim() && league.matched)) ? <ol className="divide-y divide-border border-t border-border/70">{league.levels.map((level, index) => {
         const highlighted = query.trim() && (matches(level.name) || matches(league.name))
         return <li key={`${league.id}-${level.name}-${index}`} className={cn('flex items-center gap-3 px-4 py-3', highlighted && 'bg-primary/10')}>
           <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-foreground/5 text-xs font-semibold text-muted-foreground">{index + 1}</span>
@@ -226,10 +226,6 @@ function GamesShopView() {
   const filtered = catalog.filter((product) =>
     `${product.name} ${product.category}`.toLowerCase().includes(search.trim().toLowerCase()),
   )
-  const groups = filtered.reduce<Record<string, ShopProduct[]>>((result, product) => {
-    ;(result[product.category] ??= []).push(product)
-    return result
-  }, {})
 
   return (
     <section className="flex flex-col gap-4">
