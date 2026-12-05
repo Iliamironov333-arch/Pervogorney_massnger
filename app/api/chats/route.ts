@@ -7,10 +7,10 @@ const database = () => neon(process.env.DATABASE_URL!)
 async function ensureSystemChats(userId: string) {
   const sql = database()
   for (const [kind, title] of [['saved', 'Избранное'], ['agent', 'Agent']] as const) {
-    const found = await sql`SELECT c.id FROM messenger.chats c JOIN messenger.chat_members cm ON cm.chat_id=c.id WHERE c.kind=${kind} AND c.created_by=${userId} AND cm.user_id=${userId} LIMIT 1`
-    if (found.length) continue
-    const created = await sql`INSERT INTO messenger.chats (kind,title,created_by) VALUES (${kind},${title},${userId}) RETURNING id::text AS id`
-    await sql`INSERT INTO messenger.chat_members (chat_id,user_id,role) VALUES (${created[0].id}::uuid,${userId},'owner') ON CONFLICT DO NOTHING`
+    const created = await sql`INSERT INTO messenger.chats (kind,title,created_by) VALUES (${kind},${title},${userId}) ON CONFLICT (created_by,kind) WHERE kind IN ('saved','agent') DO NOTHING RETURNING id::text AS id`
+    const existing = created[0]?.id ? created[0].id : (await sql`SELECT id::text AS id FROM messenger.chats WHERE kind=${kind} AND created_by=${userId} LIMIT 1`)[0]?.id
+    if (!existing) throw new Error('Не удалось создать системный чат')
+    await sql`INSERT INTO messenger.chat_members (chat_id,user_id,role) VALUES (${existing}::uuid,${userId},'owner') ON CONFLICT DO NOTHING`
   }
 }
 
