@@ -5,7 +5,7 @@ import { ArrowLeft, ChevronRight, Gem, Info, Lock, Search, X } from 'lucide-reac
 import { cn } from '@/lib/utils'
 import { useApp } from '../app-provider'
 import { GlassCard, IconButton } from '../ui'
-import { companyLeagues, gamesStores, menuCategories, type MenuCategory, type ShopProduct } from './menu-data'
+import { companyLeagues, gamesStores, menuCategories, type MenuCategory } from './menu-data'
 
 export function MenuView() {
   const { chats, openChat, setTab } = useApp()
@@ -117,6 +117,7 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
 
       {category.id === 'games' ? <GamesShopView /> : null}
       {category.id === 'leagues' ? <LeagueDirectory /> : null}
+      {category.id === 'professions' ? <ProfessionsView /> : null}
 
       {category.restricted ? (
         <GlassCard className="flex items-start gap-3 p-4 text-sm leading-relaxed">
@@ -135,7 +136,7 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
           Открыть чат с Agent
         </button>
       ) : null}
-      {category.id !== 'games' && category.id !== 'leagues' ? (
+      {category.id !== 'games' && category.id !== 'leagues' && category.id !== 'professions' ? (
         <GlassCard as="section" className="overflow-hidden">
           <ul className="divide-y divide-border">
             {category.items.map((item) => (
@@ -155,63 +156,64 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
 
 function LeagueDirectory() {
   const [query, setQuery] = useState('')
-  const [expanded, setExpanded] = useState<string | null>('coal')
-  const visible = companyLeagues.map((league) => ({
-    ...league,
-    levels: league.levels.filter((level) => `${level.name} ${level.cups ?? ''}`.toLowerCase().includes(query.trim().toLowerCase())),
-  })).filter((league) => !query.trim() || league.name.toLowerCase().includes(query.trim().toLowerCase()) || league.levels.length > 0)
+  const [expanded, setExpanded] = useState<string[]>(companyLeagues.map((league) => league.id))
+  const [showRanks, setShowRanks] = useState(false)
+  const matches = (value: string) => value.toLocaleLowerCase('ru-RU').includes(query.trim().toLocaleLowerCase('ru-RU'))
+  const visible = companyLeagues.map((league) => {
+    const leagueMatches = matches(league.name)
+    const matchingLevels = league.levels.filter((level) => matches(level.name))
+    return { ...league, levels: query.trim() ? (leagueMatches ? league.levels : matchingLevels) : league.levels, matched: leagueMatches || matchingLevels.length > 0 }
+  }).filter((league) => !query.trim() || league.matched)
+  if (showRanks) return <RanksPage onBack={() => setShowRanks(false)} />
+  return <section className="flex flex-col gap-3">
+    <div className="glass glass-sheen rounded-3xl p-4">
+      <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Ранговая система</p>
+      <h2 className="mt-1 text-xl font-bold">Лиги и уровни</h2>
+      <p className="mt-2 text-sm text-muted-foreground">Лиги синхронизируются с документами босса.</p>
+      <div className="glass mt-3 flex h-11 items-center gap-2 rounded-full px-4">
+        <Search className="size-4 text-muted-foreground" />
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Найти лигу или уровень" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+        {query ? <button type="button" onClick={() => setQuery('')} aria-label="Очистить поиск"><X className="size-4" /></button> : null}
+      </div>
+      <button type="button" onClick={() => setShowRanks(true)} className="mt-3 flex w-full items-center justify-between rounded-2xl border border-primary/20 bg-primary/8 px-4 py-3 text-left">
+        <span><span className="block font-semibold">Посмотреть ранги</span><span className="block text-xs text-muted-foreground">Советник, секретарь, дворецкий, модератор и министр</span></span><ChevronRight className="size-4 text-primary" />
+      </button>
+    </div>
+    {visible.length === 0 ? <p className="glass rounded-2xl p-4 text-center text-sm text-muted-foreground">Подходящих лиг и уровней не найдено.</p> : visible.map((league) => <article id={`league-${league.id}`} key={league.id} className="glass glass-sheen scroll-mt-4 overflow-hidden rounded-3xl">
+      <button type="button" onClick={() => setExpanded((current) => current.includes(league.id) ? current.filter((id) => id !== league.id) : [...current, league.id])} aria-expanded={expanded.includes(league.id)} className="flex w-full items-center gap-3 p-4 text-left">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-sm font-bold text-primary">{league.rank}</span>
+        <span className="min-w-0 flex-1"><span className="block font-semibold">{league.name}</span><span className="block text-xs text-muted-foreground">{league.subtitle}</span></span>
+        <span className="text-xs text-muted-foreground">{league.levels.length} ур.</span><ChevronRight className={cn('size-4 text-muted-foreground transition-transform', expanded.includes(league.id) && 'rotate-90')} />
+      </button>
+      {(expanded.includes(league.id) || Boolean(query.trim() && league.matched)) ? <ol className="divide-y divide-border border-t border-border/70">{league.levels.map((level, index) => {
+        const highlighted = query.trim() && (matches(level.name) || matches(league.name))
+        return <li key={`${league.id}-${level.name}-${index}`} className={cn('flex items-center gap-3 px-4 py-3', highlighted && 'bg-primary/10')}>
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-foreground/5 text-xs font-semibold text-muted-foreground">{index + 1}</span>
+          <span className="min-w-0 flex-1 text-sm font-medium">{level.name}</span>
+          {level.cups !== undefined ? <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold tabular-nums text-primary">{level.cups.toLocaleString('ru-RU')} куб.</span> : null}
+          {highlighted ? <span className="text-[10px] font-semibold text-primary">НАЙДЕНО</span> : null}
+        </li>
+      })}</ol> : null}
+    </article>)}
+  </section>
+}
 
-  return (
-    <section className="flex flex-col gap-3">
-      <div className="glass glass-sheen rounded-3xl p-4">
-        <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Ранговая система</p>
-        <h2 className="mt-1 text-xl font-bold">Лиги и уровни</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Лиги расположены по порядку продвижения. Кубки показаны там, где порог читается на исходной схеме.</p>
-        <div className="glass mt-3 flex h-11 items-center gap-2 rounded-full px-4">
-          <Search className="size-4 text-muted-foreground" />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Найти лигу или уровень" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
-          {query ? <button type="button" onClick={() => setQuery('')} aria-label="Очистить поиск"><X className="size-4" /></button> : null}
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {companyLeagues.map((league) => (
-          <button key={league.id} type="button" onClick={() => { setExpanded(league.id); document.getElementById(`league-${league.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }} className="glass glass-sheen rounded-2xl p-3 text-left">
-            <span className="block text-xs text-muted-foreground">Ранг {league.rank}</span>
-            <span className="mt-1 block text-sm font-semibold">{league.name}</span>
-            <span className="mt-1 block text-xs text-muted-foreground">{league.levels.length} уровней</span>
-          </button>
-        ))}
-      </div>
-      {visible.map((league) => (
-        <article id={`league-${league.id}`} key={league.id} className="glass glass-sheen scroll-mt-4 overflow-hidden rounded-3xl">
-          <button type="button" onClick={() => setExpanded(expanded === league.id ? null : league.id)} aria-expanded={expanded === league.id} className="flex w-full items-center gap-3 p-4 text-left">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-sm font-bold text-primary">{league.rank}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">{league.name}</span>
-              <span className="block text-xs text-muted-foreground">{league.subtitle}</span>
-            </span>
-            <span className="text-xs text-muted-foreground">{league.levels.length} ур.</span>
-            <ChevronRight className={cn('size-4 text-muted-foreground transition-transform', expanded === league.id && 'rotate-90')} />
-          </button>
-          {expanded === league.id ? (
-            <ol className="divide-y divide-border border-t border-border/70">
-              {league.levels.map((level, index) => (
-                <li key={`${league.id}-${level.name}-${index}`} className="flex items-center gap-3 px-4 py-3">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-foreground/5 text-xs font-semibold text-muted-foreground">{index + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium">{level.name}</span>
-                    {level.note ? <span className="mt-0.5 block text-xs text-muted-foreground">{level.note}</span> : null}
-                  </span>
-                  {level.cups !== undefined ? <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold tabular-nums text-primary">{level.cups.toLocaleString('ru-RU')} куб.</span> : <span className="text-xs text-muted-foreground">порог не указан</span>}
-                </li>
-              ))}
-            </ol>
-          ) : null}
-        </article>
-      ))}
-      <p className="px-2 text-xs leading-relaxed text-muted-foreground">Некоторые подписи на фото размыты или обрезаны. Они отмечены примечаниями; дополнительные награды в каталог лиг не включены.</p>
-    </section>
-  )
+function RanksPage({ onBack }: { onBack: () => void }) {
+  const ranks = ['Советник', 'Секретарь', 'Дворецкий', 'Модератор', 'Министр']
+  return <section className="flex flex-col gap-3">
+    <header className="flex items-center gap-3"><IconButton label="Назад к лигам" onClick={onBack} className="glass"><ArrowLeft className="size-5" /></IconButton><div><h2 className="text-xl font-bold">Служебные ранги</h2><p className="text-sm text-muted-foreground">Отдельная система доверия и полномочий</p></div></header>
+    {ranks.map((rank, index) => <article key={rank} className="glass glass-sheen flex items-center gap-3 rounded-2xl p-4"><span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary">{index + 1}</span><span className="font-semibold">{rank}</span></article>)}
+  </section>
+}
+
+function ProfessionsView() {
+  const professions = ['Разведчик', 'Охранник', 'Строитель', 'Разнорабочий']
+  const [selected, setSelected] = useState<string[]>([])
+  return <section className="glass glass-sheen rounded-3xl p-4">
+    <h2 className="text-lg font-bold">Выбор профессий</h2><p className="mt-1 text-sm text-muted-foreground">Можно выбрать сразу несколько профессий.</p>
+    <div className="mt-3 flex flex-col gap-2">{professions.map((profession) => <label key={profession} className="flex cursor-pointer items-center gap-3 rounded-2xl border border-border/70 bg-background/20 px-3 py-3"><input type="checkbox" checked={selected.includes(profession)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, profession] : current.filter((item) => item !== profession))} className="size-4 accent-primary" /><span className="font-medium">{profession}</span></label>)}</div>
+    <p className="mt-3 text-xs text-muted-foreground">Выбрано: {selected.length ? selected.join(', ') : 'пока ничего'}</p>
+  </section>
 }
 
 function GamesShopView() {
@@ -224,10 +226,6 @@ function GamesShopView() {
   const filtered = catalog.filter((product) =>
     `${product.name} ${product.category}`.toLowerCase().includes(search.trim().toLowerCase()),
   )
-  const groups = filtered.reduce<Record<string, ShopProduct[]>>((result, product) => {
-    ;(result[product.category] ??= []).push(product)
-    return result
-  }, {})
 
   return (
     <section className="flex flex-col gap-4">
@@ -263,21 +261,16 @@ function GamesShopView() {
         <div><h3 className="text-lg font-bold">{selectedStore.name}</h3><p className="text-sm text-muted-foreground">{selectedStore.description}</p></div>
         <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{filtered.length} позиций</span>
       </div>
-      {filtered.length === 0 ? <div className="glass rounded-2xl p-5 text-center text-sm text-muted-foreground">Ничего не найдено</div> : Object.entries(groups).map(([group, products]) => (
-        <div key={group} className="flex flex-col gap-2">
-          <h4 className="px-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{group}</h4>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {products.map((product) => (
-              <article key={product.id} className="glass glass-sheen flex items-center gap-3 rounded-2xl p-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Gem className="size-4.5" /></span>
-                <div className="min-w-0 flex-1"><p className="font-semibold leading-snug">{product.name}</p><p className="mt-0.5 text-xs text-muted-foreground">{product.category}</p></div>
-                <span className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1.5 text-sm font-bold tabular-nums text-primary">{product.price}<Gem className="size-3.5" /></span>
-              </article>
-            ))}
-          </div>
+      {filtered.length === 0 ? <div className="glass rounded-2xl p-5 text-center text-sm text-muted-foreground">Ничего не найдено</div> : (
+        <div className="flex flex-col gap-2">
+          {filtered.map((product) => <article key={product.id} className="glass glass-sheen flex items-center gap-3 rounded-2xl p-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Gem className="size-4.5" /></span>
+            <div className="min-w-0 flex-1"><p className="font-semibold leading-snug">{product.name}</p></div>
+            <span className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1.5 text-sm font-bold tabular-nums text-primary">{product.price}<Gem className="size-3.5" /></span>
+          </article>)}
         </div>
-      ))}
-      <div className="glass rounded-2xl p-3 text-xs leading-relaxed text-muted-foreground">Это каталог и витрины. Оформление покупок и списание изумрудов здесь пока не подключены.</div>
+      )}
+      <div className="glass rounded-2xl p-3 text-xs leading-relaxed text-muted-foreground">Все товары магазина показаны единым списком. Оформление покупок и списание изумрудов пока не подключены.</div>
     </section>
   )
 }
