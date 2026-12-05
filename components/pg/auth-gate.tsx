@@ -110,9 +110,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
       const result = await authClient.signIn.emailOtp({
         email: email.trim(),
         otp: otp.trim(),
-        ...(name.trim() ? { name: name.trim() } : {}),
       })
-      if (result.error) setError(result.error.message || 'Код не подошёл или срок его действия истёк')
+      if (result.error) {
+        setError(result.error.message || 'Код не подошёл или срок его действия истёк')
+      } else if (name.trim()) {
+        const profileResult = await authClient.updateUser({ name: name.trim() })
+        if (profileResult.error) {
+          setNotice('Вход выполнен. Имя можно будет указать позже в профиле.')
+        }
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Не удалось подтвердить код')
     } finally {
