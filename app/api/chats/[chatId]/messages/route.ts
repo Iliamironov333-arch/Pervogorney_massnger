@@ -22,7 +22,7 @@ export async function GET(request:Request,context:{params:Promise<{chatId:string
         to_char(m.created_at AT TIME ZONE 'UTC','HH24:MI') AS time,
         m.reply_to_id::text AS "replyToId",(m.edited_at IS NOT NULL) AS edited,
         COALESCE(p.display_name,u.name,'Пользователь') AS "authorName"
-      FROM messenger.messages m LEFT JOIN neon_auth."user" u ON u.id=m.author_id
+      FROM messenger.messages m LEFT JOIN neon_auth."user" u ON u.id::text=m.author_id
       LEFT JOIN messenger.profiles p ON p.user_id=m.author_id
       WHERE m.chat_id=${chatId}::uuid AND m.deleted_at IS NULL
       ORDER BY m.created_at DESC LIMIT ${limit}
