@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { initialChats, initialMessages, ME_ID } from '@/lib/pg/data'
+import { initialChats, initialMessages, ME_ID, people } from '@/lib/pg/data'
 import type {
   Chat,
   Message,
@@ -53,6 +53,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [chats, setChats] = useState<Chat[]>(initialChats)
   const [messages, setMessages] = useState(initialMessages)
   const [activeChatId, setActiveChatId] = useState<string | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    fetch('/api/profile').then((r) => r.ok ? r.json() : null).then((data) => {
+      if (!alive || !data?.profile?.display_name) return
+      const displayName = String(data.profile.display_name)
+      people.me.name = displayName
+      people.me.initials = displayName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+      setChats((prev) => [...prev])
+    }).catch(() => undefined)
+    return () => { alive = false }
+  }, [])
   const [appearance, setAppearanceState] = useState<Appearance>({
     theme: 'light',
     accent: null,
