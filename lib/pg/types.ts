@@ -46,6 +46,7 @@ export interface MessageAttachment {
   type: 'image' | 'video' | 'audio'
   url: string
   publicId: string
+  assetFolder?: string
   resourceType: 'image' | 'video'
   format?: string
   name: string
