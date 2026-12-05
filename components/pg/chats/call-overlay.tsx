@@ -80,9 +80,9 @@ export function CallOverlay({
 
   const accept = useCallback(async () => {
     try {
-      setAccepted(true)
       const connection = await startMedia()
       if (!connection) return
+      setAccepted(true)
       setStatus('Принимаем вызов…')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Нет доступа к микрофону или камере')
