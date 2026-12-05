@@ -244,11 +244,11 @@ export const companyLeagues: League[] = [
     { name: 'Колдун III', cups: 7900 }, { name: 'Колдун II', cups: 8200 }, { name: 'Колдун I', cups: 8500 },
   ]},
   { id: 'diamond', name: 'Алмазная лига', rank: 7, subtitle: 'Великие колдуны и финансисты', color: 'sky', levels: [
-    { name: 'Великий колдун III', cups: 7000 }, { name: 'Великий колдун II', cups: 7300 },
-    { name: 'Великий колдун I', cups: 7600 }, { name: 'Римский папа II', cups: 7900 },
-    { name: 'Казначей II', cups: 8200 }, { name: 'Римский папа I', cups: 8500 },
-    { name: 'Казначей I', cups: 8800 }, { name: 'Гипнотизёр II', cups: 9100 },
-    { name: 'Гипнотизёр I', cups: 9400 }, { name: 'Финалист 99', cups: 9700 },
+    { name: 'Великий колдун III', cups: 8700 }, { name: 'Великий колдун II', cups: 8850 },
+    { name: 'Великий колдун I', cups: 9000 }, { name: 'Римский папа II', cups: 9150 },
+    { name: 'Казначей II', cups: 9300 }, { name: 'Римский папа I', cups: 9450 },
+    { name: 'Казначей I', cups: 9600 }, { name: 'Гипнотизёр II', cups: 9750 },
+    { name: 'Гипнотизёр I', cups: 9900 }, { name: 'Финалист 99', cups: 10050 },
   ]},
   { id: 'aquamarine', name: 'Зачарованная аквамариновая лига', rank: 8, subtitle: 'Особые уровни', color: 'cyan', levels: [
     { name: 'Казимир', cups: 10100 }, { name: 'Казначей', cups: 10400 },
