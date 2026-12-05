@@ -27,6 +27,7 @@ export async function uploadCloudinaryAttachment(file: File): Promise<MessageAtt
 
   const form = new FormData()
   form.append('file', file)
+  form.append('backup', 'false')
   form.append('api_key', signature.apiKey)
   form.append('timestamp', String(signature.timestamp))
   form.append('folder', signature.folder)
