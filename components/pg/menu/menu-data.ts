@@ -195,3 +195,149 @@ export const menuCategories: MenuCategory[] = [
     items: ['Панель руководителя', 'Управление сотрудниками', 'Управление должностями', 'Управление профессиями', 'Управление рангами', 'Управление лигами', 'Управление кубками', 'Управление задачами', 'Управление рабочими процентами', 'Управление мероприятиями', 'Управление проектами', 'Управление законами', 'Управление документами', 'Рассмотрение жалоб', 'Управление доступом', 'Журнал действий', 'Системные настройки'],
   },
 ]
+
+
+export interface LeagueLevel {
+  name: string
+  cups?: number
+  note?: string
+}
+
+export interface League {
+  id: string
+  name: string
+  rank: number
+  subtitle: string
+  color: string
+  levels: LeagueLevel[]
+}
+
+export const companyLeagues: League[] = [
+  {
+    id: 'coal', name: 'Угольная лига', rank: 1, subtitle: 'Уровни отстающих', color: 'slate',
+    levels: [
+      { name: 'Лентяй', cups: 0 },
+      { name: 'Бездельник', cups: 25 },
+      { name: 'Скучанка', cups: 60 },
+      { name: 'Помощник', cups: 80 },
+      { name: 'Картель', cups: 100 },
+      { name: 'Игрок III', cups: 150 },
+      { name: 'Игрок II', cups: 210 },
+      { name: 'Игрок I', cups: 280 },
+    ],
+  },
+  {
+    id: 'wood', name: 'Деревянная лига', rank: 2, subtitle: 'Продолжающие уровни', color: 'amber',
+    levels: [
+      { name: 'Начальный уровень', cups: 300, note: 'Надпись на карточке частично размыта' },
+      { name: 'Сотрудник начальный', cups: 360 },
+      { name: 'Помощник III', cups: 400 },
+      { name: 'Помощник II', cups: 450 },
+    ],
+  },
+  {
+    id: 'copper', name: 'Медная лига', rank: 3, subtitle: 'Уровни трудолюбивых игроков', color: 'orange',
+    levels: [
+      { name: 'Молодец', cups: 430 },
+      { name: 'Помощник II', cups: 550 },
+      { name: 'Младший I', cups: 590 },
+      { name: 'Сотрудник III', cups: 650 },
+      { name: 'Сотрудник II', cups: 740 },
+      { name: 'Сотрудник I', cups: 840 },
+    ],
+  },
+  {
+    id: 'gold', name: 'Золотая лига', rank: 4, subtitle: 'Уровни VIP-игроков', color: 'yellow',
+    levels: [
+      { name: 'VIP-клиент', cups: 900 },
+      { name: 'Магистр', cups: 930 },
+      { name: 'Советник', cups: 890, note: 'Порог на карточке выглядит как 890; расположен после Магистра на схеме' },
+      { name: 'Назначенец I', cups: 950 },
+      { name: 'Командир III', cups: 1000 },
+      { name: 'Командир II', cups: 1060 },
+      { name: 'Командир I', cups: 1100 },
+      { name: 'Барон III', cups: 1200 },
+      { name: 'Барон II', cups: 1250 },
+      { name: 'Барон I', cups: 1300 },
+      { name: 'Золотой ...', cups: 1390, note: 'Название на карточке неразборчиво' },
+      { name: 'Магистрат', cups: 1450, note: 'Название требует подтверждения по более чёткому снимку' },
+    ],
+  },
+  {
+    id: 'emerald', name: 'Изумрудная лига', rank: 5, subtitle: 'Уровни 2-й степени', color: 'emerald',
+    levels: [
+      { name: 'Скуф', cups: 1600 },
+      { name: 'Хан', cups: 1800 },
+      { name: 'Головорез', cups: 1900 },
+      { name: 'Ниндзя-лига', cups: 2000 },
+      { name: 'Авторитет', cups: 2200 },
+      { name: 'Гребунал', cups: 2500 },
+      { name: 'Учёный III', cups: 2700 },
+      { name: 'Учёный II', cups: 2900 },
+      { name: 'Учёный I', cups: 3100 },
+      { name: 'Лига III', cups: 3400 },
+      { name: 'Лига II', cups: 3800 },
+      { name: 'Лига I', note: 'Карточка частично обрезана краем фотографии' },
+    ],
+  },
+  {
+    id: 'ruby', name: 'Рубиновая лига', rank: 6, subtitle: 'Уровни 1-й степени', color: 'rose',
+    levels: [
+      { name: 'Граф', cups: 4200 },
+      { name: 'Паж', cups: 4500 },
+      { name: 'Король', cups: 4400 },
+      { name: 'Министр', cups: 5000 },
+      { name: 'Герцог', cups: 5100 },
+      { name: 'Император III', cups: 5400 },
+      { name: 'Император II', cups: 5600 },
+      { name: 'Император I', cups: 5800 },
+      { name: 'Гипнотизёр III', cups: 6000 },
+      { name: 'Колдун III', cups: 6300 },
+      { name: 'Колдун II', cups: 6500 },
+      { name: 'Колдун I', cups: 6700 },
+    ],
+  },
+  {
+    id: 'diamond', name: 'Алмазная лига', rank: 7, subtitle: 'Уровни элитных магистров', color: 'sky',
+    levels: [
+      { name: 'Великий колдун III', cups: 6900 },
+      { name: 'Великий колдун II', cups: 7000 },
+      { name: 'Римский папа III', cups: 7400 },
+      { name: 'Великий колдун I', cups: 7500 },
+      { name: 'Казначей II', cups: 7600 },
+      { name: 'Римский папа II', cups: 7800 },
+      { name: 'Римский папа I', cups: 8000 },
+      { name: 'Гипнотизёр III', cups: 8200 },
+      { name: 'Гипнотизёр II', cups: 8400 },
+      { name: 'Финансист 999', cups: 8600 },
+    ],
+  },
+  {
+    id: 'semi-financial', name: 'Лига полуфинансистов', rank: 8, subtitle: 'Запасная / промежуточная лига', color: 'cyan',
+    levels: [
+      { name: 'Казначей младший', cups: 9000 },
+      { name: 'Казначей III', cups: 10000 },
+    ],
+  },
+  {
+    id: 'premium', name: 'Премиум-лига', rank: 9, subtitle: 'Уровни финансистов', color: 'violet',
+    levels: [
+      { name: 'Амбициозный финансист VIP', cups: 10300 },
+      { name: 'Мудрец III', cups: 10550 },
+      { name: 'Мудрец II', cups: 10900 },
+      { name: 'Мудрец I', cups: 12300 },
+    ],
+  },
+  {
+    id: 'royal', name: 'Королевская лига', rank: 10, subtitle: 'Уровни боссов команды', color: 'amber',
+    levels: [
+      { name: 'Укротитель', cups: 12000 },
+      { name: 'Главный ...', note: 'Название на карточке неразборчиво' },
+      { name: 'Капитан III степени VIP' },
+      { name: 'Капитан II степени VIP' },
+      { name: 'Капитан I степени VIP' },
+      { name: 'Проверка' },
+      { name: 'Босс команды', cups: 19000 },
+    ],
+  },
+]
