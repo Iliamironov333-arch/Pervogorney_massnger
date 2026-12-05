@@ -1,0 +1,75 @@
+name: Configure and deploy Cloudflare Worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/cloudflare-setup.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  configure:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ec1e70a15ecba9cd22cabb6ad865c986
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.18.0"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "12.3.4"
+
+      - name: Install current project dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Check vinext compatibility
+        continue-on-error: true
+        run: pnpm dlx vinext check
+
+      - name: Initialize Cloudflare Workers configuration
+        run: >-
+          pnpm dlx vinext init
+          --platform=cloudflare
+          --cdn-cache=none
+          --data-cache=none
+          --image-optimization=none
+          --name=pervogorny-messenger
+
+      - name: Refresh lockfile
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Commit generated Cloudflare configuration
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json pnpm-lock.yaml vite.config.ts cloudflare.config.ts tsconfig.json .gitignore
+          if ! git diff --cached --quiet; then
+            git commit -m "Configure vinext for Cloudflare Workers"
+            git push
+          fi
+
+      - name: Build Worker
+        run: pnpm build:vinext
+
+      - name: Deploy Worker
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
+        run: pnpm dlx @vinext/cloudflare deploy
+
+      - name: Explain deployment requirement
+        if: ${{ env.CLOUDFLARE_API_TOKEN == '' }}
+        run: |
+          echo "Configuration and build are complete."
+          echo "Deployment was skipped because the CLOUDFLARE_API_TOKEN GitHub Actions secret is not configured."
