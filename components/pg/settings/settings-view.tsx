@@ -59,7 +59,7 @@ export function SettingsView() {
       >
         <h1 className="font-display px-1 pb-4 text-3xl font-bold tracking-tight">Настройки</h1>
         <GlassCard className="mb-4 flex items-center gap-3 p-4">
-          <Avatar initials={(accountName || 'П').split(/\\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()} tone={people.me.tone} size={52} online />
+          <Avatar initials={(accountName || 'П').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()} tone={people.me.tone} size={52} online />
           <div className="min-w-0">
             <p className="truncate font-semibold">{accountName}</p>
             <p className="text-sm text-muted-foreground">{session?.user?.email || 'Ваш аккаунт'}</p>
