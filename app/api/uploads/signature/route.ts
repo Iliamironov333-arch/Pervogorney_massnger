@@ -1,0 +1,46 @@
+import { auth } from '@/lib/auth/server'
+
+export const runtime = 'edge'
+
+const hex = (buffer: ArrayBuffer) =>
+  Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, '0')).join('')
+
+export async function POST(request: Request) {
+  const { data: session } = await auth.getSession()
+  if (!session?.user) return Response.json({ error: 'Требуется войти в аккаунт' }, { status: 401 })
+
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME
+  const apiKey = process.env.CLOUDINARY_API_KEY
+  const apiSecret = process.env.CLOUDINARY_API_SECRET
+  if (!cloudName || !apiKey || !apiSecret) {
+    return Response.json({ error: 'Cloudinary ещё не подключён к серверу. Добавьте секреты Worker.' }, { status: 503 })
+  }
+
+  try {
+    const body = await request.json() as { resourceType?: unknown }
+    const resourceType = body.resourceType === 'image' ? 'image' : body.resourceType === 'video' ? 'video' : null
+    if (!resourceType) return Response.json({ error: 'Неподдерживаемый тип медиа' }, { status: 400 })
+
+    const timestamp = Math.floor(Date.now() / 1000)
+    const folder = `pervogorny-messenger/${session.user.id}`
+    const params = `folder=${folder}&timestamp=${timestamp}`
+    const digest = await crypto.subtle.digest(
+      'SHA-1',
+      new TextEncoder().encode(params + apiSecret),
+    )
+
+    return Response.json({
+      cloudName,
+      apiKey,
+      timestamp,
+      folder,
+      signature: hex(digest),
+      resourceType,
+    }, {
+      headers: { 'Cache-Control': 'no-store' },
+    })
+  } catch (error) {
+    console.error('Cloudinary signature failed', error)
+    return Response.json({ error: 'Не удалось подготовить загрузку медиа' }, { status: 500 })
+  }
+}
