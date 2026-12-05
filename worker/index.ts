@@ -8,11 +8,11 @@ interface Env {
 }
 
 export default {
-  fetch(request: Request, env: Env, ctx: ExecutionContext) {
+  fetch(request: Request, env: Env, ctx: any) {
     return handler.fetch(request, env, ctx)
   },
 
-  async scheduled(_controller: ScheduledController, env: Env) {
+  async scheduled(_controller: any, env: Env) {
     await purgeExpiredCloudinaryMedia(env)
   },
 }
