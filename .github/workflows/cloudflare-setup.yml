@@ -49,6 +49,14 @@ jobs:
       - name: Build Worker
         run: pnpm build:vinext
 
+      - name: Upload built Worker bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: pervogorny-messenger-worker-bundle
+          path: .cloudflare/output/v1/workers/default/
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Deploy Worker
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
         run: pnpm dlx @vinext/cloudflare deploy
