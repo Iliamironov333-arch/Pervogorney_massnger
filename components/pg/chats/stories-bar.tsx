@@ -43,7 +43,11 @@ export function StoriesBar() {
     } catch { /* история остаётся доступной для повторной загрузки */ }
   }
 
-  useEffect(() => {\n    void load()\n    const timer = window.setInterval(() => void load(), 60_000)\n    return () => window.clearInterval(timer)\n  }, [session?.user?.id])
+  useEffect(() => {
+    void load()
+    const timer = window.setInterval(() => void load(), 60_000)
+    return () => window.clearInterval(timer)
+  }, [session?.user?.id])
 
   async function publish() {
     setBusy(true); setError('')
