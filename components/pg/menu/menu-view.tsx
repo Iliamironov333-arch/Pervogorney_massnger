@@ -394,57 +394,64 @@ function AdminTasksView(){
 function GamesShopView() {
   const [storeId, setStoreId] = useState('tolan')
   const [search, setSearch] = useState('')
+  const [selectedProduct, setSelectedProduct] = useState<{id:string;name:string;category:string;price:number}|null>(null)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
   const selectedStore = gamesStores.find((store) => store.id === storeId) ?? gamesStores[0]
-  const catalog = selectedStore.sharedCatalog
-    ? gamesStores.find((store) => store.id === selectedStore.sharedCatalog)?.products ?? []
-    : selectedStore.products
-  const filtered = catalog.filter((product) =>
-    `${product.name} ${product.category}`.toLowerCase().includes(search.trim().toLowerCase()),
-  )
+  const catalog = selectedStore.sharedCatalog ? gamesStores.find((store) => store.id === selectedStore.sharedCatalog)?.products ?? [] : selectedStore.products
+  const filtered = catalog.filter((product) => (product.name + ' ' + product.category).toLowerCase().includes(search.trim().toLowerCase()))
+
+  async function confirmPurchase() {
+    if (!selectedProduct) return
+    setBusy(true); setNotice('')
+    try {
+      const response = await fetch('/api/games/purchases', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ storeId, productId: selectedProduct.id }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось оформить покупку')
+      setNotice(data.unlimited ? 'Покупка подтверждена. Безлимитный баланс владельца не изменён.' : 'Покупка подтверждена. Изумруды списаны.')
+      setSelectedProduct(null)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Ошибка покупки')
+    } finally { setBusy(false) }
+  }
 
   return (
     <section className="flex flex-col gap-4">
       <div className="glass glass-sheen rounded-3xl p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Каталог товаров</p>
-            <h2 className="mt-1 text-xl font-bold">Магазины Games</h2>
-          </div>
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary"><Gem className="size-5" /></span>
-        </div>
-        <p className="mt-2 text-sm text-muted-foreground">Все цены указаны в изумрудах. Выбери магазин, чтобы посмотреть его ассортимент.</p>
+        <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Каталог товаров</p><h2 className="mt-1 text-xl font-bold">Магазины Games</h2></div><span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary"><Gem className="size-5"/></span></div>
+        <p className="mt-2 text-sm text-muted-foreground">Все цены указаны в изумрудах. Нажмите «Купить», чтобы проверить заказ и подтвердить его.</p>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {gamesStores.map((store) => {
           const active = store.id === storeId
           const count = store.sharedCatalog ? gamesStores.find((item) => item.id === store.sharedCatalog)?.products.length ?? 0 : store.products.length
-          return (
-            <button key={store.id} type="button" onClick={() => { setStoreId(store.id); setSearch('') }} aria-pressed={active}
-              className={cn('glass glass-sheen flex min-h-20 flex-col items-start justify-between rounded-2xl p-3 text-left transition active:scale-[0.98]', active && 'border-primary/50 bg-primary/10 shadow-md shadow-primary/10')}>
-              <span className="font-semibold">{store.name}</span>
-              <span className="text-xs text-muted-foreground">{count} товаров{store.sharedCatalog ? ' · общий каталог' : ''}</span>
-            </button>
-          )
+          return <button key={store.id} type="button" onClick={() => { setStoreId(store.id); setSearch(''); setNotice('') }} aria-pressed={active} className={cn('glass glass-sheen flex min-h-20 flex-col items-start justify-between rounded-2xl p-3 text-left transition active:scale-[0.98]', active && 'border-primary/50 bg-primary/10 shadow-md shadow-primary/10')}><span className="font-semibold">{store.name}</span><span className="text-xs text-muted-foreground">{count} товаров{store.sharedCatalog ? ' · общий каталог' : ''}</span></button>
         })}
       </div>
-      <div className="glass glass-sheen flex h-11 items-center gap-2 rounded-full px-4">
-        <Search aria-hidden className="size-4 text-muted-foreground" />
-        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Найти товар или категорию" aria-label="Поиск товаров" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
-        {search ? <button type="button" onClick={() => setSearch('')} aria-label="Очистить поиск"><X className="size-4" /></button> : null}
-      </div>
-      <div className="flex items-center justify-between px-1">
-        <div><h3 className="text-lg font-bold">{selectedStore.name}</h3><p className="text-sm text-muted-foreground">{selectedStore.description}</p></div>
-        <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{filtered.length} позиций</span>
-      </div>
-      {filtered.length === 0 ? <div className="glass rounded-2xl p-5 text-center text-sm text-muted-foreground">Ничего не найдено</div> : (
-        <div className="flex flex-col gap-2">
-          {filtered.map((product) => <article key={product.id} className="glass glass-sheen flex items-center gap-3 rounded-2xl p-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Gem className="size-4.5" /></span>
-            <div className="min-w-0 flex-1"><p className="font-semibold leading-snug">{product.name}</p></div>
-            <span className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1.5 text-sm font-bold tabular-nums text-primary">{product.price}<Gem className="size-3.5" /></span>
-          </article>)}
+      <div className="glass glass-sheen flex h-11 items-center gap-2 rounded-full px-4"><Search aria-hidden className="size-4 text-muted-foreground"/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Найти товар или категорию" aria-label="Поиск товаров" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"/>{search ? <button type="button" onClick={() => setSearch('')} aria-label="Очистить поиск"><X className="size-4"/></button> : null}</div>
+      <div className="flex items-center justify-between px-1"><div><h3 className="text-lg font-bold">{selectedStore.name}</h3><p className="text-sm text-muted-foreground">{selectedStore.description}</p></div><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{filtered.length} позиций</span></div>
+      {notice ? <p role="status" className="rounded-2xl bg-primary/10 p-3 text-sm text-primary">{notice}</p> : null}
+      {filtered.length === 0 ? <div className="glass rounded-2xl p-5 text-center text-sm text-muted-foreground">Ничего не найдено</div> : <div className="flex flex-col gap-2">
+        {filtered.map((product) => <article key={product.id} className="glass glass-sheen flex items-center gap-3 rounded-2xl p-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Gem className="size-4.5"/></span>
+          <div className="min-w-0 flex-1"><p className="font-semibold leading-snug">{product.name}</p><p className="text-xs text-muted-foreground">{product.category}</p></div>
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1.5 text-sm font-bold tabular-nums text-primary">{product.price}<Gem className="size-3.5"/></span>
+          <button type="button" onClick={() => { setSelectedProduct(product); setNotice('') }} className="rounded-full bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">Купить</button>
+        </article>)}
+      </div>}
+      {selectedProduct ? <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Подтверждение покупки">
+        <div className="glass-strong glass-sheen w-full max-w-sm rounded-3xl p-5 shadow-2xl">
+          <h3 className="text-xl font-bold">Подтвердить покупку?</h3>
+          <p className="mt-3 text-sm text-muted-foreground">Магазин: <b className="text-foreground">{selectedStore.name}</b></p>
+          <p className="mt-1 font-semibold">{selectedProduct.name}</p>
+          <div className="mt-3 flex items-center justify-between rounded-2xl bg-primary/8 p-3"><span className="text-sm text-muted-foreground">Стоимость</span><span className="flex items-center gap-1 font-bold">{selectedProduct.price}<Gem className="size-4"/></span></div>
+          <p className="mt-3 text-xs text-muted-foreground">После подтверждения покупка появится в панели владельца. Запись хранится одну неделю.</p>
+          <div className="mt-4 grid grid-cols-2 gap-2"><button type="button" disabled={busy} onClick={() => setSelectedProduct(null)} className="rounded-full border border-border px-3 py-3 text-sm font-semibold">Отмена</button><button type="button" disabled={busy} onClick={() => void confirmPurchase()} className="rounded-full bg-primary px-3 py-3 text-sm font-semibold text-primary-foreground">{busy ? 'Проверяем…' : 'Подтвердить'}</button></div>
         </div>
-      )}
+      </div> : null}
     </section>
   )
 }
