@@ -1,0 +1,72 @@
+import { neon } from '@neondatabase/serverless'
+import { auth } from '@/lib/auth/server'
+
+export const runtime = 'edge'
+const db = () => neon(process.env.DATABASE_URL!)
+const defaults = { name:true, avatar:true, description:true, position:true, rank:true, league:false, status:true, balance:true, tasks:true, workdays:true, fines:true, activity:true, history:true }
+
+export async function GET(request: Request) {
+  const { data } = await auth.getSession()
+  if (!data?.user) return Response.json({ error: 'Необходима авторизация' }, { status: 401 })
+  const targetId = new URL(request.url).searchParams.get('userId') || data.user.id
+  const sql = db()
+  try {
+    const access = targetId === data.user.id ? [{ allowed: true }] : await sql`
+      SELECT (
+        EXISTS (SELECT 1 FROM messenger.company_employees a JOIN messenger.company_employees b ON b.user_id = ${targetId} WHERE a.user_id = ${data.user.id})
+        OR EXISTS (SELECT 1 FROM messenger.chat_members a JOIN messenger.chat_members b ON b.chat_id = a.chat_id WHERE a.user_id = ${data.user.id} AND b.user_id = ${targetId})
+      ) AS allowed
+    `
+    if (!access[0]?.allowed) return Response.json({ error: 'Профиль недоступен' }, { status: 403 })
+    const [rows, workdays, ledger, tasks, taskItems] = await Promise.all([
+      sql`SELECT u.id::text AS user_id, COALESCE(NULLIF(p.display_name,''),u.name,'Сотрудник') AS display_name,
+        p.username,p.avatar_url,p.status_text,p.privacy_settings,
+        COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) AS profession,
+        COALESCE(e.cups,0)::int AS cups,COALESCE(e.work_percent,100)::int AS work_percent,
+        COALESCE(e.emeralds,0)::int AS emeralds,COALESCE(e.fruits,0)::int AS fruits,
+        COALESCE(e.non_work_days,0)::int AS non_work_days
+        FROM neon_auth."user" u LEFT JOIN messenger.profiles p ON p.user_id=u.id::text
+        LEFT JOIN messenger.company_employees e ON e.user_id=u.id::text
+        WHERE u.id::text=${targetId} AND COALESCE(u.banned,false)=false LIMIT 1`,
+      sql`SELECT COUNT(*) FILTER (WHERE status IN ('worked','auto_worked'))::int AS working_days,
+        COUNT(*) FILTER (WHERE status='missed')::int AS non_working_days,
+        COUNT(*) FILTER (WHERE status='leave')::int AS leave_days
+        FROM messenger.company_workdays WHERE user_id=${targetId}`,
+      sql`SELECT id::text,entry_type,fruits_delta,cups_delta,percent_delta,note,created_at
+        FROM messenger.company_ledger WHERE user_id=${targetId} ORDER BY created_at DESC LIMIT 50`,
+      sql`SELECT COUNT(*) FILTER (WHERE status='completed')::int AS completed,
+        COUNT(*) FILTER (WHERE status IN ('active','submitted','overdue','rejected'))::int AS assigned
+        FROM messenger.company_task_assignments WHERE user_id=${targetId}`,
+      sql`SELECT a.id::text, t.title, a.status, a.reviewed_at, t.due_at
+        FROM messenger.company_task_assignments a JOIN messenger.company_tasks t ON t.id=a.task_id
+        WHERE a.user_id=${targetId} ORDER BY COALESCE(a.reviewed_at,t.due_at) DESC LIMIT 30`
+    ])
+    if (!rows.length) return Response.json({ error: 'Пользователь не найден' }, { status: 404 })
+    const p = rows[0], own = targetId === data.user.id
+    const raw = p.privacy_settings && typeof p.privacy_settings === 'object' ? p.privacy_settings : {}
+    const privacy = { ...defaults, ...raw }
+    const show = (key: keyof typeof defaults) => own || privacy[key] !== false
+    const events = ledger.map((x: any) => ({ ...x, is_fine: /fine|penalty|штраф/i.test(String(x.entry_type) + ' ' + String(x.note || '')) }))
+    return Response.json({ profile: {
+      userId: p.user_id,
+      displayName: show('name') ? p.display_name : 'Сотрудник',
+      username: show('name') ? p.username : null,
+      avatarUrl: show('avatar') ? p.avatar_url : null,
+      description: show('description') ? p.status_text : null,
+      profession: p.profession,
+      status: show('status') ? 'Сотрудник' : null,
+      position: show('position') ? p.profession?.join(', ') : null,
+      rank: show('rank') ? null : null,
+      balance: show('balance') ? { percent: p.work_percent, cups: p.cups, emeralds: p.emeralds } : null,
+      workdays: show('workdays') ? { working: workdays[0]?.working_days || 0, nonWorking: workdays[0]?.non_working_days || 0, leave: workdays[0]?.leave_days || 0 } : null,
+      tasks: show('tasks') ? { completed: tasks[0]?.completed || 0, assigned: tasks[0]?.assigned || 0, items: taskItems } : null,
+      fines: show('fines') ? events.filter((x: any) => x.is_fine) : null,
+      activity: show('activity') ? events.slice(0, 10) : null,
+      history: show('history') ? events : null,
+      privacy
+    } })
+  } catch (error) {
+    console.error('GET /api/public-profile failed', error)
+    return Response.json({ error: 'Не удалось загрузить профиль' }, { status: 500 })
+  }
+}

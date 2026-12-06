@@ -24,6 +24,7 @@ import { Avatar, IconButton } from '../ui'
 import { MessageBubble } from './message-bubble'
 import { Composer } from './composer'
 import { CallOverlay } from './call-overlay'
+import { ProfileOverlay } from '../profile/profile-view'
 import { previewText } from './chat-row'
 import { uploadCloudinaryAttachment } from '@/lib/pg/cloudinary-upload'
 
@@ -46,6 +47,7 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [replyTo, setReplyTo] = useState<Message | null>(null)
   const [topic, setTopic] = useState(chat.topics?.[0] ?? null)
   const [chatMenu, setChatMenu] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
   const [call, setCall] = useState<{ id: string; mode: 'audio' | 'video'; initiator: boolean } | null>(null)
   const [callError, setCallError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -168,23 +170,26 @@ export function Conversation({ chat }: { chat: Chat }) {
             <IconButton label="К списку чатов" onClick={() => openChat(null)} className="lg:hidden">
               <ArrowLeft className="size-5" />
             </IconButton>
-            <Avatar
-              initials={chat.initials}
-              tone={chat.tone}
-              kind={chat.kind}
-              size={40}
-              online={chat.personId ? people[chat.personId]?.online : false}
-              className="ml-1"
-            />
-            <div className="min-w-0 flex-1 px-2">
-              <h2 className="flex items-center gap-1 truncate text-[15px] font-semibold">
-                <span className="truncate">{chat.title}</span>
-                {chat.verified ? <BadgeCheck aria-label="Официальный" className="size-4 shrink-0 text-primary" /> : null}
-              </h2>
-              <p className={cn('truncate text-xs', chat.personId && people[chat.personId]?.online ? 'text-primary' : 'text-muted-foreground')}>
-                {subtitle(chat)}
-              </p>
-            </div>
+            {chat.kind === 'personal' && chat.personId ? (
+              <button type="button" onClick={() => setProfileOpen(true)} aria-label={`Открыть профиль: ${chat.title}`} className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl px-1 py-1 text-left transition hover:bg-foreground/5 active:scale-[0.99]">
+                <Avatar initials={chat.initials} tone={chat.tone} kind={chat.kind} size={40} online={people[chat.personId]?.online} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1 truncate text-[15px] font-semibold">
+                    <span className="truncate">{chat.title}</span>
+                    {chat.verified ? <BadgeCheck aria-label="Официальный" className="size-4 shrink-0 text-primary" /> : null}
+                  </span>
+                  <span className={cn('block truncate text-xs', people[chat.personId]?.online ? 'text-primary' : 'text-muted-foreground')}>{subtitle(chat)}</span>
+                </span>
+              </button>
+            ) : (
+              <>
+                <Avatar initials={chat.initials} tone={chat.tone} kind={chat.kind} size={40} online={chat.personId ? people[chat.personId]?.online : false} className="ml-1" />
+                <div className="min-w-0 flex-1 px-2">
+                  <h2 className="flex items-center gap-1 truncate text-[15px] font-semibold"><span className="truncate">{chat.title}</span>{chat.verified ? <BadgeCheck aria-label="Официальный" className="size-4 shrink-0 text-primary" /> : null}</h2>
+                  <p className={cn('truncate text-xs', chat.personId && people[chat.personId]?.online ? 'text-primary' : 'text-muted-foreground')}>{subtitle(chat)}</p>
+                </div>
+              </>
+            )}
             {chat.kind === 'personal' ? (
               <>
                 <IconButton label="Аудиозвонок" onClick={() => void startCall('audio')}>
@@ -392,6 +397,7 @@ export function Conversation({ chat }: { chat: Chat }) {
         </div>
       ) : null}
 
+      {profileOpen && chat.personId ? <ProfileOverlay userId={chat.personId} onClose={() => setProfileOpen(false)} /> : null}
       {call ? <CallOverlay chat={chat} callId={call.id} video={call.mode === 'video'} initiator={call.initiator} onEnd={closeCall} /> : null}
     </div>
   )
