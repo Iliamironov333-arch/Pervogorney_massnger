@@ -22,7 +22,7 @@ export async function GET() {
     const sql = db()
     const events = await sql`SELECT id::text,title,description,image_url,starts_at,ends_at,all_day,bonus_fruits,bonus_cups,bonus_percent,created_at
       FROM messenger.company_events ORDER BY starts_at ASC LIMIT 500`
-    return Response.json({ events }, { headers: { 'Cache-Control': 'no-store' } })
+    return Response.json({ events, canManage: await canManage(user.id) }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('Company events load failed', error)
     return Response.json({ error: 'Не удалось загрузить мероприятия' }, { status: 500 })
