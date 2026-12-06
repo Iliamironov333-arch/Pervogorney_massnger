@@ -137,6 +137,22 @@ function SectionBody({ id }: { id: SectionId }) {
   }
 }
 
+function LanguageSettings() {
+  const [language, setLanguage] = useState('ru')
+  useEffect(() => {
+    try { setLanguage(localStorage.getItem('pervogorny:language') || 'ru') } catch {}
+  }, [])
+  function choose(value: string) {
+    setLanguage(value)
+    try { localStorage.setItem('pervogorny:language', value) } catch {}
+  }
+  return <Group label="Язык интерфейса">
+    <li><button type="button" onClick={() => choose('ru')} className="flex w-full items-center justify-between px-4 py-4 text-left"><span><b>Русский</b><span className="block text-xs text-muted-foreground">Основной язык</span></span>{language === 'ru' ? <Check className="size-5 text-primary"/> : null}</button></li>
+    <li><button type="button" onClick={() => choose('en')} className="flex w-full items-center justify-between px-4 py-4 text-left"><span><b>English</b><span className="block text-xs text-muted-foreground">English language preference</span></span>{language === 'en' ? <Check className="size-5 text-primary"/> : null}</button></li>
+    {language === 'en' ? <li className="px-4 py-3 text-xs text-muted-foreground">English selected. Full translation of all application sections is being completed.</li> : null}
+  </Group>
+}
+
 function DevicesSettings() {
   const { data: session } = authClient.useSession()
   return <>
