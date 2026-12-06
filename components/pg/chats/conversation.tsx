@@ -186,7 +186,7 @@ export function Conversation({ chat }: { chat: Chat }) {
               </button>
             ) : (
               <>
-                <Avatar initials={chat.initials} tone={chat.tone} kind={chat.kind} size={40} online={chat.personId ? people[chat.personId]?.online : false} className="ml-1" />
+                <Avatar initials={chat.initials} tone={chat.tone} kind={chat.kind} size={40} src={chat.avatarUrl} online={chat.personId ? people[chat.personId]?.online : false} className="ml-1" />
                 <div className="min-w-0 flex-1 px-2">
                   <h2 className="flex items-center gap-1 truncate text-[15px] font-semibold"><span className="truncate">{chat.title}</span>{chat.verified ? <BadgeCheck aria-label="Официальный" className="size-4 shrink-0 text-primary" /> : null}</h2>
                   <p className={cn('truncate text-xs', chat.personId && people[chat.personId]?.online ? 'text-primary' : 'text-muted-foreground')}>{subtitle(chat)}</p>
