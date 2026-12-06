@@ -166,12 +166,15 @@ function LeagueDirectory() {
   const [mine, setMine] = useState<any>(null)
   useEffect(() => {
     let alive = true
-    fetch('/api/company-salary', { cache: 'no-store' }).then(async (r) => {
+    const load = () => fetch('/api/company-salary', { cache: 'no-store' }).then(async (r) => {
       const data = await r.json()
       if (!r.ok) throw new Error(data.error || 'Не удалось загрузить лигу')
       if (alive) setMine(data.employee)
     }).catch(() => undefined)
-    return () => { alive = false }
+    void load()
+    const timer = window.setInterval(() => void load(), 15000)
+    window.addEventListener('focus', load)
+    return () => { alive = false; window.clearInterval(timer); window.removeEventListener('focus', load) }
   }, [])
   const matches = (value: string) => value.toLocaleLowerCase('ru-RU').includes(query.trim().toLocaleLowerCase('ru-RU'))
   const visible = companyLeagues.map((league) => {
@@ -226,11 +229,14 @@ function RanksPage({ onBack }: { onBack: () => void }) {
   const [mine, setMine] = useState<any>(null)
   useEffect(() => {
     let alive = true
-    fetch('/api/company-salary', { cache: 'no-store' }).then(async (r) => {
+    const load = () => fetch('/api/company-salary', { cache: 'no-store' }).then(async (r) => {
       const data = await r.json()
       if (r.ok && alive) setMine(data.employee)
     }).catch(() => undefined)
-    return () => { alive = false }
+    void load()
+    const timer = window.setInterval(() => void load(), 15000)
+    window.addEventListener('focus', load)
+    return () => { alive = false; window.clearInterval(timer); window.removeEventListener('focus', load) }
   }, [])
   return <section className="flex flex-col gap-3">
     <header className="flex items-center gap-3"><IconButton label="Назад к лигам" onClick={onBack} className="glass"><ArrowLeft className="size-5" /></IconButton><div><h2 className="text-xl font-bold">Служебные ранги</h2><p className="text-sm text-muted-foreground">Отдельная система доверия и полномочий</p></div></header>
@@ -293,7 +299,7 @@ function ProjectsView() {
  const rooms=[{id:'boss',name:'Комната босса',description:'Личное пространство босса команды.',items:['Гамак босса','Гамак команды ×2','Столик ×2','Еловый аромат ×2'],h:2,t:2,a:2},{id:'common',name:'Общая комната',description:'Общая зона отдыха сотрудников.',items:['Общий гамак','Столик','Еловый аромат'],h:1,t:1,a:1},{id:'spa',name:'Комната SPA',description:'Зона спокойного отдыха.',items:['Гамак SPA','Большой стол','Еловый аромат'],h:1,t:1,a:1},{id:'butler',name:'Комната дворецкого',description:'Отдельная комната дворецкого.',items:['Гамак дворецкого','Столик','Еловый аромат'],h:1,t:1,a:1}]
  const room=rooms.find(x=>x.id===roomId)||rooms[0]
  async function load(){try{const r=await fetch('/api/company-dashboard');const d=await r.json();if(r.ok){setProposals(d.proposals||[]);setApprovedItems(d.approvedItems||[])}}catch{}}
- useEffect(()=>{void load()},[])
+ useEffect(()=>{void load();const timer=window.setInterval(()=>void load(),15000);window.addEventListener('focus',load);return()=>{window.clearInterval(timer);window.removeEventListener('focus',load)}},[])
  async function send(){setBusy(true);setNotice('');const payload=dialog==='room'?{name,description,items:[...roomItems,...(extra.trim()?[extra.trim()]:[])]}:{room:room.name,name:itemChoice==='__custom__'?name:itemChoice,description};try{const r=await fetch('/api/company-requests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:dialog==='room'?'project_room':'project_item',payload})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Ошибка');setNotice('Предложение отправлено владельцу');setDialog(null);setName('');setDescription('');setRoomItems([]);setExtra('');setItemChoice('');await load()}catch(e){setNotice(e instanceof Error?e.message:'Ошибка отправки')}finally{setBusy(false)}}
  async function vote(id:string,vote:string){try{const r=await fetch('/api/company-dashboard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'vote',payload:{id,vote}})});const d=await r.json();if(!r.ok)throw new Error(d.error);await load()}catch(e){setNotice(e instanceof Error?e.message:'Не удалось проголосовать')}}
  const pending=proposals.filter(x=>x.status==='pending'),cancelled=proposals.filter(x=>x.status==='cancelled')
@@ -312,7 +318,7 @@ function ProjectsView() {
 function OwnerAdminView(){
  const [data,setData]=useState<any>({proposals:[],employees:[],isOwner:false}),[notice,setNotice]=useState(''),[selected,setSelected]=useState<any>(null),[purchases,setPurchases]=useState<any[]>([])
  async function load(){const r=await fetch('/api/company-dashboard',{cache:'no-store'});const d=await r.json();if(r.ok){setData(d);if(d.isOwner){const pr=await fetch('/api/games/purchases',{cache:'no-store'});const pd=await pr.json();if(pr.ok)setPurchases(pd.purchases||[])}}else setNotice(d.error||'Ошибка загрузки')}
- useEffect(()=>{void load()},[])
+ useEffect(()=>{void load();const timer=window.setInterval(()=>void load(),15000);window.addEventListener('focus',load);return()=>{window.clearInterval(timer);window.removeEventListener('focus',load)}},[])
  const leaveRequests=data.proposals.filter((p:any)=>p.request_type==='leave_request')
  const pendingLeave=leaveRequests.filter((p:any)=>p.status==='pending')
  const otherPending=data.proposals.filter((p:any)=>p.status==='pending'&&p.request_type!=='leave_request')
