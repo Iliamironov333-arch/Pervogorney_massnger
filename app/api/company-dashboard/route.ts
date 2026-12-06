@@ -80,7 +80,7 @@ export async function POST(request:Request) {
         if(!validDate(start)||!validDate(end)||end<start||!reason) return Response.json({error:'В заявке некорректные даты или причина'},{status:400})
         const emp=await sql`SELECT profession,fruits,cups,work_percent,non_work_days FROM messenger.company_employees WHERE user_id=${proposal.requester_id}`
         const professions=(emp[0]?.profession as string[]|undefined)??['Разнорабочий']
-        let percent=Number(emp[0]?.work_percent??100),cups=Number(emp[0]?.cups||0),days=Number(emp[0]?.non_work_days||0)
+        let percent=Number(emp[0]?.work_percent??100),cups=Number(emp[0]?.cups||0),fruits=Number(emp[0]?.fruits||0),days=Number(emp[0]?.non_work_days||0)
         const dates:string[]=[]
         for(let d=new Date(start+'T00:00:00Z');d<=new Date(end+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1)) dates.push(d.toISOString().slice(0,10))
         if(dates.length>31) return Response.json({error:'Отпуск не может превышать 31 день в одной заявке'},{status:400})
@@ -91,7 +91,7 @@ export async function POST(request:Request) {
           percent=Math.max(0,percent-6);cups+=cd;days+=1
           await sql`INSERT INTO messenger.company_ledger(user_id,entry_type,cups_delta,percent_delta,note,created_by) VALUES(${proposal.requester_id},'leave',${cd},${pd},${'Отпуск · '+day},${user.id})`
         }
-        await sql`UPDATE messenger.company_employees SET cups=${cups},work_percent=${percent},non_work_days=${days},updated_at=now() WHERE user_id=${proposal.requester_id}`
+        await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,cups,work_percent,non_work_days) VALUES(${proposal.requester_id},${professions},${fruits},${cups},${percent},${days}) ON CONFLICT(user_id) DO UPDATE SET cups=EXCLUDED.cups,work_percent=EXCLUDED.work_percent,non_work_days=EXCLUDED.non_work_days,updated_at=now()`
       }
       if(String(status)==='approved' && proposal.request_type==='project_item') {
         const payload=(proposal.payload||{}) as Record<string,unknown>
