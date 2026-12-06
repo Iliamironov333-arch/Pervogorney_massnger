@@ -27,25 +27,29 @@ export function StoriesBar() {
   const [error, setError] = useState('')
   const [active, setActive] = useState<number | null>(null)
 
-  async function load() {
+  async function loadStories() {
     try {
-      const [storyResponse, profileResponse] = await Promise.all([
-        fetch('/api/stories', { cache: 'no-store' }),
-        fetch('/api/profile', { cache: 'no-store' }),
-      ])
-      const storyData = await storyResponse.json()
-      const profileData = await profileResponse.json()
-      if (storyResponse.ok) setStories(storyData.stories || [])
-      if (profileResponse.ok && profileData.profile) {
-        setMyName(profileData.profile.display_name || session?.user?.name || 'Моя история')
-        setMyAvatar(profileData.profile.avatar_url || null)
-      }
+      const response = await fetch('/api/stories', { cache: 'no-store' })
+      const data = await response.json()
+      if (response.ok) setStories(data.stories || [])
     } catch { /* история остаётся доступной для повторной загрузки */ }
   }
 
+  async function loadProfile() {
+    try {
+      const response = await fetch('/api/profile', { cache: 'no-store' })
+      const data = await response.json()
+      if (response.ok && data.profile) {
+        setMyName(data.profile.display_name || session?.user?.name || 'Моя история')
+        setMyAvatar(data.profile.avatar_url || null)
+      }
+    } catch { /* профиль остаётся доступным из сессии */ }
+  }
+
   useEffect(() => {
-    void load()
-    const timer = window.setInterval(() => void load(), 60_000)
+    void loadStories()
+    void loadProfile()
+    const timer = window.setInterval(() => void loadStories(), 5 * 60_000)
     return () => window.clearInterval(timer)
   }, [session?.user?.id])
 
@@ -59,7 +63,7 @@ export function StoriesBar() {
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Не удалось опубликовать историю')
       setCreateOpen(false); setText(''); setCaption('')
-      await load()
+      await loadStories()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Ошибка публикации')
     } finally { setBusy(false) }
