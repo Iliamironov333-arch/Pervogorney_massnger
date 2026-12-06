@@ -124,16 +124,17 @@ function SectionBody({ id }: { id: SectionId }) {
     case 'devices': return <DevicesSettings />
     case 'data': return <DataSettings />
     case 'language':
-      return <Group><ChoiceRow label="Русский" selected /><ChoiceRow label="English" /></Group>
+      return <LanguageSettings />
     case 'about':
-      return <Group>
-        <li className="flex items-center justify-between px-4 py-3"><span className="font-medium">Версия</span><span className="text-sm text-muted-foreground">1.2.0</span></li>
-        <NavRow label="Правила использования" />
-        <li><a href="/privacy" className="flex items-center px-4 py-3.5 hover:bg-foreground/5"><span className="flex-1 font-medium">Политика конфиденциальности</span><ChevronRight className="size-4.5 text-muted-foreground" /></a></li>
-        <NavRow label="Поддержка" />
-        <NavRow label="Сообщить об ошибке" />
-        <li><a href="/updates" className="flex items-center px-4 py-3.5 hover:bg-foreground/5"><span className="flex-1 font-medium">История обновлений</span><ChevronRight className="size-4.5 text-muted-foreground" /></a></li>
-      </Group>
+      return <>
+        <Group>
+          <li className="flex items-center justify-between px-4 py-3"><span className="font-medium">Версия</span><span className="text-sm text-muted-foreground">1.4.0</span></li>
+          <li><a href="/terms" className="flex items-center px-4 py-3.5 hover:bg-foreground/5"><span className="flex-1 font-medium">Правила использования</span><ChevronRight className="size-4.5 text-muted-foreground" /></a></li>
+          <li><a href="/privacy" className="flex items-center px-4 py-3.5 hover:bg-foreground/5"><span className="flex-1 font-medium">Политика конфиденциальности</span><ChevronRight className="size-4.5 text-muted-foreground" /></a></li>
+          <li><a href="/updates" className="flex items-center px-4 py-3.5 hover:bg-foreground/5"><span className="flex-1 font-medium">История обновлений</span><ChevronRight className="size-4.5 text-muted-foreground" /></a></li>
+        </Group>
+        <SettingsSupport />
+      </>
   }
 }
 
