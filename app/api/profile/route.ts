@@ -11,7 +11,7 @@ async function currentUser() {
   const { data } = await auth.getSession()
   return data?.user ?? null
 }
-const privacyKeys = ['name','avatar','description','position','rank','league','status','balance','tasks','workdays','fines','history']
+const privacyKeys = ['name','avatar','description','position','rank','league','status','balance','tasks','workdays','fines','history','phone']
 
 export async function GET() {
   const user = await currentUser()
