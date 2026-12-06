@@ -8,9 +8,9 @@ export default {
   },
 
   async scheduled(controller: any, env: any) {
-    await purgeExpiredCloudinaryMedia(env)
     if (controller.cron === '59 18 * * *') {
       await recordAutomaticWorkdays(env)
     }
+    await purgeExpiredCloudinaryMedia(env)
   },
 }
