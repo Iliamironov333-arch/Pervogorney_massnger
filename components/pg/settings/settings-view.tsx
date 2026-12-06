@@ -434,7 +434,7 @@ function PrivacySettings() {
   ] as const
   type Key = typeof fields[number][0]
   const [values,setValues] = useState<Record<Key,boolean>>({
-    name:true,avatar:true,description:true,position:true,rank:true,league:true,status:true,balance:true,tasks:true,workdays:true,fines:true,history:true
+    name:true,avatar:true,description:true,position:true,rank:true,league:true,status:true,balance:true,tasks:true,workdays:true,fines:true,history:true,phone:true
   })
   const [loading,setLoading] = useState(true)
   const [saving,setSaving] = useState(false)
@@ -480,8 +480,41 @@ function PrivacySettings() {
 const rules = ['Кто видит профиль','Кто видит аватар','Кто видит статус','Кто видит последнее посещение','Кто может отправлять сообщения','Кто может звонить','Кто может добавлять в группы']
 
 function DataSettings() {
-  const [cache, setCache] = useState(412)
+  const [cache, setCache] = useState(0)
   const [auto, setAuto] = useState({ photo: true, video: false, docs: true })
+  const [clearing, setClearing] = useState(false)
+  const [message, setMessage] = useState('')
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('pervogorny:autodownload')
+      if (saved) setAuto({ photo: true, video: false, docs: true, ...JSON.parse(saved) })
+    } catch {}
+  }, [])
+  function updateAuto(key: 'photo' | 'video' | 'docs', value: boolean) {
+    setAuto((prev) => {
+      const next = { ...prev, [key]: value }
+      try { localStorage.setItem('pervogorny:autodownload', JSON.stringify(next)) } catch {}
+      return next
+    })
+  }
+  async function clearCache() {
+    setClearing(true)
+    setMessage('')
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys()
+        await Promise.all(keys.filter((key) => /pervogorny|next|workbox/i.test(key)).map((key) => caches.delete(key)))
+      }
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i)
+        if (key && key.startsWith('pervogorny:cache:')) localStorage.removeItem(key)
+      }
+      setCache(0)
+      setMessage('Локальный кэш приложения очищен.')
+    } catch {
+      setMessage('Не удалось очистить кэш. Попробуйте ещё раз.')
+    } finally { setClearing(false) }
+  }
   return (
     <>
       <GlassCard className="flex flex-col gap-3 p-5">
@@ -490,34 +523,27 @@ function DataSettings() {
           <span className="text-sm text-muted-foreground tabular-nums">{cache.toLocaleString('ru-RU')} МБ</span>
         </div>
         <div className="flex h-3 overflow-hidden rounded-full bg-foreground/10" aria-hidden>
-          <div className="bg-primary" style={{ width: '48%' }} />
-          <div className="bg-accent transition-all" style={{ width: `${(cache / 1652) * 100}%` }} />
+          <div className="bg-primary" style={{ width: '0%' }} />
+          <div className="bg-accent transition-all" style={{ width: '0%' }} />
         </div>
         <div className="flex gap-4 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Загруженные файлы</span>
           <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-accent" />Кэш {cache} МБ</span>
         </div>
-        <button
-          type="button"
-          disabled={cache === 0}
-          onClick={() => setCache(0)}
-          className="mt-1 h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition active:scale-[0.98] disabled:opacity-50"
-        >
+        <button type="button" disabled={clearing} onClick={() => void clearCache()} className="mt-1 h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition active:scale-[0.98] disabled:opacity-50">
           {clearing ? 'Очищаем…' : 'Очистить кэш'}
         </button>
       </GlassCard>
+      {message ? <p role="status" className="rounded-xl bg-primary/10 px-3 py-2 text-sm text-foreground">{message}</p> : null}
       <Group label="Автозагрузка">
-        <ToggleRow label="Фотографии" checked={auto.photo} onChange={(v) => setAuto((p) => ({ ...p, photo: v }))} />
-        <ToggleRow label="Видео" checked={auto.video} onChange={(v) => setAuto((p) => ({ ...p, video: v }))} />
-        <ToggleRow label="Документы" checked={auto.docs} onChange={(v) => setAuto((p) => ({ ...p, docs: v }))} />
+        <ToggleRow label="Фотографии" checked={auto.photo} onChange={(v) => updateAuto('photo', v)} />
+        <ToggleRow label="Видео" checked={auto.video} onChange={(v) => updateAuto('video', v)} />
+        <ToggleRow label="Документы" checked={auto.docs} onChange={(v) => updateAuto('docs', v)} />
       </Group>
-      <Group>
-        <NavRow label="Настройки хранения" />
-      </Group>
+      <Group><NavRow label="Настройки хранения" /></Group>
     </>
   )
 }
-
 function Group({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <div>
