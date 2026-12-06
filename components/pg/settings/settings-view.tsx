@@ -27,8 +27,8 @@ import { Avatar, GlassCard, IconButton, SectionLabel, Switch } from '../ui'
 type SectionId = 'appearance' | 'account' | 'notifications' | 'privacy' | 'devices' | 'data' | 'language' | 'about'
 
 const sections: { id: SectionId; title: string; icon: LucideIcon; hint: string }[] = [
+  { id: 'account', title: 'Аккаунт', icon: UserRound, hint: 'Имя, аватар, контакты, пароль' },
   { id: 'appearance', title: 'Оформление', icon: Palette, hint: 'Темы, цвета, анимации' },
-  { id: 'account', title: 'Аккаунт', icon: UserRound, hint: 'Имя, аватар, пароль' },
   { id: 'notifications', title: 'Уведомления', icon: Bell, hint: 'Звук, вибрация, «Не беспокоить»' },
   { id: 'privacy', title: 'Приватность', icon: Lock, hint: 'Кто видит и кто пишет' },
   { id: 'devices', title: 'Устройства', icon: Smartphone, hint: 'Активные сеансы' },
@@ -40,12 +40,13 @@ const sections: { id: SectionId; title: string; icon: LucideIcon; hint: string }
 export function SettingsView() {
   const { data: session } = authClient.useSession()
   const [accountName, setAccountName] = useState(session?.user?.name || 'Профиль')
+  const [accountAvatar, setAccountAvatar] = useState<string | null>(null)
   const [active, setActive] = useState<SectionId | null>(null)
   const current = sections.find((s) => s.id === active)
 
   useEffect(() => {
     if (session?.user?.name) setAccountName(session.user.name)
-    fetch('/api/profile').then((r) => r.ok ? r.json() : null).then((data) => { if (data?.profile?.display_name) setAccountName(data.profile.display_name) }).catch(() => undefined)
+    fetch('/api/profile').then((r) => r.ok ? r.json() : null).then((data) => { if (data?.profile?.display_name) setAccountName(data.profile.display_name); setAccountAvatar(data?.profile?.avatar_url || null) }).catch(() => undefined)
   }, [session?.user?.id, session?.user?.name])
 
   return (
@@ -58,7 +59,7 @@ export function SettingsView() {
       >
         <h1 className="font-display px-1 pb-4 text-3xl font-bold tracking-tight">Настройки</h1>
         <GlassCard className="mb-4 flex items-center gap-3 p-4">
-          <Avatar initials={(accountName || 'П').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()} tone={people.me.tone} size={52} online />
+          <Avatar initials={(accountName || 'П').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()} tone={people.me.tone} size={52} online src={accountAvatar} />
           <div className="min-w-0">
             <p className="truncate font-semibold">{accountName}</p>
             <p className="text-sm text-muted-foreground">{session?.user?.email || 'Ваш аккаунт'}</p>
@@ -145,15 +146,41 @@ function DevicesSettings() {
         <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">Активен</span>
       </li>
     </Group>
-    <GlassCard className="p-4 text-sm leading-relaxed text-muted-foreground">Смена пароля в разделе «Аккаунт» завершает остальные сеансы. Здесь не показываются неподтверждённые или вымышленные устройства.</GlassCard>
     <Group><li className="flex items-center justify-between gap-3 px-4 py-3"><span className="font-medium">Завершить текущий сеанс</span><button type="button" onClick={() => authClient.signOut()} className="rounded-full bg-destructive/10 px-3 py-2 text-sm text-destructive">Выйти</button></li></Group>
+    <GlassCard className="p-4 text-sm leading-relaxed text-muted-foreground">Смена пароля в разделе «Аккаунт» завершает остальные сеансы.</GlassCard>
   </>
+}
+
+async function uploadProfileAvatar(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) throw new Error('Выберите файл изображения')
+  if (file.size > 5 * 1024 * 1024) throw new Error('Размер аватара не должен превышать 5 МБ')
+  const signatureResponse = await fetch('/api/uploads/signature', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resourceType: 'image' }), cache: 'no-store',
+  })
+  const signature = await signatureResponse.json()
+  if (!signatureResponse.ok) throw new Error(signature.error || 'Не удалось подготовить загрузку')
+  const form = new FormData()
+  form.append('file', file)
+  form.append('backup', 'false')
+  form.append('api_key', signature.apiKey)
+  form.append('timestamp', String(signature.timestamp))
+  form.append('folder', signature.folder)
+  form.append('tags', signature.tags)
+  form.append('signature', signature.signature)
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${signature.cloudName}/image/upload`, { method: 'POST', body: form })
+  const uploaded = await response.json()
+  if (!response.ok || !uploaded.secure_url) throw new Error(uploaded.error?.message || 'Не удалось загрузить аватар')
+  return uploaded.secure_url as string
 }
 
 function AccountSettings() {
   const { data: session } = authClient.useSession()
   const [name, setName] = useState(session?.user?.name || '')
   const [description, setDescription] = useState('')
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+  const [contactEmail, setContactEmail] = useState('')
+  const [phone, setPhone] = useState('')
   const [username, setUsername] = useState('user')
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -166,6 +193,9 @@ function AccountSettings() {
       if (data?.profile) {
         setName(data.profile.display_name || session?.user?.name || '')
         setDescription(data.profile.status_text || '')
+        setAvatarUrl(data.profile.avatar_url || null)
+        setContactEmail(data.profile.contact_email || '')
+        setPhone(data.profile.phone || '')
         setUsername(String(data.profile.username || 'user').replace(/^@/, ''))
       }
     }).catch(() => undefined)
@@ -174,7 +204,7 @@ function AccountSettings() {
   async function saveProfile(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setStatus('')
     try {
-      const r = await fetch('/api/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: name, statusText: description }) })
+      const r = await fetch('/api/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: name, statusText: description, avatarUrl, contactEmail, phone }) })
       const data = await r.json()
       if (!r.ok) throw new Error(data.error || 'Не удалось сохранить')
       try { await authClient.updateUser({ name: name.trim() }) } catch {}
@@ -199,9 +229,25 @@ function AccountSettings() {
 
   return <>
     <Group label="Личные данные"><li className="p-4"><form onSubmit={saveProfile} className="flex flex-col gap-3">
+      <div className="flex items-center gap-3">
+        <Avatar initials={(name || 'П').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()} tone={people.me.tone} size={64} src={avatarUrl} />
+        <label className="flex-1 cursor-pointer rounded-2xl border border-border bg-background/50 px-4 py-3 text-sm font-semibold transition hover:bg-foreground/5">
+          Изменить фотографию профиля
+          <input type="file" accept="image/*" className="sr-only" onChange={async (event) => {
+            const file = event.target.files?.[0]
+            if (!file) return
+            setBusy(true); setStatus('')
+            try { setAvatarUrl(await uploadProfileAvatar(file)); setStatus('Фото загружено. Нажмите «Сохранить профиль», чтобы применить его.') }
+            catch (error) { setStatus(error instanceof Error ? error.message : 'Не удалось загрузить фото') }
+            finally { setBusy(false); event.target.value = '' }
+          }} />
+        </label>
+      </div>
       <label className="flex flex-col gap-1.5 text-sm font-medium">Имя и фамилия<input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
       <label className="flex flex-col gap-1.5 text-sm font-medium">Описание<textarea maxLength={240} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="rounded-xl border border-border bg-background/60 px-3 py-2" /></label>
-      <p className="text-xs text-muted-foreground">Почта аккаунта: {session?.user?.email || 'Не указана'}</p>
+      <p className="text-xs text-muted-foreground">Почта для входа: {session?.user?.email || 'Не указана'} · изменение адреса входа пока не поддерживается текущей интеграцией Neon Auth.</p>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">Почта для связи<input type="email" maxLength={254} value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="name@example.com" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">Телефон для связи<input type="tel" maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7…" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
       <button disabled={busy} className="h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-60">{busy ? 'Сохраняем…' : 'Сохранить профиль'}</button>
     </form></li></Group>
     <Group label="QR-код профиля"><li className="flex flex-col items-center gap-3 p-5 text-center">
