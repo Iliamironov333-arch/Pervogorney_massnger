@@ -47,7 +47,7 @@ export async function GET(request: Request) {
     const p = rows[0], own = targetId === data.user.id
     const raw = p.privacy_settings && typeof p.privacy_settings === 'object' ? p.privacy_settings : {}
     const privacy = { ...defaults, ...raw }
-    const show = (key: keyof typeof defaults) => own || privacy[key] !== false
+    const show = (key: keyof typeof defaults) => own || (privacy[key] !== false && audienceAllows(key))
     const audienceAllows = (key: string) => {
       if (own) return true
       const audiences = privacy.audiences && typeof privacy.audiences === 'object' ? privacy.audiences as Record<string, unknown> : {}
@@ -65,11 +65,11 @@ export async function GET(request: Request) {
       userId: p.user_id,
       displayName: show('name') ? p.display_name : 'Сотрудник',
       username: show('name') ? p.username : null,
-      avatarUrl: show('avatar') && audienceAllows('avatar') ? p.avatar_url : null,
+      avatarUrl: show('avatar') ? p.avatar_url : null,
       description: show('description') ? p.status_text : null,
       phone: show('phone') ? p.phone : null,
       profession: p.profession,
-      status: show('status') && audienceAllows('status') ? 'Сотрудник' : null,
+      status: show('status') ? 'Сотрудник' : null,
       position: show('position') ? p.profession?.join(', ') : null,
       rank: show('rank') ? p.employee_rank : null,
       league: show('league') ? getLeagueProgress(Number(p.cups || 0), p.user_role === 'owner').leagueName : null,
