@@ -15,6 +15,7 @@ type ProfileData = {
   position?: string | null
   rank?: string | null
   league?: string | null
+  leagueLevel?: string | null
   status?: string | null
   isBoss?: boolean
   balance?: { percent: number; cups: number; emeralds: number; unlimited?: boolean } | null
@@ -74,8 +75,8 @@ function EmployeeProfile({ userId, own = false }: { userId: string; own?: boolea
               <h2 className="truncate font-display text-2xl font-bold">{profile.displayName}</h2>
               {profile.username && <p className="text-sm text-primary">{profile.username}</p>}
               {profile.position && <p className="mt-1 text-sm text-muted-foreground">{profile.position}</p>}
-              {profile.rank && <p className="mt-1 flex items-center gap-1.5 text-sm font-medium"><BriefcaseBusiness className="size-4 text-primary" />Ранг: {profile.rank}</p>}
-              {profile.league && <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-primary"><Trophy className="size-4" />Лига: {profile.league}</p>}
+              <p className="mt-1 flex items-center gap-1.5 text-sm font-medium"><BriefcaseBusiness className="size-4 text-primary" />Ранг: {profile.rank || 'Не назначен'}</p>
+              {profile.league && <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-primary"><Trophy className="size-4" />Лига: {profile.league}{profile.leagueLevel ? ` · ${profile.leagueLevel}` : ''}</p>}
               {profile.status && <p className="mt-1 text-xs text-muted-foreground">{profile.status}</p>}
               {profile.description && <p className="mt-2 text-sm leading-relaxed">{profile.description}</p>}
             </div>
