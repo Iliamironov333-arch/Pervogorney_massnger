@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import type { Chat } from '@/lib/pg/types'
 import { Avatar } from '../ui'
-import { uploadCloudinaryAttachment } from '@/lib/pg/cloudinary-upload'
+import { uploadPersistentAvatar } from '@/lib/pg/upload-avatar'
 
 export function GroupProfileOverlay({ chat, onClose, onSaved }: { chat: Chat; onClose: () => void; onSaved: (patch: Partial<Chat>) => void }) {
   const [data, setData] = useState<any>(null)
@@ -71,9 +71,8 @@ export function GroupProfileOverlay({ chat, onClose, onSaved }: { chat: Chat; on
               if (!file) return
               setBusy(true)
               try {
-                const uploaded = await uploadCloudinaryAttachment(file)
-                if (!uploaded.url) throw new Error('Не удалось загрузить изображение')
-                setAvatarUrl(uploaded.url)
+                const uploaded = await uploadPersistentAvatar(file)
+                setAvatarUrl(uploaded)
               } catch (err) { setNotice(err instanceof Error ? err.message : 'Ошибка загрузки') }
               finally { setBusy(false); e.target.value = '' }
             }} /></label>
