@@ -47,7 +47,11 @@ export async function GET(request: Request) {
     const p = rows[0], own = targetId === data.user.id
     const raw = p.privacy_settings && typeof p.privacy_settings === 'object' ? p.privacy_settings : {}
     const privacy = { ...defaults, ...raw }
-    const show = (key: keyof typeof defaults) => own || (privacy[key] !== false && audienceAllows(key))
+    const show = (key: keyof typeof defaults) => {
+      if (own) return true
+      const audiences = privacy.audiences && typeof privacy.audiences === 'object' ? privacy.audiences as Record<string, unknown> : {}
+      return Object.prototype.hasOwnProperty.call(audiences, key) ? audienceAllows(key) : privacy[key] !== false
+    }
     const audienceAllows = (key: string) => {
       if (own) return true
       const audiences = privacy.audiences && typeof privacy.audiences === 'object' ? privacy.audiences as Record<string, unknown> : {}
