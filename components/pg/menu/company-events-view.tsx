@@ -1,174 +1,54 @@
 'use client'
-
-import { useEffect, useMemo, useState } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, Clock3, ImagePlus, Trash2, X } from 'lucide-react'
-import { uploadCompanyEventImage } from '@/lib/pg/upload-company-event-image'
-
-type CompanyEvent = {
-  id: string
-  title: string
-  description: string
-  image_url: string | null
-  starts_at: string
-  ends_at: string | null
-  all_day: boolean
-  bonus_fruits: number
-  bonus_cups: number
-  bonus_percent: number
+import {useEffect,useMemo,useState} from 'react'
+import {CalendarDays,ChevronLeft,ChevronRight,Clock3,ImagePlus,Trash2,Cake,Palmtree,X,Plus} from 'lucide-react'
+import {uploadCompanyEventImage} from '@/lib/pg/upload-company-event-image'
+type Event={id:string;title:string;description:string;image_url:string|null;starts_at:string;ends_at:string|null;all_day:boolean}
+type Birthday={id:string;name:string;birth_date:string;description:string;image_url:string|null}
+type Leave={id:string;name:string;start_date:string;end_date:string;reason:string}
+const pad=(n:number)=>String(n).padStart(2,'0')
+const key=(d:Date)=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())
+const yektKey=(v:string)=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Yekaterinburg',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(v));return p.find(x=>x.type==='year')!.value+'-'+p.find(x=>x.type==='month')!.value+'-'+p.find(x=>x.type==='day')!.value}
+const plus=(d:Date,n:number)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n)
+const month=(d:Date)=>new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric'}).format(d)
+const long=(d:Date)=>new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',year:'numeric'}).format(d)
+const time=(s:string)=>new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Yekaterinburg'}).format(new Date(s))
+export function CompanyEventsView(){
+ const [events,setEvents]=useState<Event[]>([]),[birthdays,setBirthdays]=useState<Birthday[]>([]),[leaves,setLeaves]=useState<Leave[]>([])
+ const [cursor,setCursor]=useState(new Date()),[selected,setSelected]=useState<Event|Birthday|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState('')
+ async function load(){try{const r=await fetch('/api/company-events',{cache:'no-store'}),d=await r.json();if(!r.ok)throw Error(d.error);setEvents(d.events||[]);setBirthdays(d.birthdays||[]);setLeaves(d.leaves||[]);setError('')}catch(e){setError(e instanceof Error?e.message:'Ошибка загрузки')}finally{setLoading(false)}}
+ useEffect(()=>{void load();const t=window.setInterval(()=>void load(),60000);return()=>window.clearInterval(t)},[])
+ const days=useMemo(()=>Array.from({length:62},(_,i)=>plus(new Date(cursor.getFullYear(),cursor.getMonth(),1),i)),[cursor])
+ const today=key(new Date())
+ return <section className="space-y-3">
+  <header className="glass glass-sheen rounded-3xl p-4"><div className="flex items-center justify-between gap-2"><div className="flex items-center gap-3"><span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary"><CalendarDays className="size-5"/></span><div><h2 className="text-xl font-bold">Календарь</h2><p className="capitalize text-sm text-muted-foreground">{month(cursor)}</p></div></div><div className="flex items-center gap-1"><button onClick={()=>setCursor(new Date())} className="rounded-full border border-border px-3 py-2 text-xs font-semibold">Сегодня</button><button onClick={()=>setCursor(new Date(cursor.getFullYear(),cursor.getMonth()-1,1))} className="rounded-full p-2"><ChevronLeft className="size-4"/></button><button onClick={()=>setCursor(new Date(cursor.getFullYear(),cursor.getMonth()+1,1))} className="rounded-full p-2"><ChevronRight className="size-4"/></button></div></div><div className="mt-3 flex flex-wrap gap-2 text-[11px]"><span className="rounded-full bg-primary/10 px-2.5 py-1 text-primary">● Мероприятия</span><span className="rounded-full bg-pink-500/10 px-2.5 py-1 text-pink-600">● Дни рождения</span><span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-emerald-600">● Отпуск</span></div></header>
+  {error?<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>:null}
+  {loading?<div className="glass rounded-2xl p-8 text-center text-sm text-muted-foreground">Загружаем календарь…</div>:null}
+  {!loading?<div className="space-y-1">{days.map((d,i)=>{const k=key(d),ev=events.filter(e=>yektKey(e.starts_at)===k||(e.ends_at&&k>=yektKey(e.starts_at)&&k<=yektKey(e.ends_at))),bd=birthdays.filter(b=>{const x=new Date(b.birth_date+'T12:00:00');return x.getMonth()===d.getMonth()&&x.getDate()===d.getDate()}),lv=leaves.filter(l=>l.start_date<=k&&l.end_date>=k),empty=!ev.length&&!bd.length&&!lv.length;return <div key={k}>{(i===0||d.getDate()===1)?<div className="sticky top-0 z-10 rounded-xl bg-background/90 px-3 py-3 text-xl font-bold capitalize backdrop-blur-md">{month(d)}</div>:null}<div className="flex gap-3 px-1 py-2"><div className="w-12 shrink-0 pt-1 text-center"><span className={'block text-[11px] font-bold uppercase '+(k===today?'text-primary':'text-muted-foreground')}>{new Intl.DateTimeFormat('ru-RU',{weekday:'short'}).format(d).replace('.','')}</span><span className={'mx-auto mt-1 flex size-9 items-center justify-center rounded-full text-lg font-semibold '+(k===today?'bg-primary text-primary-foreground':'')}>{d.getDate()}</span></div><div className="min-w-0 flex-1 space-y-2">{empty?<div className="flex min-h-14 items-center px-1 text-sm text-muted-foreground/65">Нет запланированных событий</div>:null}
+  {ev.map(e=><button key={e.id} onClick={()=>setSelected(e)} className="relative flex min-h-20 w-full items-end overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-700 to-sky-500 p-3 text-left shadow-sm">{e.image_url?<img src={e.image_url} alt="" className="absolute inset-0 size-full object-cover opacity-75"/>:null}<span className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent"/><span className="relative text-sm font-semibold text-white"><span className="mb-1 block text-[10px]">{e.all_day?'Весь день':time(e.starts_at)}</span>{e.title}</span></button>)}
+  {bd.map(b=><button key={b.id} onClick={()=>setSelected(b)} className="relative flex min-h-20 w-full items-end overflow-hidden rounded-2xl bg-gradient-to-r from-fuchsia-400 via-pink-300 to-amber-200 p-3 text-left">{b.image_url?<img src={b.image_url} alt="" className="absolute inset-0 size-full object-cover opacity-60"/>:null}<span className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"/><span className="relative text-sm font-semibold text-white"><span className="mb-1 flex items-center gap-1 text-[10px]"><Cake className="size-3"/>День рождения</span>{b.name}</span></button>)}
+  {lv.map(l=><div key={l.id} className="flex min-h-14 items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-emerald-700 dark:text-emerald-300"><Palmtree className="size-5 shrink-0"/><span className="text-sm"><b className="block">{l.name} · отпуск</b><span className="text-xs opacity-80">{long(new Date(l.start_date+'T12:00:00'))} — {long(new Date(l.end_date+'T12:00:00'))}</span></span></div>)}</div></div><div className="ml-[3.75rem] border-b border-border/50"/></div>})}</div>:null}
+  {selected?<div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4" onClick={()=>setSelected(null)}><div role="dialog" aria-modal="true" className="glass-strong max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-3xl p-4" onClick={e=>e.stopPropagation()}><div className="flex justify-end"><button onClick={()=>setSelected(null)}><X className="size-5"/></button></div>{selected.image_url?<img src={selected.image_url} alt="" className="max-h-56 w-full rounded-2xl object-cover"/>:null}<h3 className="mt-3 text-xl font-bold">{'birth_date' in selected?selected.name:selected.title}</h3>{'birth_date' in selected?<p className="mt-2 text-sm text-muted-foreground">День рождения · {long(new Date(selected.birth_date+'T12:00:00'))}</p>:<><p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"><Clock3 className="size-4"/>{long(new Date(selected.starts_at))} · {selected.all_day?'Весь день':time(selected.starts_at)}</p><p className="mt-3 whitespace-pre-wrap text-sm">{selected.description}</p></>}</div></div>:null}
+ </section>
 }
-
-type CalendarView = 'month' | 'week' | 'day' | 'agenda'
-const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
-const pad = (n: number) => String(n).padStart(2, '0')
-const keyOf = (date: Date) => date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
-const dayStart = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate())
-const addDays = (date: Date, count: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + count)
-const monday = (date: Date) => addDays(dayStart(date), -((date.getDay() + 6) % 7))
-const formatMonth = (date: Date) => new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' }).format(date)
-const formatLongDate = (date: Date) => new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date)
-const formatTime = (value: string) => new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(new Date(value))
-const sameDay = (a: Date, b: Date) => keyOf(a) === keyOf(b)
-
-function EventPill({ event, onClick }: { event: CompanyEvent; onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="block w-full truncate rounded-lg bg-primary/12 px-2 py-1 text-left text-[11px] font-semibold text-primary transition hover:bg-primary/20">
-    {!event.all_day ? formatTime(event.starts_at) + ' · ' : ''}{event.title}
-  </button>
-}
-
-export function CompanyEventsView() {
-  const [events, setEvents] = useState<CompanyEvent[]>([])
-  const [view, setView] = useState<CalendarView>('month')
-  const [cursor, setCursor] = useState(() => new Date())
-  const [selectedDate, setSelectedDate] = useState(() => new Date())
-  const [selectedEvent, setSelectedEvent] = useState<CompanyEvent | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [notice, setNotice] = useState('')
-
-  async function load() {
-    try {
-      const response = await fetch('/api/company-events', { cache: 'no-store' })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Не удалось загрузить календарь')
-      setEvents(data.events || [])
-      setNotice('')
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Ошибка загрузки календаря')
-    } finally { setLoading(false) }
-  }
-
-  useEffect(() => {
-    void load()
-    const timer = window.setInterval(() => void load(), 60000)
-    window.addEventListener('focus', load)
-    return () => { window.clearInterval(timer); window.removeEventListener('focus', load) }
-  }, [])
-
-  const monthCells = useMemo(() => {
-    const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1)
-    const start = monday(first)
-    return Array.from({ length: 42 }, (_, index) => addDays(start, index))
-  }, [cursor])
-
-  const weekDays = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(monday(cursor), index)), [cursor])
-  const eventsFor = (date: Date) => events.filter(event => sameDay(new Date(event.starts_at), date))
-    .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
-  const shift = (direction: number) => {
-    if (view === 'month') setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + direction, 1))
-    else setCursor(addDays(cursor, direction * (view === 'week' ? 7 : 1)))
-  }
-  const goToday = () => { const today = new Date(); setCursor(today); setSelectedDate(today) }
-
-  return <section className="flex flex-col gap-3">
-    <div className="glass glass-sheen rounded-3xl p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2"><span className="flex size-10 items-center justify-center rounded-2xl bg-primary/12 text-primary"><CalendarDays className="size-5"/></span><div><h2 className="text-xl font-bold">Календарь мероприятий</h2><p className="text-xs capitalize text-muted-foreground">{formatMonth(cursor)}</p></div></div>
-        <div className="flex items-center gap-1"><button type="button" onClick={goToday} className="rounded-full border border-border px-3 py-2 text-xs font-semibold">Сегодня</button><button type="button" aria-label="Предыдущий период" onClick={() => shift(-1)} className="rounded-full p-2 hover:bg-foreground/5"><ChevronLeft className="size-4"/></button><button type="button" aria-label="Следующий период" onClick={() => shift(1)} className="rounded-full p-2 hover:bg-foreground/5"><ChevronRight className="size-4"/></button></div>
-      </div>
-      <div className="mt-4 grid grid-cols-4 gap-1 rounded-full bg-foreground/5 p-1">
-        {([['month','Месяц'],['week','Неделя'],['day','День'],['agenda','Расписание']] as [CalendarView,string][]).map(([id,label]) => <button key={id} type="button" aria-pressed={view===id} onClick={() => setView(id)} className={view===id?'rounded-full bg-primary px-2 py-2 text-xs font-semibold text-primary-foreground shadow-sm':'rounded-full px-2 py-2 text-xs font-medium text-muted-foreground'}>{label}</button>)}
-      </div>
-    </div>
-
-    {notice ? <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">{notice}</p> : null}
-    {loading ? <div className="glass rounded-2xl p-8 text-center text-sm text-muted-foreground">Загружаем календарь…</div> : null}
-
-    {!loading && view === 'month' ? <div className="glass glass-sheen overflow-hidden rounded-3xl">
-      <div className="grid grid-cols-7 border-b border-border/70 bg-foreground/[0.025]">{weekdays.map(day=><div key={day} className="py-2 text-center text-[11px] font-semibold text-muted-foreground">{day}</div>)}</div>
-      <div className="grid grid-cols-7">
-        {monthCells.map((date,index) => {
-          const dayEvents=eventsFor(date), inMonth=date.getMonth()===cursor.getMonth(), today=sameDay(date,new Date())
-          return <div key={keyOf(date)} role="button" tabIndex={0} onClick={()=>{setSelectedDate(date);setCursor(date);setView('day')}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelectedDate(date);setCursor(date);setView('day')}}} className={'min-h-24 border-b border-r border-border/60 p-1.5 text-left transition hover:bg-primary/[0.04] '+(!inMonth?'bg-foreground/[0.025] text-muted-foreground/50':'')+(today?' bg-primary/[0.055]':'')}>
-            <span className={'mb-1 flex size-6 items-center justify-center rounded-full text-xs '+(today?'bg-primary font-bold text-primary-foreground':'font-medium')}>{date.getDate()}</span>
-            <div className="flex flex-col gap-1">{dayEvents.slice(0,3).map(event=><EventPill key={event.id} event={event} onClick={()=>setSelectedEvent(event)}/>)}{dayEvents.length>3?<span className="px-1 text-[10px] font-semibold text-muted-foreground">+ ещё {dayEvents.length-3}</span>:null}</div>
-          </div>
-        })}
-      </div>
-    </div> : null}
-
-    {!loading && view === 'week' ? <div className="glass glass-sheen overflow-hidden rounded-3xl">
-      <div className="grid grid-cols-7 border-b border-border/70">{weekDays.map(date=><button key={keyOf(date)} onClick={()=>{setSelectedDate(date);setCursor(date);setView('day')}} className="py-3 text-center hover:bg-primary/5"><span className="block text-[10px] text-muted-foreground">{weekdays[(date.getDay()+6)%7]}</span><span className={'mx-auto mt-1 flex size-7 items-center justify-center rounded-full text-sm font-semibold '+(sameDay(date,new Date())?'bg-primary text-primary-foreground':'')}>{date.getDate()}</span></button>)}</div>
-      <div className="grid min-h-52 grid-cols-7 divide-x divide-border/60">{weekDays.map(date=><div key={keyOf(date)} className="min-w-0 space-y-1 p-1.5">{eventsFor(date).map(event=><EventPill key={event.id} event={event} onClick={()=>setSelectedEvent(event)}/>)}</div>)}</div>
-    </div> : null}
-
-    {!loading && view === 'day' ? <div className="glass glass-sheen rounded-3xl p-4">
-      <div className="mb-3 flex items-center justify-between"><button onClick={()=>setSelectedDate(addDays(selectedDate,-1))} className="rounded-full p-2 hover:bg-foreground/5"><ChevronLeft className="size-4"/></button><h3 className="text-sm font-bold capitalize">{formatLongDate(selectedDate)}</h3><button onClick={()=>setSelectedDate(addDays(selectedDate,1))} className="rounded-full p-2 hover:bg-foreground/5"><ChevronRight className="size-4"/></button></div>
-      {eventsFor(selectedDate).length ? <div className="space-y-2">{eventsFor(selectedDate).map(event=><button key={event.id} onClick={()=>setSelectedEvent(event)} className="flex w-full items-start gap-3 rounded-2xl border border-border/70 p-3 text-left hover:bg-foreground/[0.03]">{event.image_url?<img src={event.image_url} alt="" className="size-14 rounded-xl object-cover"/>:<span className="flex size-14 items-center justify-center rounded-xl bg-primary/10 text-primary"><CalendarDays className="size-5"/></span>}<span className="min-w-0 flex-1"><b className="block">{event.title}</b><span className="mt-1 block text-xs text-muted-foreground">{event.all_day?'Весь день':formatTime(event.starts_at)}</span>{event.description?<span className="mt-1 block line-clamp-2 text-sm text-muted-foreground">{event.description}</span>:null}</span></button>)}</div>:<p className="rounded-2xl bg-foreground/[0.03] p-5 text-center text-sm text-muted-foreground">На этот день мероприятий нет.</p>}
-    </div> : null}
-
-    {!loading && view === 'agenda' ? <div className="space-y-2">{events.filter(event=>new Date(event.starts_at)>=new Date(new Date().setHours(0,0,0,0))).sort((a,b)=>a.starts_at.localeCompare(b.starts_at)).map(event=><button key={event.id} onClick={()=>setSelectedEvent(event)} className="glass glass-sheen flex w-full items-start gap-3 rounded-2xl p-3 text-left">{event.image_url?<img src={event.image_url} alt="" className="size-14 rounded-xl object-cover"/>:<span className="flex size-14 items-center justify-center rounded-xl bg-primary/10 text-primary"><CalendarDays className="size-5"/></span>}<span className="min-w-0 flex-1"><span className="text-xs font-semibold capitalize text-primary">{new Intl.DateTimeFormat('ru-RU',{weekday:'short',day:'numeric',month:'short'}).format(new Date(event.starts_at))} · {event.all_day?'Весь день':formatTime(event.starts_at)}</span><b className="mt-1 block">{event.title}</b>{event.description?<span className="mt-1 block line-clamp-2 text-sm text-muted-foreground">{event.description}</span>:null}</span></button>)}{events.filter(event=>new Date(event.starts_at)>=new Date(new Date().setHours(0,0,0,0))).length===0?<div className="glass rounded-2xl p-6 text-center text-sm text-muted-foreground">Предстоящих мероприятий пока нет.</div>:null}</div>:null}
-
-    {selectedEvent ? <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" onClick={()=>setSelectedEvent(null)}><div className="glass-strong glass-sheen max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-3xl p-4" onClick={e=>e.stopPropagation()}><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wide text-primary">Мероприятие</span><button onClick={()=>setSelectedEvent(null)} aria-label="Закрыть" className="rounded-full p-2 hover:bg-foreground/5"><X className="size-4"/></button></div>{selectedEvent.image_url?<img src={selectedEvent.image_url} alt="" className="mt-2 max-h-56 w-full rounded-2xl object-cover"/>:null}<h3 className="mt-3 text-xl font-bold">{selectedEvent.title}</h3><p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"><Clock3 className="size-4"/>{formatLongDate(new Date(selectedEvent.starts_at))} · {selectedEvent.all_day?'Весь день':formatTime(selectedEvent.starts_at)}</p>{selectedEvent.description?<p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{selectedEvent.description}</p>:null}{selectedEvent.bonus_fruits||selectedEvent.bonus_cups||selectedEvent.bonus_percent?<p className="mt-3 rounded-xl bg-primary/8 p-3 text-sm">Дополнительная зарплата: {selectedEvent.bonus_fruits} фруктов · {selectedEvent.bonus_cups} кубков · {selectedEvent.bonus_percent}%</p>:null}</div></div>:null}
-  </section>
-}
-
-export function CompanyEventsAdmin() {
-  const [events,setEvents]=useState<CompanyEvent[]>([])
-  const [allowed,setAllowed]=useState(false)
-  const [checkedAccess,setCheckedAccess]=useState(false)
-  const [title,setTitle]=useState('')
-  const [description,setDescription]=useState('')
-  const [date,setDate]=useState(new Date().toLocaleDateString('en-CA'))
-  const [time,setTime]=useState('12:00')
-  const [allDay,setAllDay]=useState(false)
-  const [imageFile,setImageFile]=useState<File|null>(null)
-  const [imageUrl,setImageUrl]=useState('')
-  const [uploading,setUploading]=useState(false)
-  const [busy,setBusy]=useState(false)
-  const [notice,setNotice]=useState('')
-
-  async function load(){const r=await fetch('/api/company-events',{cache:'no-store'});const d=await r.json();if(r.ok){setEvents(d.events||[]);setAllowed(d.canManage===true);setCheckedAccess(true)}}
-  useEffect(()=>{void load()},[])
-
-  async function chooseImage(file:File|null){setImageFile(file);setImageUrl('');if(!file)return;setUploading(true);setNotice('');try{const url=await uploadCompanyEventImage(file);setImageUrl(url)}catch(error){setImageFile(null);setNotice(error instanceof Error?error.message:'Не удалось загрузить фото')}finally{setUploading(false)}}
-  async function create(){
-    if(!title.trim()||!date)return
-    setBusy(true);setNotice('')
-    try{
-      const startsAt=new Date(date+'T'+(allDay?'00:00':time)+':00').toISOString()
-      const r=await fetch('/api/company-events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,description,imageUrl,startsAt,allDay})})
-      const d=await r.json();if(!r.ok)throw new Error(d.error||'Не удалось создать мероприятие')
-      setTitle('');setDescription('');setImageFile(null);setImageUrl('');setNotice('Мероприятие добавлено в календарь');await load()
-    }catch(error){setNotice(error instanceof Error?error.message:'Ошибка создания')}
-    finally{setBusy(false)}
-  }
-  async function remove(id:string){const r=await fetch('/api/company-events?id='+encodeURIComponent(id),{method:'DELETE'});const d=await r.json();if(!r.ok){setNotice(d.error||'Не удалось удалить мероприятие');return}setNotice('Мероприятие удалено');await load()}
-
-  if (!checkedAccess) return <div className="glass rounded-2xl p-4 text-sm text-muted-foreground">Проверяем права доступа…</div>
-  if (!allowed) return <div className="glass rounded-2xl p-4 text-sm text-muted-foreground">Создавать мероприятия может только владелец компании.</div>
-
-  return <section className="glass glass-sheen rounded-3xl p-4">
-    <div className="flex items-center gap-2"><CalendarDays className="size-5 text-primary"/><div><h3 className="font-bold">Управление мероприятиями</h3><p className="text-xs text-muted-foreground">Создание событий для общего календаря</p></div></div>
-    <div className="mt-4 space-y-3">
-      <label className="block text-xs font-medium text-muted-foreground">Название<input value={title} onChange={e=>setTitle(e.target.value)} maxLength={160} placeholder="Например, зимний праздник" className="mt-1 w-full rounded-xl bg-foreground/5 p-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/30"/></label>
-      <label className="block text-xs font-medium text-muted-foreground">Описание<textarea value={description} onChange={e=>setDescription(e.target.value)} rows={3} maxLength={3000} placeholder="Подробности мероприятия" className="mt-1 w-full rounded-xl bg-foreground/5 p-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/30"/></label>
-      <label className="block text-xs font-medium text-muted-foreground">Дата<input type="date" value={date} onChange={e=>setDate(e.target.value)} className="mt-1 w-full rounded-xl bg-foreground/5 p-3 text-sm text-foreground"/></label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={allDay} onChange={e=>setAllDay(e.target.checked)} className="size-4 accent-primary"/>На весь день</label>
-      {!allDay?<label className="block text-xs font-medium text-muted-foreground">Время<input type="time" value={time} onChange={e=>setTime(e.target.value)} className="mt-1 w-full rounded-xl bg-foreground/5 p-3 text-sm text-foreground"/></label>:null}
-      <label className="block cursor-pointer rounded-2xl border border-dashed border-border p-3 text-sm"><span className="flex items-center gap-2 font-semibold"><ImagePlus className="size-4 text-primary"/>Фото мероприятия · необязательно</span><span className="mt-1 block text-xs text-muted-foreground">{uploading?'Загружаем фото…':imageUrl?'Фото загружено':imageFile?.name||'Выберите изображение до 10 МБ'}</span><input type="file" accept="image/*" disabled={uploading} onChange={e=>void chooseImage(e.target.files?.[0]||null)} className="mt-2 block w-full text-xs"/></label>
-      {imageUrl?<img src={imageUrl} alt="Фото мероприятия" className="max-h-44 w-full rounded-xl object-cover"/>:null}
-      <button type="button" disabled={busy||uploading||!title.trim()||!date} onClick={()=>void create()} className="w-full rounded-full bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-40">{busy?'Создаём…':'Добавить мероприятие'}</button>
-    </div>
-    {notice?<p role="status" className="mt-3 rounded-xl bg-primary/10 p-3 text-sm text-primary">{notice}</p>:null}
-    <div className="mt-5 border-t border-border pt-4"><h4 className="text-sm font-bold">События в календаре · {events.length}</h4>{events.length?events.slice(0,10).map(event=><div key={event.id} className="mt-2 flex items-center gap-3 rounded-xl bg-foreground/[0.035] p-2">{event.image_url?<img src={event.image_url} alt="" className="size-10 rounded-lg object-cover"/>:<span className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary"><CalendarDays className="size-4"/></span>}<div className="min-w-0 flex-1"><b className="block truncate text-sm">{event.title}</b><span className="text-xs text-muted-foreground">{new Date(event.starts_at).toLocaleString('ru-RU')}</span></div><button type="button" onClick={()=>void remove(event.id)} aria-label="Удалить мероприятие" className="rounded-full p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 className="size-4"/></button></div>):<p className="mt-2 text-sm text-muted-foreground">Мероприятий пока нет.</p>}</div>
-  </section>
+export function CompanyEventsAdmin(){
+ const [events,setEvents]=useState<Event[]>([]),[birthdays,setBirthdays]=useState<Birthday[]>([]),[allowed,setAllowed]=useState(false),[checked,setChecked]=useState(false)
+ const [mode,setMode]=useState<'event'|'birthday'>('event'),[title,setTitle]=useState(''),[description,setDescription]=useState(''),[date,setDate]=useState(new Date().toLocaleDateString('en-CA')),[timeValue,setTimeValue]=useState('12:00'),[allDay,setAllDay]=useState(true)
+ const [file,setFile]=useState<File|null>(null),[imageUrl,setImageUrl]=useState(''),[uploading,setUploading]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('')
+ async function load(){const r=await fetch('/api/company-events',{cache:'no-store'}),d=await r.json();if(r.ok){setEvents(d.events||[]);setBirthdays(d.birthdays||[]);setAllowed(d.canManage===true);setChecked(true)}}
+ useEffect(()=>{void load()},[])
+ async function choose(f:File|null){setFile(f);setImageUrl('');if(!f)return;setUploading(true);try{setImageUrl(await uploadCompanyEventImage(f))}catch(e){setNotice(e instanceof Error?e.message:'Ошибка загрузки фото')}finally{setUploading(false)}}
+ async function create(){if(!title.trim()||!date)return;setBusy(true);setNotice('');try{const body=mode==='event'?{type:'event',title,description,imageUrl,startsAt:new Date(date+'T'+(allDay?'00:00':timeValue)+':00').toISOString(),allDay}:{type:'birthday',name:title,birthDate:date,description,imageUrl};const r=await fetch('/api/company-events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.error||'Не удалось сохранить');setTitle('');setDescription('');setFile(null);setImageUrl('');setNotice('Запись добавлена');await load()}catch(e){setNotice(e instanceof Error?e.message:'Ошибка')}finally{setBusy(false)}}
+ async function remove(id:string,type:'event'|'birthday'){const r=await fetch('/api/company-events?id='+id+'&type='+type,{method:'DELETE'}),d=await r.json();if(!r.ok){setNotice(d.error||'Не удалось удалить');return}await load()}
+ if(!checked)return <div className="glass rounded-2xl p-4 text-sm text-muted-foreground">Проверяем права доступа…</div>
+ if(!allowed)return <div className="glass rounded-2xl p-4 text-sm text-muted-foreground">Управление календарём доступно владельцу.</div>
+ return <section className="glass glass-sheen rounded-3xl p-4"><div className="flex items-center gap-2"><CalendarDays className="size-5 text-primary"/><div><h3 className="font-bold">Календарь компании</h3><p className="text-xs text-muted-foreground">Мероприятия и дни рождения</p></div></div>
+ <div className="mt-4 grid grid-cols-2 gap-2 rounded-full bg-foreground/5 p-1"><button onClick={()=>setMode('event')} className={'rounded-full px-2 py-2 text-xs font-semibold '+(mode==='event'?'bg-primary text-primary-foreground':'text-muted-foreground')}><Plus className="mr-1 inline size-4"/>Добавить мероприятие</button><button onClick={()=>setMode('birthday')} className={'rounded-full px-2 py-2 text-xs font-semibold '+(mode==='birthday'?'bg-pink-500 text-white':'text-muted-foreground')}><Cake className="mr-1 inline size-4"/>Добавить день рождения</button></div>
+ <div className="mt-4 space-y-3"><label className="block text-xs text-muted-foreground">{mode==='event'?'Название мероприятия':'Имя именинника'}<input value={title} onChange={e=>setTitle(e.target.value)} maxLength={160} placeholder={mode==='event'?'Название события':'Имя сотрудника'} className="mt-1 w-full rounded-xl bg-foreground/5 p-3 text-sm text-foreground"/></label>
+ <label className="block text-xs text-muted-foreground">{mode==='event'?'Дата мероприятия':'Дата рождения'}<input type="date" value={date} onChange={e=>setDate(e.target.value)} className="mt-1 w-full rounded-xl bg-foreground/5 p-3 text-sm text-foreground"/></label>
+ {mode==='event'?<><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={allDay} onChange={e=>setAllDay(e.target.checked)}/>На весь день</label>{!allDay?<label className="block text-xs text-muted-foreground">Время<input type="time" value={timeValue} onChange={e=>setTimeValue(e.target.value)} className="mt-1 w-full rounded-xl bg-foreground/5 p-3 text-sm"/></label>:null}</>:null}
+ <label className="block text-xs text-muted-foreground">{mode==='event'?'Описание':'Поздравление или подпись'}<textarea value={description} onChange={e=>setDescription(e.target.value)} rows={2} className="mt-1 w-full rounded-xl bg-foreground/5 p-3 text-sm"/></label>
+ <label className="block rounded-2xl border border-dashed border-border p-3 text-sm"><span className="flex items-center gap-2 font-semibold"><ImagePlus className="size-4 text-primary"/>Изображение · необязательно</span><span className="text-xs text-muted-foreground">{uploading?'Загружаем…':imageUrl?'Фото загружено':file?.name||'До 10 МБ'}</span><input type="file" accept="image/*" disabled={uploading} onChange={e=>void choose(e.target.files?.[0]||null)} className="mt-2 block w-full text-xs"/></label>{imageUrl?<img src={imageUrl} alt="Предпросмотр" className="max-h-40 w-full rounded-xl object-cover"/>:null}
+ <button disabled={busy||uploading||!title.trim()} onClick={()=>void create()} className="w-full rounded-full bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-40">{busy?'Сохраняем…':mode==='event'?'Добавить мероприятие':'Добавить день рождения'}</button></div>
+ {notice?<p role="status" className="mt-3 rounded-xl bg-primary/10 p-3 text-sm text-primary">{notice}</p>:null}
+ <div className="mt-5 border-t border-border pt-4"><h4 className="text-sm font-bold">Записи календаря</h4>{events.map(e=><div key={e.id} className="mt-2 flex items-center gap-3 rounded-xl bg-foreground/5 p-2"><CalendarDays className="ml-2 size-5 text-primary"/><b className="min-w-0 flex-1 truncate text-sm">{e.title}</b><button onClick={()=>void remove(e.id,'event')} aria-label="Удалить мероприятие" className="p-2"><Trash2 className="size-4"/></button></div>)}{birthdays.map(b=><div key={b.id} className="mt-2 flex items-center gap-3 rounded-xl bg-pink-500/5 p-2"><Cake className="ml-2 size-5 text-pink-500"/><b className="min-w-0 flex-1 truncate text-sm">{b.name}</b><button onClick={()=>void remove(b.id,'birthday')} aria-label="Удалить день рождения" className="p-2"><Trash2 className="size-4"/></button></div>)}</div></section>
 }
