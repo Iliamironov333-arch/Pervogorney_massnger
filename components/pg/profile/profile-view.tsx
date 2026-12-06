@@ -15,14 +15,15 @@ type ProfileData = {
   position?: string | null
   rank?: string | null
   league?: string | null
+  leagueLevel?: string | null
   status?: string | null
-  balance?: { percent: number; cups: number; emeralds: number } | null
+  balance?: { percent: number | string; cups: number | string; emeralds: number | string } | null
   workdays?: { working: number; nonWorking: number; leave: number } | null
   tasks?: { completed: number; assigned: number; items: Array<{id:string;title:string;status:string;reviewed_at?:string|null;due_at?:string|null}> } | null
   fines?: Array<{ id: string; note: string; created_at: string; cups_delta: number; percent_delta: number }> | null
-  history?: Array<{ id: string; entry_type: string; note: string; created_at: string; cups_delta: number; percent_delta: number; fruits_delta: number }> | null
+  history?: Array<{ id: string; entry_type: string; note: string; created_at: string; cups_delta: number; percent_delta: number; fruits_delta: number; emeralds_delta?: number }> | null
 }
-const number = (v: number) => Number(v || 0).toLocaleString('ru-RU')
+const number = (v: number | string) => v === '∞' ? '∞' : Number(v || 0).toLocaleString('ru-RU')
 const date = (v: string) => new Date(v).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
 
 export function ProfileView() {
@@ -81,7 +82,7 @@ function EmployeeProfile({ userId, own = false }: { userId: string; own?: boolea
           <section>
             <SectionLabel>Положение в компании</SectionLabel>
             <div className="grid grid-cols-2 gap-3">
-              <GlassCard className="p-4"><p className="text-xs font-semibold tracking-wide text-muted-foreground">МОЯ ЛИГА</p><p className="mt-2 font-display text-lg font-bold">{profile.league || 'Пока не определена'}</p><p className="mt-1 text-xs text-muted-foreground">Текущий уровень лиги</p></GlassCard>
+              <GlassCard className="p-4"><p className="text-xs font-semibold tracking-wide text-muted-foreground">МОЯ ЛИГА</p><p className="mt-2 font-display text-lg font-bold">{profile.league || 'Пока не определена'}</p><p className="mt-1 text-xs text-muted-foreground">{profile.leagueLevel ? `Уровень: ${profile.leagueLevel}` : 'Текущая лига'}</p></GlassCard>
               <GlassCard className="p-4"><p className="text-xs font-semibold tracking-wide text-muted-foreground">МОЙ РАНГ</p><p className="mt-2 font-display text-lg font-bold">{profile.rank || 'Не назначен'}</p><p className="mt-1 text-xs text-muted-foreground">Служебное положение</p></GlassCard>
             </div>
           </section>
@@ -155,6 +156,7 @@ function EventRow({ item, warning = false }: { item: NonNullable<ProfileData['hi
       {item.cups_delta ? <p>{item.cups_delta > 0 ? '+' : ''}{number(item.cups_delta)} куб.</p> : null}
       {item.percent_delta ? <p>{item.percent_delta > 0 ? '+' : ''}{number(item.percent_delta)}%</p> : null}
       {item.fruits_delta ? <p>{item.fruits_delta > 0 ? '+' : ''}{number(item.fruits_delta)} фрукт.</p> : null}
+      {item.emeralds_delta ? <p>{item.emeralds_delta > 0 ? '+' : ''}{number(item.emeralds_delta)} изум.</p> : null}
     </div>
   </div>
 }
