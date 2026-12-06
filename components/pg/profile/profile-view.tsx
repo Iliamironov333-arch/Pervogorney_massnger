@@ -11,6 +11,7 @@ type ProfileData = {
   username?: string | null
   avatarUrl?: string | null
   description?: string | null
+  phone?: string | null
   profession?: string[]
   position?: string | null
   rank?: string | null
@@ -81,7 +82,7 @@ function EmployeeProfile({ userId, own = false }: { userId: string; own?: boolea
               {profile.username && <p className="text-sm text-primary">{profile.username}</p>}
               {profile.position && <p className="mt-1 text-sm text-muted-foreground">{profile.position}</p>}
               {profile.status && <p className="mt-1 text-xs text-muted-foreground">{profile.status}</p>}
-              {profile.description && <p className="mt-2 text-sm leading-relaxed">{profile.description}</p>}
+              {profile.description && <p className="mt-2 text-sm leading-relaxed">{profile.description}</p>}\n              {profile.phone && <p className="mt-1 text-sm text-muted-foreground">Телефон: {profile.phone}</p>}
             </div>
           </GlassCard>
 
