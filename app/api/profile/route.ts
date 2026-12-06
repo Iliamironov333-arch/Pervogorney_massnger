@@ -47,7 +47,7 @@ export async function PATCH(request: Request) {
     if (statusText !== undefined && statusText.length > 240) return Response.json({ error: 'Описание не должно превышать 240 символов' }, { status: 400 })
     if (avatarUrl !== undefined && avatarUrl.length > 2000) return Response.json({ error: 'Ссылка на аватар слишком длинная' }, { status: 400 })
     if (contactEmail !== undefined && contactEmail.length > 254) return Response.json({ error: 'Почта для связи слишком длинная' }, { status: 400 })
-    if (contactEmail && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(contactEmail)) return Response.json({ error: 'Укажите корректную почту для связи' }, { status: 400 })
+    if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) return Response.json({ error: 'Укажите корректную почту для связи' }, { status: 400 })
     if (phone !== undefined && phone.length > 40) return Response.json({ error: 'Номер телефона слишком длинный' }, { status: 400 })
     if (displayName === undefined && statusText === undefined && avatarUrl === undefined && contactEmail === undefined && phone === undefined && incoming === undefined) return Response.json({ error: 'Нет изменений для сохранения' }, { status: 400 })
     const sql = database()
