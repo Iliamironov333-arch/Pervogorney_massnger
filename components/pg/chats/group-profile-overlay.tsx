@@ -1,0 +1,96 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { X } from 'lucide-react'
+import type { Chat } from '@/lib/pg/types'
+import { Avatar } from '../ui'
+import { uploadCloudinaryAttachment } from '@/lib/pg/cloudinary-upload'
+
+export function GroupProfileOverlay({ chat, onClose, onSaved }: { chat: Chat; onClose: () => void; onSaved: (patch: Partial<Chat>) => void }) {
+  const [data, setData] = useState<any>(null)
+  const [title, setTitle] = useState(chat.title)
+  const [description, setDescription] = useState(chat.description || '')
+  const [username, setUsername] = useState(chat.username || '')
+  const [avatarUrl, setAvatarUrl] = useState(chat.avatarUrl || '')
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  useEffect(() => {
+    fetch('/api/chats/' + encodeURIComponent(chat.id), { cache: 'no-store' })
+      .then(async (r) => {
+        const d = await r.json()
+        if (!r.ok) throw new Error(d.error || 'Не удалось загрузить профиль')
+        setData(d)
+        setTitle(d.chat.title || '')
+        setDescription(d.chat.description || '')
+        setUsername(d.chat.username || '')
+        setAvatarUrl(d.chat.avatar_url || '')
+      })
+      .catch((e) => setNotice(e instanceof Error ? e.message : 'Ошибка загрузки'))
+  }, [chat.id])
+  const isOwner = data?.chat?.role === 'owner'
+  const canEdit = isOwner || data?.chat?.can_change_info
+  async function save() {
+    setBusy(true); setNotice('')
+    try {
+      const r = await fetch('/api/chats/' + encodeURIComponent(chat.id), {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, description, username, avatarUrl }),
+      })
+      const d = await r.json()
+      if (!r.ok) throw new Error(d.error || 'Не удалось сохранить')
+      onSaved({ title: d.chat.title, description: d.chat.description, avatarUrl: d.chat.avatar_url || undefined, username: d.chat.username || undefined, initials: d.chat.title.slice(0, 2).toUpperCase() })
+      setNotice('Изменения сохранены')
+    } catch (e) { setNotice(e instanceof Error ? e.message : 'Ошибка сохранения') }
+    finally { setBusy(false) }
+  }
+  async function setPermission(memberId: string, key: 'canChangeInfo' | 'canInvite', value: boolean) {
+    const body = { memberId, [key]: value }
+    const r = await fetch('/api/chats/' + encodeURIComponent(chat.id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const d = await r.json()
+    if (!r.ok) { setNotice(d.error || 'Не удалось изменить права'); return }
+    setData((prev: any) => ({ ...prev, members: prev.members.map((m: any) => m.user_id === memberId ? { ...m, [key === 'canChangeInfo' ? 'can_change_info' : 'can_invite']: value } : m) }))
+  }
+  return (
+    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/55 p-3" role="dialog" aria-modal="true" aria-label="Профиль группы">
+      <div className="glass-strong glass-sheen max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-3xl p-5 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold">{chat.kind === 'group' ? 'Профиль группы' : 'Профиль канала'}</h2>
+          <button type="button" onClick={onClose} className="rounded-full p-2 hover:bg-foreground/10" aria-label="Закрыть"><X className="size-5" /></button>
+        </div>
+        {!data ? <p className="py-8 text-sm text-muted-foreground">Загружаем данные…</p> : <>
+          <div className="mt-4 flex items-center gap-3">
+            <Avatar initials={title.slice(0, 2).toUpperCase() || 'Г'} tone="accent" kind={chat.kind} size={64} src={avatarUrl} />
+            <div className="min-w-0 flex-1"><p className="font-semibold">{title}</p><p className="text-xs text-muted-foreground">{data.members?.length || 0} участников</p></div>
+          </div>
+          {canEdit ? <>
+            <label className="mt-4 block text-sm font-medium">Название<input value={title} onChange={e => setTitle(e.target.value)} maxLength={80} className="mt-1 h-11 w-full rounded-xl border border-border bg-background/60 px-3" /></label>
+            <label className="mt-3 block text-sm font-medium">Описание<textarea value={description} onChange={e => setDescription(e.target.value)} maxLength={300} rows={3} className="mt-1 w-full rounded-xl border border-border bg-background/60 px-3 py-2" /></label>
+            <label className="mt-3 block text-sm font-medium">Юзернейм<input value={username} onChange={e => setUsername(e.target.value)} placeholder="my_group" maxLength={32} className="mt-1 h-11 w-full rounded-xl border border-border bg-background/60 px-3" /></label>
+            <label className="mt-3 flex items-center gap-3 rounded-xl border border-border p-3 text-sm font-medium">Изменить аватар<input type="file" accept="image/*" className="min-w-0 flex-1 text-xs" onChange={async e => {
+              const file = e.target.files?.[0]
+              if (!file) return
+              setBusy(true)
+              try {
+                const uploaded = await uploadCloudinaryAttachment(file)
+                if (!uploaded.url) throw new Error('Не удалось загрузить изображение')
+                setAvatarUrl(uploaded.url)
+              } catch (err) { setNotice(err instanceof Error ? err.message : 'Ошибка загрузки') }
+              finally { setBusy(false); e.target.value = '' }
+            }} /></label>
+            <button type="button" disabled={busy} onClick={() => void save()} className="mt-4 h-11 w-full rounded-full bg-primary font-semibold text-primary-foreground disabled:opacity-50">{busy ? 'Сохраняем…' : 'Сохранить профиль'}</button>
+          </> : <p className="mt-4 text-sm text-muted-foreground">Изменять информацию могут владелец и участники с соответствующим разрешением.</p>}
+          <div className="mt-5 border-t border-border pt-4"><h3 className="font-semibold">Участники и права</h3>
+            <div className="mt-3 space-y-3">{(data.members || []).map((m: any) => <div key={m.user_id} className="rounded-2xl border border-border/70 p-3">
+              <div className="flex items-center justify-between gap-2"><span className="font-medium">{m.name}</span><span className="text-xs text-muted-foreground">{m.role === 'owner' ? 'Владелец' : m.role === 'admin' ? 'Администратор' : 'Участник'}</span></div>
+              {isOwner && m.role !== 'owner' ? <div className="mt-2 flex flex-wrap gap-4 text-xs">
+                <label className="flex items-center gap-2"><input type="checkbox" checked={!!m.can_change_info} onChange={e => void setPermission(m.user_id, 'canChangeInfo', e.target.checked)} />Может менять настройки группы</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={!!m.can_invite} onChange={e => void setPermission(m.user_id, 'canInvite', e.target.checked)} />Может приглашать участников</label>
+              </div> : null}
+            </div>)}</div>
+          </div>
+        </>}
+        {notice ? <p role="status" className="mt-3 rounded-xl bg-primary/10 px-3 py-2 text-sm text-foreground">{notice}</p> : null}
+      </div>
+    </div>
+  )
+}
