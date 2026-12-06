@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Award, CalendarDays, CheckCircle2, Clock3, Gem, History, ShieldAlert, Sparkles, Trophy, Wallet, X } from 'lucide-react'
+import { CalendarDays, CheckCircle2, Clock3, Gem, ShieldAlert, Sparkles, Trophy, Wallet, X } from 'lucide-react'
 import { authClient } from '@/lib/auth/client'
 import { Avatar, GlassCard, SectionLabel } from '../ui'
 
@@ -17,7 +17,7 @@ type ProfileData = {
   status?: string | null
   balance?: { percent: number; cups: number; emeralds: number } | null
   workdays?: { working: number; nonWorking: number; leave: number } | null
-  tasks?: { completed: number; assigned: number } | null
+  tasks?: { completed: number; assigned: number; items: Array<{id:string;title:string;status:string;reviewed_at?:string|null;due_at?:string|null}> } | null
   fines?: Array<{ id: string; note: string; created_at: string; cups_delta: number; percent_delta: number }> | null
   activity?: Array<{ id: string; entry_type: string; note: string; created_at: string; cups_delta: number; percent_delta: number; fruits_delta: number }> | null
   history?: Array<{ id: string; entry_type: string; note: string; created_at: string; cups_delta: number; percent_delta: number; fruits_delta: number }> | null
@@ -98,11 +98,19 @@ function EmployeeProfile({ userId, own = false }: { userId: string; own?: boolea
 
           <section>
             <SectionLabel>Задачи</SectionLabel>
-            {profile.tasks ? <GlassCard className="flex items-center gap-4 p-4">
-              <CheckCircle2 className="size-8 text-primary" />
-              <div className="flex-1"><p className="font-semibold">Выполнено задач</p><p className="text-sm text-muted-foreground">Из назначенных сотруднику</p></div>
-              <strong className="font-display text-2xl tabular-nums">{number(profile.tasks.completed)}</strong>
-            </GlassCard> : <PrivateNotice />}
+            {profile.tasks ? <div className="flex flex-col gap-3">
+              <GlassCard className="flex items-center gap-4 p-4">
+                <CheckCircle2 className="size-8 text-primary" />
+                <div className="flex-1"><p className="font-semibold">Выполнено задач</p><p className="text-sm text-muted-foreground">Из назначенных сотруднику</p></div>
+                <strong className="font-display text-2xl tabular-nums">{number(profile.tasks.completed)}</strong>
+              </GlassCard>
+              {profile.tasks.items.length ? <GlassCard className="divide-y divide-border overflow-hidden">
+                {profile.tasks.items.map(task=><div key={task.id} className="flex items-center gap-3 px-4 py-3">
+                  <CheckCircle2 className={task.status==='completed'?'size-5 text-primary':'size-5 text-muted-foreground'} />
+                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{task.title}</p><p className="text-xs text-muted-foreground">{task.status==='completed'?'Выполнена':task.status==='submitted'?'На проверке':task.status==='overdue'?'Просрочена':task.status==='rejected'?'Не принята':'В работе'}</p></div>
+                </div>)}
+              </GlassCard> : <GlassCard className="p-4 text-sm text-muted-foreground">Задач пока нет</GlassCard>}
+            </div> : <PrivateNotice />}
           </section>
 
           <section>
