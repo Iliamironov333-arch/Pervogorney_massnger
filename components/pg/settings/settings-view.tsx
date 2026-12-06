@@ -156,7 +156,7 @@ async function uploadProfileAvatar(file: File): Promise<string> {
   if (file.size > 5 * 1024 * 1024) throw new Error('Размер аватара не должен превышать 5 МБ')
   const signatureResponse = await fetch('/api/uploads/signature', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ resourceType: 'image' }), cache: 'no-store',
+    body: JSON.stringify({ resourceType: 'image', purpose: 'avatar' }), cache: 'no-store',
   })
   const signature = await signatureResponse.json()
   if (!signatureResponse.ok) throw new Error(signature.error || 'Не удалось подготовить загрузку')
@@ -247,7 +247,7 @@ function AccountSettings() {
       <label className="flex flex-col gap-1.5 text-sm font-medium">Описание<textarea maxLength={240} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="rounded-xl border border-border bg-background/60 px-3 py-2" /></label>
       <p className="text-xs text-muted-foreground">Почта для входа: {session?.user?.email || 'Не указана'} · изменение адреса входа пока не поддерживается текущей интеграцией Neon Auth.</p>
       <label className="flex flex-col gap-1.5 text-sm font-medium">Почта для связи<input type="email" maxLength={254} value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="name@example.com" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
-      <label className="flex flex-col gap-1.5 text-sm font-medium">Телефон для связи<input type="tel" maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7…" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">Телефон для связи (не публикуется в профиле)<input type="tel" maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7…" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
       <button disabled={busy} className="h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-60">{busy ? 'Сохраняем…' : 'Сохранить профиль'}</button>
     </form></li></Group>
     <Group label="QR-код профиля"><li className="flex flex-col items-center gap-3 p-5 text-center">
