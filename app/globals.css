@@ -286,3 +286,20 @@
   transform-origin: left;
   animation: pg-story 5s linear forwards;
 }
+
+
+/* Tactile feedback and entrance motion for the glass interface */
+@layer components {
+  button {
+    transition-property: transform, filter, background-color, border-color, box-shadow, opacity;
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  button:active:not(:disabled) {
+    transform: scale(0.975);
+    filter: brightness(0.98);
+  }
+  .glass-sheen {
+    transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 220ms ease, border-color 220ms ease;
+  }
+}
