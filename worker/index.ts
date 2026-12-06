@@ -9,7 +9,7 @@ export default {
   },
 
   async scheduled(controller: any, env: any) {
-    if (controller.cron === '* * * * *') {
+    if (controller.cron === '*/10 * * * *') {
       await purgeExpiredStories(env)
       return
     }
