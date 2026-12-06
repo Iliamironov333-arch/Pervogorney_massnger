@@ -110,8 +110,9 @@ export async function POST(request:Request) {
       const fruits=Math.max(0,Math.min(100000,Number(body.payload?.fruits)||0))
       const cups=Math.max(0,Math.min(100000,Number(body.payload?.cups)||0))
       const percent=Math.max(0,Math.min(100,Number(body.payload?.work_percent)||0))
+      const emeralds=Math.max(0,Math.min(100000,Number(body.payload?.emeralds)||0))
       if(name) await sql`INSERT INTO messenger.profiles(user_id,display_name) VALUES(${target},${name}) ON CONFLICT(user_id) DO UPDATE SET display_name=EXCLUDED.display_name,updated_at=now()`
-      await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,cups,work_percent) VALUES(${target},${professions},${fruits},${cups},${percent}) ON CONFLICT(user_id) DO UPDATE SET profession=EXCLUDED.profession,fruits=EXCLUDED.fruits,cups=EXCLUDED.cups,work_percent=EXCLUDED.work_percent,updated_at=now()`
+      await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,cups,work_percent,emeralds) VALUES(${target},${professions},${fruits},${cups},${percent},${emeralds}) ON CONFLICT(user_id) DO UPDATE SET profession=EXCLUDED.profession,fruits=EXCLUDED.fruits,cups=EXCLUDED.cups,work_percent=EXCLUDED.work_percent,emeralds=EXCLUDED.emeralds,updated_at=now()`
       return Response.json({ok:true})
     }
     if(body.type==='salary' || body.type==='work_day' || body.type==='non_work_day') {
