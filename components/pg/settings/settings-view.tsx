@@ -278,7 +278,7 @@ function AccountSettings() {
       <input required minLength={8} maxLength={128} type="password" autoComplete="new-password" value={repeatPassword} onChange={(e) => setRepeatPassword(e.target.value)} placeholder="Повторите новый пароль" className="h-11 rounded-xl border border-border bg-background/60 px-3 text-sm" />
       <button disabled={busy} className="h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-60">{busy ? 'Сохраняем…' : 'Изменить пароль и завершить другие сеансы'}</button>
     </form></li></Group>
-    {status && <p role="status" className="rounded-2xl bg-primary/10 px-4 py-3 text-sm">{status}</p>}
+    {status && <p role="status" className={cn("rounded-2xl border px-4 py-3 text-sm font-medium", status.includes("Не удалось") || status.includes("Ошибка") || status.includes("не совпадают") || status.includes("должен") ? "border-destructive/25 bg-destructive/10 text-destructive" : "border-emerald-500/25 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200")}>{status}</p>}
     <Group label="Аккаунт"><li className="flex items-center justify-between px-4 py-3"><span className="font-medium">Выйти на этом устройстве</span><button type="button" onClick={() => authClient.signOut()} className="rounded-full bg-destructive/10 px-3 py-2 text-sm text-destructive">Выйти</button></li></Group>
   </>
 }
