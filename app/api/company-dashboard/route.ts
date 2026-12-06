@@ -22,7 +22,7 @@ export async function GET() {
   const user=await getUser()
   if(!user) return Response.json({error:'Необходима авторизация'},{status:401})
   const sql=database()
-  const [proposals,employees]=await Promise.all([
+  const [proposals,employees,approvedItems]=await Promise.all([
     sql`SELECT r.id::text,r.requester_id,r.request_type,r.payload,r.status,r.created_at,r.cancelled_at,
       COALESCE(p.display_name,u.name,'Сотрудник') AS requester_name,
       count(v.id) FILTER(WHERE v.vote='approve')::int AS approve_votes,
@@ -38,9 +38,10 @@ export async function GET() {
       COALESCE(e.fruits,0)::int AS fruits,COALESCE(e.cups,0)::int AS cups,
       COALESCE(e.work_percent,100)::int AS work_percent,COALESCE(e.non_work_days,0)::int AS non_work_days
       FROM neon_auth."user" u LEFT JOIN messenger.profiles p ON p.user_id=u.id::text
-      LEFT JOIN messenger.company_employees e ON e.user_id=u.id::text WHERE COALESCE(u.banned,false)=false ORDER BY name`:Promise.resolve([])
+      LEFT JOIN messenger.company_employees e ON e.user_id=u.id::text WHERE COALESCE(u.banned,false)=false ORDER BY name`:Promise.resolve([]),
+    sql`SELECT id::text,room_name,item_name,description,created_at FROM messenger.company_project_items ORDER BY created_at`
   ])
-  return Response.json({proposals,employees,isOwner:await isOwner(user.id)})
+  return Response.json({proposals,employees,approvedItems,isOwner:await isOwner(user.id)})
 }
 export async function POST(request:Request) {
   const user=await getUser()
@@ -62,6 +63,15 @@ export async function POST(request:Request) {
       const id=String(body.payload?.id||'')
       const status=body.payload?.status
       if(!id || !['approved','cancelled'].includes(String(status))) return Response.json({error:'Некорректное решение'},{status:400})
+      const requestRows=await sql`SELECT id,request_type,payload,requester_id FROM messenger.company_requests WHERE id=${id}::uuid AND status='pending' LIMIT 1`
+      if(!requestRows.length) return Response.json({error:'Заявка уже рассмотрена или не найдена'},{status:404})
+      const proposal=requestRows[0]
+      if(String(status)==='approved' && proposal.request_type==='project_item') {
+        const payload=(proposal.payload||{}) as Record<string,unknown>
+        const roomName=String(payload.room||'').trim().slice(0,120),itemName=String(payload.name||payload.item||'').trim().slice(0,120),description=String(payload.description||'').trim().slice(0,2000)
+        if(!roomName||!itemName) return Response.json({error:'В заявке не хватает комнаты или названия предмета'},{status:400})
+        await sql`INSERT INTO messenger.company_project_items(request_id,room_name,item_name,description,created_by) VALUES(${id}::uuid,${roomName},${itemName},${description},${user.id}) ON CONFLICT(request_id) DO NOTHING`
+      }
       await sql`UPDATE messenger.company_requests SET status=${String(status)},cancelled_at=CASE WHEN ${String(status)}='cancelled' THEN now() ELSE NULL END WHERE id=${id}::uuid AND status='pending'`
       return Response.json({ok:true})
     }
