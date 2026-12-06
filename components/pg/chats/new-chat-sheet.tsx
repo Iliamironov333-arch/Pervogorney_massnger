@@ -5,7 +5,7 @@ import { Check, Search, Users, UserRoundPlus, RadioTower } from 'lucide-react'
 import { useApp } from '../app-provider'
 import { Sheet } from '../sheet'
 import { Avatar } from '../ui'
-import { uploadCloudinaryAttachment } from '@/lib/pg/cloudinary-upload'
+import { uploadPersistentAvatar } from '@/lib/pg/upload-avatar'
 
 type Contact = { id: string; name: string; avatarUrl?: string | null; statusText?: string | null }
 type CreateMode = 'personal' | 'group' | 'channel'
@@ -89,7 +89,7 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose: () => 
             const file = event.target.files?.[0]
             if (!file) return
             setCreating('avatar'); setError('')
-            try { const uploaded = await uploadCloudinaryAttachment(file); if (!uploaded.url) throw new Error('Не удалось получить ссылку на изображение'); setAvatarUrl(uploaded.url) }
+            try { const uploaded = await uploadPersistentAvatar(file); setAvatarUrl(uploaded) }
             catch (cause) { setError(cause instanceof Error ? cause.message : 'Не удалось загрузить аватар') }
             finally { setCreating(null); event.target.value = '' }
           }} />
