@@ -392,7 +392,7 @@ export function Conversation({ chat }: { chat: Chat }) {
       {callError ? <div role="alert" className="glass-strong animate-in fade-in absolute bottom-24 left-1/2 z-40 -translate-x-1/2 rounded-full px-4 py-2 text-sm text-destructive">{callError}</div> : null}
 
       {toast ? (
-        <div role="status" className="glass-strong animate-in fade-in slide-in-from-bottom-2 absolute bottom-24 left-1/2 z-40 -translate-x-1/2 rounded-full px-4 py-2 text-sm font-medium">
+        <div role="status" className="absolute bottom-24 left-1/2 z-40 -translate-x-1/2 animate-in fade-in slide-in-from-bottom-2 rounded-full border border-primary/30 bg-background px-4 py-2 text-sm font-semibold text-foreground shadow-xl">
           {toast}
         </div>
       ) : null}
