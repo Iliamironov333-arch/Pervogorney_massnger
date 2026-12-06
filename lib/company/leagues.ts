@@ -67,7 +67,7 @@ export const companyLeagues: League[] = [
 ]
 
 export function getLeagueProgress(cups: number, isOwner = false) {
-  if (isOwner) return { leagueId: 'owner', leagueName: 'Босс команды', levelName: 'Босс команды', currentCups: cups, nextCups: null as number | null, nextLevel: null as string | null }
+  if (isOwner) return { leagueId: 'royal', leagueName: 'Босс команды', levelName: 'Босс команды', currentCups: cups, nextCups: null as number | null, nextLevel: null as string | null }
   const all = companyLeagues.flatMap((league) => league.levels.filter((level) => level.cups !== undefined).map((level) => ({ league, level, cups: level.cups as number }))).sort((a, b) => a.cups - b.cups)
   const current = all.filter((item) => item.cups <= cups).at(-1) ?? all[0]
   const next = all.find((item) => item.cups > cups) ?? null
