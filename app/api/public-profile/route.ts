@@ -18,7 +18,7 @@ export async function GET(request: Request) {
       ) AS allowed
     `
     if (!access[0]?.allowed) return Response.json({ error: 'Профиль недоступен' }, { status: 403 })
-    const [rows, workdays, ledger, tasks] = await Promise.all([
+    const [rows, workdays, ledger, tasks, taskItems] = await Promise.all([
       sql`SELECT u.id::text AS user_id, COALESCE(NULLIF(p.display_name,''),u.name,'Сотрудник') AS display_name,
         p.username,p.avatar_url,p.status_text,p.privacy_settings,
         COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) AS profession,
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
         LEFT JOIN messenger.company_employees e ON e.user_id=u.id::text
         WHERE u.id::text=${targetId} AND COALESCE(u.banned,false)=false LIMIT 1`,
       sql`SELECT COUNT(*) FILTER (WHERE status IN ('worked','auto_worked'))::int AS working_days,
-        COUNT(*) FILTER (WHERE status IN ('missed','leave'))::int AS non_working_days,
+        COUNT(*) FILTER (WHERE status='missed')::int AS non_working_days,
         COUNT(*) FILTER (WHERE status='leave')::int AS leave_days
         FROM messenger.company_workdays WHERE user_id=${targetId}`,
       sql`SELECT id::text,entry_type,fruits_delta,cups_delta,percent_delta,note,created_at
@@ -56,7 +56,7 @@ export async function GET(request: Request) {
       rank: show('rank') ? null : null,
       balance: show('balance') ? { percent: p.work_percent, cups: p.cups, emeralds: p.emeralds } : null,
       workdays: show('workdays') ? { working: workdays[0]?.working_days || 0, nonWorking: workdays[0]?.non_working_days || 0, leave: workdays[0]?.leave_days || 0 } : null,
-      tasks: show('tasks') ? { completed: tasks[0]?.completed || 0, assigned: tasks[0]?.assigned || 0 } : null,
+      tasks: show('tasks') ? { completed: tasks[0]?.completed || 0, assigned: tasks[0]?.assigned || 0, items: taskItems } : null,
       fines: show('fines') ? events.filter((x: any) => x.is_fine) : null,
       activity: show('activity') ? events.slice(0, 10) : null,
       history: show('history') ? events : null,
