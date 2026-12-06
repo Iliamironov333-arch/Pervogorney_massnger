@@ -65,6 +65,18 @@ export async function POST(request:Request) {
       await sql`UPDATE messenger.company_requests SET status=${String(status)} WHERE id=${id}::uuid AND status='pending'`
       return Response.json({ok:true})
     }
+    if(body.type==='employee_update') {
+      const target=String(body.payload?.userId||'')
+      if(!target) return Response.json({error:'Не выбран сотрудник'},{status:400})
+      const name=typeof body.payload?.name==='string'?body.payload.name.trim().slice(0,80):''
+      const professions=Array.isArray(body.payload?.profession)?body.payload.profession.filter((x):x is string=>typeof x==='string' && ['Разнорабочий','Строитель','Охранник','Разведчик'].includes(x)):['Разнорабочий']
+      const fruits=Math.max(0,Math.min(100000,Number(body.payload?.fruits)||0))
+      const cups=Math.max(0,Math.min(100000,Number(body.payload?.cups)||0))
+      const percent=Math.max(0,Math.min(100,Number(body.payload?.work_percent)||0))
+      if(name) await sql`INSERT INTO messenger.profiles(user_id,display_name) VALUES(${target},${name}) ON CONFLICT(user_id) DO UPDATE SET display_name=EXCLUDED.display_name,updated_at=now()`
+      await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,cups,work_percent) VALUES(${target},${professions},${fruits},${cups},${percent}) ON CONFLICT(user_id) DO UPDATE SET profession=EXCLUDED.profession,fruits=EXCLUDED.fruits,cups=EXCLUDED.cups,work_percent=EXCLUDED.work_percent,updated_at=now()`
+      return Response.json({ok:true})
+    }
     if(body.type==='salary' || body.type==='non_work_day') {
       const target=String(body.payload?.userId||'')
       if(!target) return Response.json({error:'Выберите сотрудника'},{status:400})
