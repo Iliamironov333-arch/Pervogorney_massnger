@@ -120,7 +120,8 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
       INSERT INTO messenger.messages(chat_id, author_id, body, reply_to_id, attachment)
       VALUES (${chatId}::uuid, ${session.user.id}, ${text}, ${replyToId}::uuid, ${attachmentJson}::jsonb)
       RETURNING id::text AS id, author_id AS "authorId", body AS text,
-        attachment AS attachment, to_char(created_at AT TIME ZONE 'UTC', 'HH24:MI') AS time,
+        attachment AS attachment, created_at AS "createdAt",
+        to_char(created_at AT TIME ZONE 'UTC', 'HH24:MI') AS time,
         reply_to_id::text AS "replyToId"
     `
     await sql`UPDATE messenger.chats SET updated_at = now() WHERE id = ${chatId}::uuid`
