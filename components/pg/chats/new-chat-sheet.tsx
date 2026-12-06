@@ -5,6 +5,7 @@ import { Check, Search, Users, UserRoundPlus, RadioTower } from 'lucide-react'
 import { useApp } from '../app-provider'
 import { Sheet } from '../sheet'
 import { Avatar } from '../ui'
+import { uploadCloudinaryAttachment } from '@/lib/pg/cloudinary-upload'
 
 type Contact = { id: string; name: string; avatarUrl?: string | null; statusText?: string | null }
 type CreateMode = 'personal' | 'group' | 'channel'
@@ -20,6 +21,7 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -37,7 +39,7 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose: () => 
   const visible = useMemo(() => contacts.filter((contact) => contact.name.toLowerCase().includes(query.trim().toLowerCase())), [contacts, query])
 
   function changeMode(next: CreateMode) {
-    setMode(next); setError(''); setSelectedIds([]); setTitle(''); setDescription('')
+    setMode(next); setError(''); setSelectedIds([]); setTitle(''); setDescription(''); setAvatarUrl(null)
   }
 
   async function createContainer() {
@@ -48,7 +50,7 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose: () => 
     try {
       const response = await fetch('/api/chats', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind: mode, memberIds: selectedIds, title: title.trim(), description: description.trim() }),
+        body: JSON.stringify({ kind: mode, memberIds: selectedIds, title: title.trim(), description: description.trim(), avatarUrl }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Не удалось создать')
@@ -80,7 +82,18 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose: () => 
       {mode === 'group' || mode === 'channel' ? <div className="glass glass-sheen mt-3 rounded-2xl p-3">
         <label className="mb-1 block text-xs text-muted-foreground">{mode === 'group' ? 'Название группы' : 'Название канала'}</label>
         <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder={mode === 'group' ? 'Например, Команда проекта' : 'Название канала'} className="w-full bg-transparent text-base outline-none"/>
-        {mode === 'channel' ? <><label className="mb-1 mt-3 block text-xs text-muted-foreground">Описание канала</label><textarea value={description} onChange={(e)=>setDescription(e.target.value)} maxLength={300} rows={2} placeholder="О чём этот канал?" className="w-full resize-none bg-transparent text-sm outline-none"/></> : <p className="mt-2 text-xs text-muted-foreground">Можно создать группу сейчас и добавить участников позже.</p>}
+        <label className="mb-2 flex items-center gap-3 rounded-xl border border-border/70 bg-background/40 p-3 text-sm font-medium">
+          <Avatar initials={(title || (mode === 'group' ? 'Группа' : 'Канал')).slice(0,2).toUpperCase()} tone="accent" size={44} src={avatarUrl} />
+          <span className="flex-1">{avatarUrl ? 'Аватар добавлен' : 'Добавить аватарку сразу'}</span>
+          <input type="file" accept="image/*" className="max-w-[130px] text-xs" onChange={async (event) => {
+            const file = event.target.files?.[0]
+            if (!file) return
+            setCreating('avatar'); setError('')
+            try { const uploaded = await uploadCloudinaryAttachment(file); if (!uploaded.url) throw new Error('Не удалось получить ссылку на изображение'); setAvatarUrl(uploaded.url) }
+            catch (cause) { setError(cause instanceof Error ? cause.message : 'Не удалось загрузить аватар') }
+            finally { setCreating(null); event.target.value = '' }
+          }} />
+        </label>{mode === 'channel' ? <><label className="mb-1 mt-3 block text-xs text-muted-foreground">Описание канала</label><textarea value={description} onChange={(e)=>setDescription(e.target.value)} maxLength={300} rows={2} placeholder="О чём этот канал?" className="w-full resize-none bg-transparent text-sm outline-none"/></> : <p className="mt-2 text-xs text-muted-foreground">Можно создать группу сейчас и добавить участников позже.</p>}
       </div> : null}
       <div className="glass-strong glass-sheen mt-3 flex h-12 items-center gap-2 rounded-full px-4">
         <Search className="size-4.5 text-muted-foreground"/>
