@@ -93,7 +93,7 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose: () => 
             catch (cause) { setError(cause instanceof Error ? cause.message : 'Не удалось загрузить аватар') }
             finally { setCreating(null); event.target.value = '' }
           }} />
-        </label>{mode === 'channel' ? <><label className="mb-1 mt-3 block text-xs text-muted-foreground">Описание канала</label><textarea value={description} onChange={(e)=>setDescription(e.target.value)} maxLength={300} rows={2} placeholder="О чём этот канал?" className="w-full resize-none bg-transparent text-sm outline-none"/></> : <p className="mt-2 text-xs text-muted-foreground">Можно создать группу сейчас и добавить участников позже.</p>}
+        </label>{mode === 'channel' ? <><label className="mb-1 mt-3 block text-xs text-muted-foreground">Описание канала</label><textarea value={description} onChange={(e)=>setDescription(e.target.value)} maxLength={300} rows={2} placeholder="О чём этот канал?" className="w-full resize-none bg-transparent text-sm outline-none"/></> : <><label className="mb-1 mt-3 block text-xs text-muted-foreground">Описание группы</label><textarea value={description} onChange={(e)=>setDescription(e.target.value)} maxLength={300} rows={2} placeholder="О чём эта группа?" className="w-full resize-none bg-transparent text-sm outline-none"/><p className="mt-2 text-xs text-muted-foreground">Можно создать группу сейчас и добавить участников позже.</p></>}
       </div> : null}
       <div className="glass-strong glass-sheen mt-3 flex h-12 items-center gap-2 rounded-full px-4">
         <Search className="size-4.5 text-muted-foreground"/>
