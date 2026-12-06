@@ -11,16 +11,16 @@ export async function GET(){
  s`SELECT a.id assignment_id,a.status assignment_status,a.submitted_at,a.submission_description,a.submission_image_url,a.review_note,t.*,COALESCE((SELECT json_agg(json_build_object('user_id',aa.user_id,'name',COALESCE(p.display_name,uu.name,'Сотрудник'))) FROM messenger.company_task_assignments aa LEFT JOIN messenger.profiles p ON p.user_id=aa.user_id LEFT JOIN neon_auth."user" uu ON uu.id::text=aa.user_id WHERE aa.task_id=t.id),'[]'::json) participants FROM messenger.company_task_assignments a JOIN messenger.company_tasks t ON t.id=a.task_id WHERE a.user_id=${u.id} ORDER BY t.due_at`,
  admin?s`SELECT a.id assignment_id,a.user_id,a.status assignment_status,a.submitted_at,a.submission_description,a.submission_image_url,t.title,t.description,t.extra_rewards,t.due_at,COALESCE(p.display_name,u.name,'Сотрудник') employee_name FROM messenger.company_task_assignments a JOIN messenger.company_tasks t ON t.id=a.task_id LEFT JOIN messenger.profiles p ON p.user_id=a.user_id LEFT JOIN neon_auth."user" u ON u.id::text=a.user_id WHERE a.status='submitted' ORDER BY a.submitted_at`:Promise.resolve([]),
  admin?s`SELECT u.id::text user_id,COALESCE(p.display_name,u.name,'Сотрудник') name,COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) profession FROM neon_auth."user" u LEFT JOIN messenger.profiles p ON p.user_id=u.id::text LEFT JOIN messenger.company_employees e ON e.user_id=u.id::text WHERE COALESCE(u.banned,false)=false ORDER BY name`:Promise.resolve([]),
- admin?s`SELECT x.*,COALESCE(p.display_name,u.name,'Сотрудник') employee_name FROM messenger.company_task_extra_results x LEFT JOIN messenger.profiles p ON p.user_id=x.user_id LEFT JOIN neon_auth."user" u ON u.id::text=x.user_id WHERE x.status='pending' ORDER BY x.created_at`:Promise.resolve([]),
+ admin?s`SELECT x.*,COALESCE(p.display_name,u.name,'Сотрудник') employee_name FROM messenger.company_task_extra_results x LEFT JOIN messenger.profiles p ON p.user_id=x.user_id LEFT JOIN neon_auth."user" u ON u.id::text=x.user_id WHERE x.status='pending' ORDER BY x.created_at`:s`SELECT * FROM messenger.company_task_extra_results WHERE user_id=${u.id} ORDER BY created_at DESC`,
  s`SELECT * FROM (
-   SELECT 'task'::text event_kind,a.id::text event_id,a.status event_status,t.title,COALESCE(a.submission_description,t.description,'') description,a.submission_image_url image_url,COALESCE(p.display_name,u.name,'Сотрудник') employee_name,a.created_at event_at,a.review_note
+   SELECT 'task'::text event_kind,a.id::text event_id,a.status event_status,t.title,COALESCE(a.submission_description,t.description,'') description,a.submission_image_url image_url,COALESCE(p.display_name,u.name,'Сотрудник') employee_name,COALESCE(a.reviewed_at,t.due_at,a.created_at) event_at,a.review_note
    FROM messenger.company_task_assignments a JOIN messenger.company_tasks t ON t.id=a.task_id LEFT JOIN messenger.profiles p ON p.user_id=a.user_id LEFT JOIN neon_auth."user" u ON u.id::text=a.user_id
    WHERE a.status IN ('completed','overdue')
    UNION ALL
    SELECT 'extra'::text,x.id::text,x.status,x.title,x.description,x.image_url,COALESCE(p.display_name,u.name,'Сотрудник'),x.created_at,x.review_note
    FROM messenger.company_task_extra_results x LEFT JOIN messenger.profiles p ON p.user_id=x.user_id LEFT JOIN neon_auth."user" u ON u.id::text=x.user_id
  ) activity ORDER BY event_at DESC`
- ]);return Response.json({tasks,queue,employees,extraResults,feed,isOwner:admin})
+ ]);return Response.json({tasks,queue,employees,extraResults,feed,isOwner:admin,currentUserId:u.id})
 }
 export async function POST(req:Request){
  const u=await me();if(!u)return Response.json({error:'Необходима авторизация'},{status:401});const b=await req.json() as any,s=db()
