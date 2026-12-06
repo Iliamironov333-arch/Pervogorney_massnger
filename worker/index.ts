@@ -1,6 +1,6 @@
 import handler from 'vinext/server/fetch-handler'
 import { purgeExpiredCloudinaryMedia } from '../lib/cloudinary-cleanup'
-import { recordAutomaticWorkdays } from '../lib/company-attendance'
+import { recordAutomaticWorkdays } from '../lib/company-attendance'\nimport { purgeExpiredStories } from '../lib/stories-cleanup'
 
 export default {
   fetch(request: Request, env: any, ctx: any) {
@@ -11,6 +11,6 @@ export default {
     if (controller.cron === '59 18 * * *') {
       await recordAutomaticWorkdays(env)
     }
-    await purgeExpiredCloudinaryMedia(env)
+    await purgeExpiredStories(env)\n    await purgeExpiredCloudinaryMedia(env)
   },
 }
