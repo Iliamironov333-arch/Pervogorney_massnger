@@ -120,6 +120,7 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
       {category.id === 'professions' ? <ProfessionsView /> : null}
       {category.id === 'projects' ? <ProjectsView /> : null}
       {category.id === 'tasks' ? <CompanyTasksView /> : null}
+      {/* menu-data.ts uses id='percent' for the salary section */}
       {category.id === 'percent' ? <CompanySalaryView /> : null}
       {category.id === 'admin' ? <><OwnerAdminView /><AdminTasksView /></> : null}
 
