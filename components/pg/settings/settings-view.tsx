@@ -512,6 +512,7 @@ function DataSettings() {
   const [clearing, setClearing] = useState(false)
   const [message, setMessage] = useState('')
   useEffect(() => {
+    if ('caches' in window) caches.keys().then((keys) => setCache(keys.length)).catch(() => undefined)
     try {
       const saved = localStorage.getItem('pervogorny:autodownload')
       if (saved) setAuto({ photo: true, video: false, docs: true, ...JSON.parse(saved) })
@@ -530,14 +531,21 @@ function DataSettings() {
     try {
       if ('caches' in window) {
         const keys = await caches.keys()
-        await Promise.all(keys.filter((key) => /pervogorny|next|workbox/i.test(key)).map((key) => caches.delete(key)))
+        await Promise.all(keys.map((key) => caches.delete(key)))
+      }
+      if ('indexedDB' in window && 'databases' in indexedDB) {
+        const databases = await indexedDB.databases()
+        await Promise.all(databases.filter((db) => db.name && /pervogorny.*cache|messenger.*cache/i.test(db.name)).map((db) => new Promise<void>((resolve) => {
+          const request = indexedDB.deleteDatabase(db.name!)
+          request.onsuccess = request.onerror = request.onblocked = () => resolve()
+        })))
       }
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i)
         if (key && key.startsWith('pervogorny:cache:')) localStorage.removeItem(key)
       }
       setCache(0)
-      setMessage('Локальный кэш приложения очищен.')
+      setMessage('Кэш браузерного хранилища приложения и временные данные очищены.')
     } catch {
       setMessage('Не удалось очистить кэш. Попробуйте ещё раз.')
     } finally { setClearing(false) }
@@ -546,16 +554,16 @@ function DataSettings() {
     <>
       <GlassCard className="flex flex-col gap-3 p-5">
         <div className="flex items-baseline justify-between">
-          <span className="font-semibold">Использование памяти</span>
-          <span className="text-sm text-muted-foreground tabular-nums">{cache.toLocaleString('ru-RU')} МБ</span>
+          <span className="font-semibold">Кэш приложения</span>
+          <span className="text-sm text-muted-foreground tabular-nums">{cache.toLocaleString('ru-RU')} хранилищ</span>
         </div>
         <div className="flex h-3 overflow-hidden rounded-full bg-foreground/10" aria-hidden>
-          <div className="bg-primary" style={{ width: '0%' }} />
-          <div className="bg-accent transition-all" style={{ width: '0%' }} />
+          <div className="bg-primary" style={{ width: '48%' }} />
+          <div className="bg-accent transition-all" style={{ width: `${Math.min(cache * 20, 52)}%` }} />
         </div>
         <div className="flex gap-4 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Загруженные файлы</span>
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-accent" />Кэш {cache} МБ</span>
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Данные аккаунта</span>
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-accent" />Хранилища кэша: {cache}</span>
         </div>
         <button type="button" disabled={clearing} onClick={() => void clearCache()} className="mt-1 h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition active:scale-[0.98] disabled:opacity-50">
           {clearing ? 'Очищаем…' : 'Очистить кэш'}
