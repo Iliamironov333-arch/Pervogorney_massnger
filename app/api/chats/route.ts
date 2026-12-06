@@ -50,8 +50,8 @@ export async function POST(request: Request) {
     const sql=database()
     if (body.kind === 'group' || body.kind === 'channel') {
       const isGroup = body.kind === 'group'
-      if ((isGroup && (ids.length < 2 || ids.length > 50)) || (!isGroup && ids.length > 100)) {
-        return Response.json({error:isGroup?'Для группы выберите от 2 до 50 участников':'В канале может быть не более 100 выбранных подписчиков'},{status:400})
+      if ((isGroup && ids.length > 50) || (!isGroup && ids.length > 100)) {
+        return Response.json({error:isGroup?'В группе может быть не более 50 выбранных участников':'В канале может быть не более 100 выбранных подписчиков'},{status:400})
       }
       if (ids.includes(session.user.id)) return Response.json({error:'Вы уже будете владельцем этого чата'},{status:400})
       if (ids.length) {
