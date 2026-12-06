@@ -174,7 +174,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const sendMessage = useCallback((chatId: string, text: string, replyToId?: string) => {
     const tempId = `pending-${crypto.randomUUID()}`
-    const optimistic: Message = { id: tempId, authorId: ME_ID, text, time: nowTime(), status: 'sending', replyToId }
+    const optimistic: Message = { id: tempId, authorId: ME_ID, text, time: nowTime(), createdAt: new Date().toISOString(), status: 'sending', replyToId }
     setMessages((prev) => ({ ...prev, [chatId]: [...(prev[chatId] ?? []), optimistic] }))
     updateChat(chatId, { draft: undefined })
     void (async () => {
@@ -198,7 +198,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const sendAttachment = useCallback((chatId: string, attachment: MessageAttachment, replyToId?: string) => {
     const tempId = `pending-${crypto.randomUUID()}`
     const optimistic: Message = {
-      id: tempId, authorId: ME_ID, text: attachment.name, time: nowTime(),
+      id: tempId, authorId: ME_ID, text: attachment.name, time: nowTime(), createdAt: new Date().toISOString(),
       kind: attachment.type, attachment, status: 'sending', replyToId,
     }
     setMessages((prev) => ({ ...prev, [chatId]: [...(prev[chatId] ?? []), optimistic] }))
