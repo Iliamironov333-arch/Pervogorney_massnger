@@ -4,7 +4,7 @@ import { getLeagueProgress } from '@/lib/company/leagues'
 
 export const runtime = 'edge'
 const db = () => neon(process.env.DATABASE_URL!)
-const defaults = { name:true, avatar:true, description:true, position:true, rank:true, league:true, status:true, balance:true, tasks:true, workdays:true, fines:true, history:true }
+const defaults = { name:true, avatar:true, description:true, position:true, rank:true, league:true, status:true, balance:true, tasks:true, workdays:true, fines:true, history:true, phone:true }
 
 
 export async function GET(request: Request) {
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     if (!access[0]?.allowed) return Response.json({ error: 'Профиль недоступен' }, { status: 403 })
     const [rows, workdays, ledger, tasks, taskItems] = await Promise.all([
       sql`SELECT u.id::text AS user_id, COALESCE(NULLIF(p.display_name,''),u.name,'Сотрудник') AS display_name,
-        p.username,p.avatar_url,p.status_text,p.privacy_settings,
+        p.username,p.avatar_url,p.status_text,p.phone,p.privacy_settings,
         COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) AS profession,
         COALESCE(e.cups,0)::int AS cups,COALESCE(e.work_percent,100)::int AS work_percent,
         COALESCE(e.emeralds,0)::int AS emeralds,COALESCE(e.fruits,0)::int AS fruits,
@@ -54,7 +54,7 @@ export async function GET(request: Request) {
       displayName: show('name') ? p.display_name : 'Сотрудник',
       username: show('name') ? p.username : null,
       avatarUrl: show('avatar') ? p.avatar_url : null,
-      description: show('description') ? p.status_text : null,
+      description: show('description') ? p.status_text : null,\n      phone: show('phone') ? p.phone : null,
       profession: p.profession,
       status: show('status') ? 'Сотрудник' : null,
       position: show('position') ? p.profession?.join(', ') : null,
