@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { QRCodeSVG } from 'qrcode.react'
 import {
   ArrowLeft,
   Bell,
@@ -14,6 +15,7 @@ import {
   Palette,
   Smartphone,
   UserRound,
+  QrCode,
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -153,6 +155,7 @@ function AccountSettings() {
   const { data: session } = authClient.useSession()
   const [name, setName] = useState(session?.user?.name || '')
   const [description, setDescription] = useState('')
+  const [username, setUsername] = useState('user')
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [repeatPassword, setRepeatPassword] = useState('')
@@ -164,6 +167,7 @@ function AccountSettings() {
       if (data?.profile) {
         setName(data.profile.display_name || session?.user?.name || '')
         setDescription(data.profile.status_text || '')
+        setUsername(String(data.profile.username || 'user').replace(/^@/, ''))
       }
     }).catch(() => undefined)
   }, [session?.user?.id])
@@ -201,6 +205,10 @@ function AccountSettings() {
       <p className="text-xs text-muted-foreground">Почта аккаунта: {session?.user?.email || 'Не указана'}</p>
       <button disabled={busy} className="h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-60">{busy ? 'Сохраняем…' : 'Сохранить профиль'}</button>
     </form></li></Group>
+    <Group label="QR-код профиля"><li className="flex flex-col items-center gap-3 p-5 text-center">
+      <div className="rounded-2xl bg-background p-3"><QRCodeSVG value={`https://pervogorny.app/u/${username}`} size={164} /></div>
+      <div><p className="font-semibold">Ваш QR-код</p><p className="text-xs text-muted-foreground">Его можно показать, чтобы другие сотрудники открыли ваш профиль</p></div>
+    </li></Group>
     <Group label="Изменить пароль"><li className="p-4"><form onSubmit={changePassword} className="flex flex-col gap-3">
       <input required type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="Текущий пароль" className="h-11 rounded-xl border border-border bg-background/60 px-3 text-sm" />
       <input required minLength={8} maxLength={128} type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Новый пароль" className="h-11 rounded-xl border border-border bg-background/60 px-3 text-sm" />
@@ -374,35 +382,57 @@ function NotificationSettings() {
 const audiences = ['Все', 'Сотрудники', 'Мои контакты', 'Никто']
 
 function PrivacySettings() {
-  const rules = ['Кто видит профиль', 'Кто видит аватар', 'Кто видит статус', 'Кто видит последнее посещение', 'Кто может отправлять сообщения', 'Кто может звонить', 'Кто может добавлять в группы']
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(rules.map((r) => [r, 'Сотрудники'])))
-  return (
-    <>
-      <Group>
-        {rules.map((r) => (
-          <li key={r} className="flex items-center gap-3 px-4 py-3">
-            <label htmlFor={`pv-${r}`} className="flex-1 font-medium">
-              {r}
-            </label>
-            <select
-              id={`pv-${r}`}
-              value={values[r]}
-              onChange={(e) => setValues((p) => ({ ...p, [r]: e.target.value }))}
-              className="rounded-full border border-border bg-background/60 px-3 py-1.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
-            >
-              {audiences.map((a) => (
-                <option key={a}>{a}</option>
-              ))}
-            </select>
-          </li>
-        ))}
-      </Group>
-      <Group>
-        <NavRow label="Заблокированные пользователи" value="0" />
-      </Group>
-    </>
-  )
+  const fields = [
+    ['name','Имя и фамилия'],['avatar','Аватар'],['description','Описание'],['position','Должность и профессия'],
+    ['rank','Ранг'],['league','Лига'],['status','Статус сотрудника'],['balance','Баланс: проценты, кубки, изумруды'],
+    ['tasks','Задачи и результаты'],['workdays','Рабочие и нерабочие дни'],['fines','Штрафы'],['activity','Моя активность'],['history','История баланса']
+  ] as const
+  type Key = typeof fields[number][0]
+  const [values,setValues] = useState<Record<Key,boolean>>({
+    name:true,avatar:true,description:true,position:true,rank:true,league:false,status:true,balance:true,tasks:true,workdays:true,fines:true,activity:true,history:true
+  })
+  const [loading,setLoading] = useState(true)
+  const [saving,setSaving] = useState(false)
+  const [message,setMessage] = useState('')
+  useEffect(() => {
+    fetch('/api/profile').then(r=>r.ok?r.json():null).then(data=>{
+      const saved=data?.profile?.privacy_settings
+      if(saved) setValues(p=>({...p,...saved}))
+    }).catch(()=>setMessage('Не удалось загрузить параметры')).finally(()=>setLoading(false))
+  },[])
+  async function change(key:Key,value:boolean) {
+    const next={...values,[key]:value}
+    setValues(next);setSaving(true);setMessage('')
+    try {
+      const r=await fetch('/api/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({privacySettings:next})})
+      const data=await r.json()
+      if(!r.ok) throw new Error(data.error||'Не удалось сохранить')
+      setMessage('Настройки видимости сохранены')
+    } catch(e) { setValues(values);setMessage(e instanceof Error?e.message:'Ошибка сохранения') }
+    finally { setSaving(false) }
+  }
+  return <>
+    <GlassCard className="p-4 text-sm leading-relaxed text-muted-foreground">
+      Здесь сохраняются параметры публичного профиля. Выключенные пункты не будут показываться другим сотрудникам. В собственном профиле все данные остаются доступны тебе.
+    </GlassCard>
+    <Group label="Что видят другие сотрудники">
+      {fields.map(([key,label])=><ToggleRow key={key} label={label} checked={values[key]} onChange={v=>void change(key,v)} />)}
+    </Group>
+    {(loading||saving||message) && <p role="status" className="px-1 text-xs text-muted-foreground">{loading?'Загружаем настройки…':saving?'Сохраняем…':message}</p>}
+    <Group label="Дополнительная приватность">
+      {rules.map((r) => (
+        <li key={r} className="flex items-center gap-3 px-4 py-3">
+          <label htmlFor={`pv-${r}`} className="flex-1 text-sm font-medium">{r}</label>
+          <select id={`pv-${r}`} defaultValue="Сотрудники" className="rounded-full border border-border bg-background/60 px-3 py-1.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring">
+            {audiences.map((a) => <option key={a}>{a}</option>)}
+          </select>
+        </li>
+      ))}
+    </Group>
+    <Group><NavRow label="Заблокированные пользователи" value="0" /></Group>
+  </>
 }
+const rules = ['Кто видит профиль','Кто видит аватар','Кто видит статус','Кто видит последнее посещение','Кто может отправлять сообщения','Кто может звонить','Кто может добавлять в группы']
 
 function DataSettings() {
   const [cache, setCache] = useState(412)
