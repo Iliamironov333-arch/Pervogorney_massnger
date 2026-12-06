@@ -46,7 +46,7 @@ export function ChatRow({
         active ? 'bg-primary text-primary-foreground' : 'hover:bg-foreground/5',
       )}
     >
-      <Avatar initials={chat.initials} tone={chat.tone} kind={chat.kind} online={online} size={52} />
+      <Avatar initials={chat.initials} tone={chat.tone} kind={chat.kind} online={online} size={52} src={chat.avatarUrl} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className="truncate text-[15px] font-semibold">{chat.title}</span>
