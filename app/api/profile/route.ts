@@ -58,7 +58,7 @@ export async function PATCH(request: Request) {
       VALUES (${user.id}, ${nextName}, ${nextStatus}, ${JSON.stringify(nextPrivacy)}::jsonb, ${JSON.stringify(nextAudiences)}::jsonb)
       ON CONFLICT (user_id) DO UPDATE SET display_name=EXCLUDED.display_name, status_text=EXCLUDED.status_text,
         privacy_settings=EXCLUDED.privacy_settings, privacy_audiences=EXCLUDED.privacy_audiences, updated_at=now()
-      RETURNING user_id, display_name, username, avatar_url, status_text, privacy_settings, updated_at
+      RETURNING user_id, display_name, username, avatar_url, status_text, privacy_settings, privacy_audiences, employee_rank, updated_at
     `
     return Response.json({ profile: rows[0] })
   } catch (error) {
