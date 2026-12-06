@@ -23,7 +23,7 @@ export async function GET() {
   if(!user) return Response.json({error:'Необходима авторизация'},{status:401})
   const sql=database()
   const [proposals,employees]=await Promise.all([
-    sql`SELECT r.id::text,r.requester_id,r.request_type,r.payload,r.status,r.created_at,
+    sql`SELECT r.id::text,r.requester_id,r.request_type,r.payload,r.status,r.created_at,r.cancelled_at,
       COALESCE(p.display_name,u.name,'Сотрудник') AS requester_name,
       count(v.id) FILTER(WHERE v.vote='approve')::int AS approve_votes,
       count(v.id) FILTER(WHERE v.vote='reject')::int AS reject_votes
@@ -31,7 +31,7 @@ export async function GET() {
       LEFT JOIN messenger.profiles p ON p.user_id=r.requester_id
       LEFT JOIN neon_auth."user" u ON u.id::text=r.requester_id
       LEFT JOIN messenger.company_proposal_votes v ON v.request_id=r.id
-      WHERE r.request_type IN ('project_item','project_room')
+      WHERE r.request_type IN ('project_item','project_room','profession_change')
       GROUP BY r.id,p.display_name,u.name ORDER BY r.created_at DESC`,
     isOwner(user.id)?sql`SELECT u.id::text AS user_id,COALESCE(p.display_name,u.name,'Сотрудник') AS name,u.email,
       COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) AS profession,
@@ -62,7 +62,7 @@ export async function POST(request:Request) {
       const id=String(body.payload?.id||'')
       const status=body.payload?.status
       if(!id || !['approved','cancelled'].includes(String(status))) return Response.json({error:'Некорректное решение'},{status:400})
-      await sql`UPDATE messenger.company_requests SET status=${String(status)} WHERE id=${id}::uuid AND status='pending'`
+      await sql`UPDATE messenger.company_requests SET status=${String(status)},cancelled_at=CASE WHEN ${String(status)}='cancelled' THEN now() ELSE NULL END WHERE id=${id}::uuid AND status='pending'`
       return Response.json({ok:true})
     }
     if(body.type==='employee_update') {
