@@ -36,7 +36,10 @@ export async function GET(request: Request) {
         FROM messenger.company_ledger WHERE user_id=${targetId} ORDER BY created_at DESC LIMIT 50`,
       sql`SELECT COUNT(*) FILTER (WHERE status='completed')::int AS completed,
         COUNT(*) FILTER (WHERE status IN ('active','submitted','overdue','rejected'))::int AS assigned
-        FROM messenger.company_task_assignments WHERE user_id=${targetId}`
+        FROM messenger.company_task_assignments WHERE user_id=${targetId}`,
+      sql`SELECT a.id::text, t.title, a.status, a.reviewed_at, t.due_at
+        FROM messenger.company_task_assignments a JOIN messenger.company_tasks t ON t.id=a.task_id
+        WHERE a.user_id=${targetId} ORDER BY COALESCE(a.reviewed_at,t.due_at) DESC LIMIT 30`
     ])
     if (!rows.length) return Response.json({ error: 'Пользователь не найден' }, { status: 404 })
     const p = rows[0], own = targetId === data.user.id
