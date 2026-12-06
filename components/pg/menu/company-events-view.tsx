@@ -123,6 +123,7 @@ export function CompanyEventsView() {
 
 export function CompanyEventsAdmin() {
   const [events,setEvents]=useState<CompanyEvent[]>([])
+  const [allowed,setAllowed]=useState(false)
   const [title,setTitle]=useState('')
   const [description,setDescription]=useState('')
   const [date,setDate]=useState(new Date().toLocaleDateString('en-CA'))
@@ -134,7 +135,7 @@ export function CompanyEventsAdmin() {
   const [busy,setBusy]=useState(false)
   const [notice,setNotice]=useState('')
 
-  async function load(){const r=await fetch('/api/company-events',{cache:'no-store'});const d=await r.json();if(r.ok)setEvents(d.events||[])}
+  async function load(){const r=await fetch('/api/company-events',{cache:'no-store'});const d=await r.json();if(r.ok){setEvents(d.events||[]);setAllowed(d.canManage===true)}}
   useEffect(()=>{void load()},[])
 
   async function chooseImage(file:File|null){setImageFile(file);setImageUrl('');if(!file)return;setUploading(true);setNotice('');try{const url=await uploadCompanyEventImage(file);setImageUrl(url)}catch(error){setImageFile(null);setNotice(error instanceof Error?error.message:'Не удалось загрузить фото')}finally{setUploading(false)}}
@@ -150,6 +151,8 @@ export function CompanyEventsAdmin() {
     finally{setBusy(false)}
   }
   async function remove(id:string){const r=await fetch('/api/company-events?id='+encodeURIComponent(id),{method:'DELETE'});const d=await r.json();if(!r.ok){setNotice(d.error||'Не удалось удалить мероприятие');return}setNotice('Мероприятие удалено');await load()}
+
+  if (!allowed) return <div className="glass rounded-2xl p-4 text-sm text-muted-foreground">Создавать мероприятия может только владелец компании.</div>
 
   return <section className="glass glass-sheen rounded-3xl p-4">
     <div className="flex items-center gap-2"><CalendarDays className="size-5 text-primary"/><div><h3 className="font-bold">Управление мероприятиями</h3><p className="text-xs text-muted-foreground">Создание событий для общего календаря</p></div></div>
