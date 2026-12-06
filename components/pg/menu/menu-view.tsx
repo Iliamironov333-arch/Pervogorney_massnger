@@ -121,7 +121,7 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
       {category.id === 'projects' ? <ProjectsView /> : null}
       {category.id === 'admin' ? <OwnerAdminView /> : null}
 
-      {category.restricted ? (
+      {category.restricted && category.id !== 'admin' ? (
         <GlassCard className="flex items-start gap-3 p-4 text-sm leading-relaxed">
           <Lock aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
           <p>Раздел доступен только уполномоченным лицам. Права доступа назначаются через систему ролей.</p>
