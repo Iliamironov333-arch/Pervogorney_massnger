@@ -9,6 +9,7 @@ export async function GET() {
   if (!data?.user) return Response.json({ error: 'Необходима авторизация' }, { status: 401 })
   try {
     const sql = db()
+    await sql`DELETE FROM messenger.stories WHERE created_at <= now() - interval '24 hours'`
     const rows = await sql`
       SELECT s.id::text AS id, s.author_id AS "userId",
         COALESCE(NULLIF(p.display_name,''),u.name,'Сотрудник') AS "authorName",
@@ -16,7 +17,7 @@ export async function GET() {
       FROM messenger.stories s
       JOIN neon_auth."user" u ON u.id::text=s.author_id
       LEFT JOIN messenger.profiles p ON p.user_id=s.author_id
-      WHERE COALESCE(u.banned,false)=false
+      WHERE COALESCE(u.banned,false)=false AND s.created_at > now() - interval '24 hours'
       ORDER BY s.created_at DESC
       LIMIT 100
     `
