@@ -120,7 +120,7 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
       {category.id === 'professions' ? <ProfessionsView /> : null}
       {category.id === 'projects' ? <ProjectsView /> : null}
       {category.id === 'tasks' ? <CompanyTasksView /> : null}
-      {category.id === 'salary' ? <CompanySalaryView /> : null}
+      {category.id === 'percent' ? <CompanySalaryView /> : null}
       {category.id === 'admin' ? <><OwnerAdminView /><AdminTasksView /></> : null}
 
       {category.restricted && category.id !== 'admin' ? (
