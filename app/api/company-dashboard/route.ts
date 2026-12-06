@@ -121,7 +121,7 @@ export async function POST(request:Request) {
       const professions=(existing[0]?.profession as string[]|undefined) ?? ['Разнорабочий']
       const current={fruits:Number(existing[0]?.fruits||0),cups:Number(existing[0]?.cups||0),percent:Number(existing[0]?.work_percent??100),days:Number(existing[0]?.non_work_days||0)}
       if(body.type==='salary' || body.type==='work_day') {
-        const day=new Date().toISOString().slice(0,10)
+        const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Yekaterinburg',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
         const income=professions.reduce((sum,name)=>{const s=salaries[name];return s?{fruits:sum.fruits+s.fruits,cups:sum.cups+s.cups,percent:sum.percent+s.percent}:sum},{fruits:0,cups:0,percent:0})
         const marked=await sql`INSERT INTO messenger.company_workdays(user_id,work_date,status,fruits_delta,cups_delta,percent_delta,created_by) VALUES(${target},${day}::date,'worked',${income.fruits},${income.cups},${income.percent},${user.id}) ON CONFLICT(user_id,work_date) DO NOTHING RETURNING work_date`
         if(!marked.length) return Response.json({error:'Для этого сотрудника день уже отмечен'},{status:409})
