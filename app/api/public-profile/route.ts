@@ -34,7 +34,7 @@ export async function GET(request: Request) {
         COUNT(*) FILTER (WHERE status='missed')::int AS non_working_days,
         COUNT(*) FILTER (WHERE status='leave')::int AS leave_days
         FROM messenger.company_workdays WHERE user_id=${targetId}`,
-      sql`SELECT id::text,entry_type,fruits_delta,cups_delta,percent_delta,note,created_at
+      sql`SELECT id::text,entry_type,fruits_delta,cups_delta,percent_delta,emeralds_delta,note,created_at
         FROM messenger.company_ledger WHERE user_id=${targetId} ORDER BY created_at DESC LIMIT 50`,
       sql`SELECT COUNT(*) FILTER (WHERE status='completed')::int AS completed,
         COUNT(*) FILTER (WHERE status IN ('active','submitted','overdue','rejected'))::int AS assigned
