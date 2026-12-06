@@ -123,7 +123,7 @@ function SectionBody({ id }: { id: SectionId }) {
     case 'devices': return <DevicesSettings />
     case 'data': return <DataSettings />
     case 'language':
-      return <Group><ChoiceRow label="Русский" selected /><ChoiceRow label="Как на устройстве" /><li className="px-4 py-3 text-sm text-muted-foreground">Другие языки появятся позже</li></Group>
+      return <Group><ChoiceRow label="Русский" selected /><ChoiceRow label="English" /></Group>
     case 'about':
       return <Group>
         <li className="flex items-center justify-between px-4 py-3"><span className="font-medium">Версия</span><span className="text-sm text-muted-foreground">1.2.0</span></li>
@@ -247,7 +247,7 @@ function AccountSettings() {
       <label className="flex flex-col gap-1.5 text-sm font-medium">Описание<textarea maxLength={240} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="rounded-xl border border-border bg-background/60 px-3 py-2" /></label>
       <p className="text-xs text-muted-foreground">Почта для входа: {session?.user?.email || 'Не указана'} · изменение адреса входа пока не поддерживается текущей интеграцией Neon Auth.</p>
       <label className="flex flex-col gap-1.5 text-sm font-medium">Почта для связи<input type="email" maxLength={254} value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="name@example.com" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
-      <label className="flex flex-col gap-1.5 text-sm font-medium">Телефон для связи (не публикуется в профиле)<input type="tel" maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7…" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">Телефон для связи<input type="tel" maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7…" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
       <button disabled={busy} className="h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-60">{busy ? 'Сохраняем…' : 'Сохранить профиль'}</button>
     </form></li></Group>
     <Group label="QR-код профиля"><li className="flex flex-col items-center gap-3 p-5 text-center">
@@ -430,7 +430,7 @@ function PrivacySettings() {
   const fields = [
     ['name','Имя и фамилия'],['avatar','Аватар'],['description','Описание'],['position','Должность и профессия'],
     ['rank','Ранг'],['league','Лига'],['status','Статус сотрудника'],['balance','Баланс: проценты, кубки, изумруды'],
-    ['tasks','Задачи и результаты'],['workdays','Рабочие и нерабочие дни'],['fines','Штрафы'],['history','История баланса']
+    ['tasks','Задачи и результаты'],['workdays','Рабочие и нерабочие дни'],['fines','Штрафы'],['history','История баланса'],['phone','Номер телефона']
   ] as const
   type Key = typeof fields[number][0]
   const [values,setValues] = useState<Record<Key,boolean>>({
@@ -487,7 +487,7 @@ function DataSettings() {
       <GlassCard className="flex flex-col gap-3 p-5">
         <div className="flex items-baseline justify-between">
           <span className="font-semibold">Использование памяти</span>
-          <span className="text-sm text-muted-foreground tabular-nums">{(cache + 1240).toLocaleString('ru-RU')} МБ</span>
+          <span className="text-sm text-muted-foreground tabular-nums">{cache.toLocaleString('ru-RU')} МБ</span>
         </div>
         <div className="flex h-3 overflow-hidden rounded-full bg-foreground/10" aria-hidden>
           <div className="bg-primary" style={{ width: '48%' }} />
@@ -503,7 +503,7 @@ function DataSettings() {
           onClick={() => setCache(0)}
           className="mt-1 h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition active:scale-[0.98] disabled:opacity-50"
         >
-          {cache === 0 ? 'Кэш очищен' : 'Очистить кэш'}
+          {clearing ? 'Очищаем…' : 'Очистить кэш'}
         </button>
       </GlassCard>
       <Group label="Автозагрузка">
