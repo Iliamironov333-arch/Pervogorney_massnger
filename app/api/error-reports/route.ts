@@ -32,7 +32,6 @@ export async function GET() {
       FROM messenger.error_reports r
       LEFT JOIN neon_auth."user" u ON u.id::text=r.user_id
       LEFT JOIN messenger.profiles p ON p.user_id=r.user_id
-      WHERE u.role='owner'
       ORDER BY r.created_at DESC LIMIT 100
     `
     const owner = await db()`SELECT role FROM neon_auth."user" WHERE id::text=${data.user.id} LIMIT 1`
