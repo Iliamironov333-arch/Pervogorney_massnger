@@ -21,7 +21,7 @@ export async function POST(request: Request) {
       const end = String(payload.endDate || '')
       const reason = String(payload.reason || '').trim().slice(0, 1000)
       const validDate = (value: string) => {
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
         const parsed = new Date(value + 'T00:00:00Z')
         return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
       }
