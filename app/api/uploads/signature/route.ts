@@ -1,4 +1,5 @@
 import { auth } from '@/lib/auth/server'
+import { neon } from '@neondatabase/serverless'
 
 export const runtime = 'edge'
 
@@ -22,9 +23,17 @@ export async function POST(request: Request) {
     if (!resourceType) return Response.json({ error: 'Неподдерживаемый тип медиа' }, { status: 400 })
 
     const isAvatar = body.purpose === 'avatar' && resourceType === 'image'
+    const isEvent = body.purpose === 'event' && resourceType === 'image'
+    if (isEvent) {
+      const sql = neon(process.env.DATABASE_URL!)
+      const roles = await sql`SELECT role FROM neon_auth."user" WHERE id::text=${session.user.id} LIMIT 1`
+      if (roles[0]?.role !== 'owner' && roles[0]?.role !== 'admin') {
+        return Response.json({ error: 'Загружать фото мероприятий может только владелец' }, { status: 403 })
+      }
+    }
     const timestamp = Math.floor(Date.now() / 1000)
-    const folder = isAvatar ? `pervogorny-messenger/${session.user.id}/avatars` : `pervogorny-messenger/${session.user.id}`
-    const tags = isAvatar ? 'pervogorny_messenger_avatar' : 'pervogorny_messenger_ttl30'
+    const folder = isAvatar ? `pervogorny-messenger/${session.user.id}/avatars` : isEvent ? 'pervogorny-messenger/company-events' : `pervogorny-messenger/${session.user.id}`
+    const tags = isAvatar ? 'pervogorny_messenger_avatar' : isEvent ? 'pervogorny_messenger_event' : 'pervogorny_messenger_ttl30'
     const params = `backup=false&folder=${folder}&tags=${tags}&timestamp=${timestamp}`
     const digest = await crypto.subtle.digest(
       'SHA-1',
