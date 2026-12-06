@@ -23,7 +23,7 @@ export async function GET() {
     await sql`DELETE FROM messenger.game_purchases WHERE expires_at <= now()`
     const purchases = await sql`
       SELECT p.id::text AS id, p.store_name AS "storeName", p.product_name AS "productName",
-        p.price_emeralds AS "priceEmeralds", p.purchased_at AS "purchasedAt",
+        p.price_emeralds AS "priceEmeralds", p.purchased_at AS "purchasedAt", p.expires_at AS "expiresAt",
         COALESCE(NULLIF(pr.display_name,''),u.name,'Сотрудник') AS "buyerName",
         u.email AS "buyerEmail"
       FROM messenger.game_purchases p
@@ -70,6 +70,7 @@ export async function POST(request: Request) {
         INSERT INTO messenger.company_ledger(user_id,entry_type,emeralds_delta,note,created_by)
         SELECT user_id,'game_purchase',-${product.price},${'Первогорный Games · '+product.name},${user.id}
         FROM debited
+        RETURNING id
       )
       INSERT INTO messenger.game_purchases(user_id,store_id,store_name,product_id,product_name,price_emeralds)
       SELECT user_id,${store.id},${store.name},${product.id},${product.name},${product.price}
