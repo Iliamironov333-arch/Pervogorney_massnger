@@ -17,13 +17,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json() as { resourceType?: unknown }
+    const body = await request.json() as { resourceType?: unknown; purpose?: unknown }
     const resourceType = body.resourceType === 'image' ? 'image' : body.resourceType === 'video' ? 'video' : null
     if (!resourceType) return Response.json({ error: 'Неподдерживаемый тип медиа' }, { status: 400 })
 
+    const isAvatar = body.purpose === 'avatar' && resourceType === 'image'
     const timestamp = Math.floor(Date.now() / 1000)
-    const folder = `pervogorny-messenger/${session.user.id}`
-    const tags = 'pervogorny_messenger_ttl30'
+    const folder = isAvatar ? `pervogorny-messenger/${session.user.id}/avatars` : `pervogorny-messenger/${session.user.id}`
+    const tags = isAvatar ? 'pervogorny_messenger_avatar' : 'pervogorny_messenger_ttl30'
     const params = `backup=false&folder=${folder}&tags=${tags}&timestamp=${timestamp}`
     const digest = await crypto.subtle.digest(
       'SHA-1',
