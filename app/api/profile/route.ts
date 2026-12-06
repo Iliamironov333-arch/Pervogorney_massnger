@@ -12,6 +12,7 @@ async function currentUser() {
   return data?.user ?? null
 }
 const privacyKeys = ['name','avatar','description','position','rank','league','status','balance','tasks','workdays','fines','history','phone']
+const audienceKeys = [...privacyKeys, 'lastSeen', 'messages', 'calls', 'groups']
 
 export async function GET() {
   const user = await currentUser()
@@ -58,7 +59,7 @@ export async function PATCH(request: Request) {
     const nextContactEmail = contactEmail ?? current[0]?.contact_email ?? null
     const nextPhone = phone ?? current[0]?.phone ?? null
     const oldPrivacy = current[0]?.privacy_settings && typeof current[0].privacy_settings === 'object' ? current[0].privacy_settings : {}
-    const nextPrivacy = incoming ? { ...oldPrivacy, ...Object.fromEntries(privacyKeys.filter((key) => typeof incoming[key] === 'boolean').map((key) => [key, incoming[key]])), ...(incoming.audiences && typeof incoming.audiences === 'object' && !Array.isArray(incoming.audiences) ? { audiences: Object.fromEntries(Object.entries(incoming.audiences as Record<string, unknown>).filter(([key, value]) => ['avatar','status','lastSeen','messages','calls','groups'].includes(key) && ['all','none','selected'].includes(String(value)))) } : {}), ...(incoming.audienceUsers && typeof incoming.audienceUsers === 'object' && !Array.isArray(incoming.audienceUsers) ? { audienceUsers: Object.fromEntries(Object.entries(incoming.audienceUsers as Record<string, unknown>).filter(([key, value]) => ['avatar','status','lastSeen','messages','calls','groups'].includes(key) && Array.isArray(value)).map(([key, value]) => [key, (value as unknown[]).filter((id): id is string => typeof id === 'string' && id.length <= 128).slice(0, 100)])) } : {}) } : oldPrivacy
+    const nextPrivacy = incoming ? { ...oldPrivacy, ...Object.fromEntries(privacyKeys.filter((key) => typeof incoming[key] === 'boolean').map((key) => [key, incoming[key]])), ...(incoming.audiences && typeof incoming.audiences === 'object' && !Array.isArray(incoming.audiences) ? { audiences: Object.fromEntries(Object.entries(incoming.audiences as Record<string, unknown>).filter(([key, value]) => audienceKeys.includes(key) && ['all','none','selected'].includes(String(value)))) } : {}), ...(incoming.audienceUsers && typeof incoming.audienceUsers === 'object' && !Array.isArray(incoming.audienceUsers) ? { audienceUsers: Object.fromEntries(Object.entries(incoming.audienceUsers as Record<string, unknown>).filter(([key, value]) => ['avatar','status','lastSeen','messages','calls','groups'].includes(key) && Array.isArray(value)).map(([key, value]) => [key, (value as unknown[]).filter((id): id is string => typeof id === 'string' && id.length <= 128).slice(0, 100)])) } : {}) } : oldPrivacy
     const rows = await sql`
       INSERT INTO messenger.profiles (user_id, display_name, status_text, avatar_url, contact_email, phone, privacy_settings)
       VALUES (${user.id}, ${nextName}, ${nextStatus}, ${nextAvatar}, ${nextContactEmail}, ${nextPhone}, ${JSON.stringify(nextPrivacy)}::jsonb)
