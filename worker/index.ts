@@ -9,10 +9,13 @@ export default {
   },
 
   async scheduled(controller: any, env: any) {
+    if (controller.cron === '* * * * *') {
+      await purgeExpiredStories(env)
+      return
+    }
     if (controller.cron === '59 18 * * *') {
       await recordAutomaticWorkdays(env)
     }
-    // Stories expire exactly 24 hours after publication; the hourly trigger removes old rows.
     await purgeExpiredStories(env)
     await purgeExpiredCloudinaryMedia(env)
   },
