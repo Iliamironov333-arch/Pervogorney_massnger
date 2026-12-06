@@ -444,7 +444,7 @@ function GamesShopView() {
       </div>
       <div className="glass glass-sheen flex h-11 items-center gap-2 rounded-full px-4"><Search aria-hidden className="size-4 text-muted-foreground"/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Найти товар или категорию" aria-label="Поиск товаров" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"/>{search ? <button type="button" onClick={() => setSearch('')} aria-label="Очистить поиск"><X className="size-4"/></button> : null}</div>
       <div className="flex items-center justify-between px-1"><div><h3 className="text-lg font-bold">{selectedStore.name}</h3><p className="text-sm text-muted-foreground">{selectedStore.description}</p></div><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{filtered.length} позиций</span></div>
-      {notice ? <p role="status" className="rounded-2xl bg-primary/10 p-3 text-sm text-primary">{notice}</p> : null}
+      {notice ? <p role="status" className={cn("rounded-2xl border p-3 text-sm font-medium", notice.includes("подтверждена") ? "border-emerald-500/25 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200" : "border-destructive/25 bg-destructive/10 text-destructive")}>{notice}</p> : null}
       {filtered.length === 0 ? <div className="glass rounded-2xl p-5 text-center text-sm text-muted-foreground">Ничего не найдено</div> : <div className="flex flex-col gap-2">
         {filtered.map((product) => <article key={product.id} className="glass glass-sheen flex items-center gap-3 rounded-2xl p-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Gem className="size-4.5"/></span>
