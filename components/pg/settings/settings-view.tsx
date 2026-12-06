@@ -420,27 +420,36 @@ function Slider({ label, value, max, onChange }: { label: string; value: number;
 
 function NotificationSettings() {
   const groups = ['Личные сообщения', 'Группы', 'Каналы', 'Упоминания', 'Ответы', 'Реакции', 'Истории', 'Звонки', 'Задачи', 'Мероприятия', 'Объявления компании', 'Административные уведомления']
-  const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries([...groups, 'Звук', 'Вибрация', 'Предпросмотр'].map((g) => [g, g !== 'Реакции'])))
+  const defaults = Object.fromEntries([...groups, 'Звук', 'Вибрация', 'Предпросмотр'].map((g) => [g, g !== 'Реакции']))
+  const [on, setOn] = useState<Record<string, boolean>>(defaults)
   const [dnd, setDnd] = useState(false)
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('pervogorny:notifications')
+      if (saved) {
+        const value = JSON.parse(saved)
+        setOn({ ...defaults, ...(value.on || {}) })
+        setDnd(!!value.dnd)
+      }
+    } catch {}
+    setReady(true)
+  }, [])
+  useEffect(() => {
+    if (!ready) return
+    try { localStorage.setItem('pervogorny:notifications', JSON.stringify({ on, dnd })) } catch {}
+  }, [on, dnd, ready])
   const toggle = (k: string) => (v: boolean) => setOn((p) => ({ ...p, [k]: v }))
-
-  return (
-    <>
-      <Group>
-        <ToggleRow label="Не беспокоить" checked={dnd} onChange={setDnd} />
-        {['Звук', 'Вибрация', 'Предпросмотр'].map((k) => (
-          <ToggleRow key={k} label={k} checked={on[k]} onChange={toggle(k)} />
-        ))}
-      </Group>
-      <Group label="Источники">
-        {groups.map((k) => (
-          <ToggleRow key={k} label={k} checked={on[k]} onChange={toggle(k)} />
-        ))}
-      </Group>
-    </>
-  )
+  return <>
+    <Group>
+      <ToggleRow label="Не беспокоить" checked={dnd} onChange={setDnd} />
+      {['Звук', 'Вибрация', 'Предпросмотр'].map((k) => <ToggleRow key={k} label={k} checked={on[k]} onChange={toggle(k)} />)}
+    </Group>
+    <Group label="Источники">
+      {groups.map((k) => <ToggleRow key={k} label={k} checked={on[k]} onChange={toggle(k)} />)}
+    </Group>
+  </>
 }
-
 const audiences = ['Все', 'Сотрудники', 'Мои контакты', 'Никто']
 
 function PrivacySettings() {
