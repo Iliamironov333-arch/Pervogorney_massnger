@@ -70,7 +70,7 @@ function EmployeeProfile({ userId, own = false }: { userId: string; own?: boolea
         </header>
         {loading ? <GlassCard className="p-6 text-sm text-muted-foreground">Загружаем данные сотрудника…</GlassCard> : error ? <GlassCard className="p-6 text-sm text-destructive">{error}</GlassCard> : profile ? <>
           <GlassCard className="flex items-center gap-4 p-5">
-            <Avatar initials={(profile.displayName || 'С').split(/\s+/).slice(0,2).map((x) => x[0]).join('').toUpperCase()} tone="accent" size={76} online />
+            <span className="relative inline-flex size-[76px] shrink-0 overflow-hidden rounded-full bg-primary/10">{profile.avatarUrl ? <img src={profile.avatarUrl} alt="" className="size-full object-cover" /> : <span className="flex size-full items-center justify-center text-xl font-semibold text-primary">{(profile.displayName || 'С').split(/\s+/).slice(0,2).map((x) => x[0]).join('').toUpperCase()}</span>}<span className="absolute right-0 bottom-0 size-3.5 rounded-full border-2 border-background bg-primary" /></span>
             <div className="min-w-0 flex-1">
               <h2 className="truncate font-display text-2xl font-bold">{profile.displayName}</h2>
               {profile.username && <p className="text-sm text-primary">{profile.username}</p>}
