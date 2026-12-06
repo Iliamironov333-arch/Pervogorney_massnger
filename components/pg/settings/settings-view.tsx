@@ -22,6 +22,7 @@ import type { MotionMode, ThemeId } from '@/lib/pg/types'
 import { people } from '@/lib/pg/data'
 import { authClient } from '@/lib/auth/client'
 import { useApp } from '../app-provider'
+import { SettingsSupport } from './settings-support'
 import { Avatar, GlassCard, IconButton, SectionLabel, Switch } from '../ui'
 
 type SectionId = 'appearance' | 'account' | 'notifications' | 'privacy' | 'devices' | 'data' | 'language' | 'about'
