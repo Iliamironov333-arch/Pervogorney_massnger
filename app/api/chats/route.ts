@@ -48,16 +48,25 @@ export async function POST(request: Request) {
     const body = await request.json() as { kind?: unknown; memberIds?: unknown; title?: unknown }
     const ids = Array.isArray(body.memberIds) ? [...new Set(body.memberIds.filter((v): v is string => typeof v==='string' && v.length>0 && v.length<100))] : []
     const sql=database()
-    if (body.kind === 'group') {
-      if (ids.length < 2 || ids.length > 50) return Response.json({error:'Для группы выберите от 2 до 50 участников'},{status:400})
-      const valid = await sql`SELECT id::text AS id FROM neon_auth."user" WHERE id::text = ANY(${ids}) AND COALESCE(banned,false)=false`
-      if (valid.length !== ids.length) return Response.json({error:'Один или несколько участников не найдены'},{status:404})
+    if (body.kind === 'group' || body.kind === 'channel') {
+      const isGroup = body.kind === 'group'
+      if ((isGroup && (ids.length < 2 || ids.length > 50)) || (!isGroup && ids.length > 100)) {
+        return Response.json({error:isGroup?'Для группы выберите от 2 до 50 участников':'В канале может быть не более 100 выбранных подписчиков'},{status:400})
+      }
+      if (ids.includes(session.user.id)) return Response.json({error:'Вы уже будете владельцем этого чата'},{status:400})
+      if (ids.length) {
+        const valid = await sql`SELECT id::text AS id FROM neon_auth."user" WHERE id::text = ANY(${ids}) AND COALESCE(banned,false)=false`
+        if (valid.length !== ids.length) return Response.json({error:'Один или несколько участников не найдены'},{status:404})
+      }
       const title = typeof body.title === 'string' ? body.title.trim().slice(0,80) : ''
-      const created = await sql`INSERT INTO messenger.chats(kind,title,created_by) VALUES('group',${title || 'Новая группа'},${session.user.id}) RETURNING id::text AS id`
+      const description = typeof body.description === 'string' ? body.description.trim().slice(0,300) : ''
+      if (!isGroup && !title) return Response.json({error:'Укажите название канала'},{status:400})
+      const kind = isGroup ? 'group' : 'channel'
+      const created = await sql`INSERT INTO messenger.chats(kind,title,description,created_by) VALUES(${kind},${title || 'Новая группа'},${description},${session.user.id}) RETURNING id::text AS id`
       const chatId = created[0].id as string
       await sql`INSERT INTO messenger.chat_members(chat_id,user_id,role) VALUES(${chatId}::uuid,${session.user.id},'owner') ON CONFLICT DO NOTHING`
       for (const memberId of ids) await sql`INSERT INTO messenger.chat_members(chat_id,user_id,role) VALUES(${chatId}::uuid,${memberId},'member') ON CONFLICT DO NOTHING`
-      return Response.json({id:chatId,existing:false},{status:201})
+      return Response.json({id:chatId,existing:false,kind},{status:201})
     }
     if (body.kind!=='personal' || ids.length!==1) return Response.json({ error:'Выберите одного пользователя для личной переписки' },{status:400})
     const peerId=ids[0]
