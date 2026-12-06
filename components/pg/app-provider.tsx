@@ -115,7 +115,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           personId: row.personId ? String(row.personId) : undefined,
           pinned: !!row.pinned, muted: !!row.muted, archived: !!row.archived,
           unread: Number(row.unread || 0), members: Number(row.members || 0),
-          description: row.description || undefined,
+          description: row.description || undefined, avatarUrl: row.avatar_url || undefined, username: row.username || undefined,
         }
       })
       setChats(nextChats)
