@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { useApp } from '../app-provider'
 import { GlassCard, IconButton } from '../ui'
 import { companyLeagues, gamesStores, menuCategories, type MenuCategory } from './menu-data'
+import { CompanyEventsAdmin, CompanyEventsView } from './company-events-view'
 
 export function MenuView() {
   const { chats, openChat, setTab } = useApp()
@@ -122,7 +123,8 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
       {category.id === 'tasks' ? <CompanyTasksView /> : null}
       {/* menu-data.ts uses id='percent' for the salary section */}
       {category.id === 'percent' ? <CompanySalaryView /> : null}
-      {category.id === 'admin' ? <><OwnerAdminView /><AdminTasksView /></> : null}
+      {category.id === 'events' ? <CompanyEventsView /> : null}
+      {category.id === 'admin' ? <><OwnerAdminView /><CompanyEventsAdmin /><AdminTasksView /></> : null}
 
       {category.restricted && category.id !== 'admin' ? (
         <GlassCard className="flex items-start gap-3 p-4 text-sm leading-relaxed">
@@ -141,7 +143,7 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
           Открыть чат с Agent
         </button>
       ) : null}
-      {category.id !== 'games' && category.id !== 'leagues' && category.id !== 'professions' && category.id !== 'projects' && category.id !== 'admin' && category.id !== 'tasks' && category.id !== 'salary' ? (
+      {category.id !== 'games' && category.id !== 'leagues' && category.id !== 'professions' && category.id !== 'projects' && category.id !== 'admin' && category.id !== 'tasks' && category.id !== 'salary' && category.id !== 'events' ? (
         <GlassCard as="section" className="overflow-hidden">
           <ul className="divide-y divide-border">
             {category.items.map((item) => (
