@@ -29,6 +29,8 @@ export interface Chat {
   subscribers?: number
   topics?: string[]
   description?: string
+  avatarUrl?: string
+  username?: string
   draft?: string
 }
 
