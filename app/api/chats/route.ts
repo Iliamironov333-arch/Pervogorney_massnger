@@ -45,7 +45,7 @@ export async function POST(request: Request) {
   const { data: session } = await auth.getSession()
   if (!session?.user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
   try {
-    const body = await request.json() as { kind?: unknown; memberIds?: unknown; title?: unknown }
+    const body = await request.json() as { kind?: unknown; memberIds?: unknown; title?: unknown; description?: unknown }
     const ids = Array.isArray(body.memberIds) ? [...new Set(body.memberIds.filter((v): v is string => typeof v==='string' && v.length>0 && v.length<100))] : []
     const sql=database()
     if (body.kind === 'group' || body.kind === 'channel') {
