@@ -25,7 +25,7 @@ export async function POST(request:Request){
   if(!valid(start)||!valid(end)||end<start||!reason)return Response.json({error:'Укажите корректные даты и причину отпуска'},{status:400})
   const days=Math.round((Date.parse(end+'T00:00:00Z')-Date.parse(start+'T00:00:00Z'))/86400000)+1
   if(days>31)return Response.json({error:'Одна заявка может быть максимум на 31 день'},{status:400})
-  const today=new Date().toISOString().slice(0,10)
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Yekaterinburg',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
   if(start<today)return Response.json({error:'Дата начала отпуска не может быть в прошлом'},{status:400})
   const s=db()
   const overlap=await s`SELECT id FROM messenger.company_requests WHERE requester_id=${data.user.id} AND request_type='leave_request' AND status IN ('pending','approved') AND payload->>'startDate'<=${end} AND payload->>'endDate'>=${start} LIMIT 1`
