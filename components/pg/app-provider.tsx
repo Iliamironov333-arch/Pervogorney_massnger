@@ -53,6 +53,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [appearance, setAppearanceState] = useState<Appearance>({
     theme: 'light', accent: null, motion: 'full', wallpaperDim: 10, wallpaperBlur: 0,
   })
+  const [appearanceReady, setAppearanceReady] = useState(false)
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem('pervogorny:appearance')
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<Appearance>
+        setAppearanceState((prev) => ({ ...prev, ...saved }))
+      }
+    } catch (error) { console.warn('Appearance settings could not be restored', error) }
+    finally { setAppearanceReady(true) }
+  }, [])
+
+  useEffect(() => {
+    if (!appearanceReady) return
+    try { window.localStorage.setItem('pervogorny:appearance', JSON.stringify(appearance)) }
+    catch (error) { console.warn('Appearance settings could not be saved', error) }
+  }, [appearance, appearanceReady])
 
   const setAppearance = useCallback((patch: Partial<Appearance>) => {
     setAppearanceState((prev) => ({ ...prev, ...patch }))
