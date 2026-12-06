@@ -21,7 +21,7 @@ export async function GET() {
     const sql = database()
     await ensureSystemChats(session.user.id)
     const rows = await sql`
-      SELECT c.id::text AS id,c.kind,c.description,cm.pinned,cm.muted,cm.archived,
+      SELECT c.id::text AS id,c.kind,c.description,c.avatar_url,c.username,cm.pinned,cm.muted,cm.archived,
         (SELECT count(*)::int FROM messenger.chat_members x WHERE x.chat_id=c.id) AS members,
         other.id AS "personId",
         CASE WHEN c.kind='personal' THEN COALESCE(NULLIF(op.display_name,''),other.name,c.title) ELSE c.title END AS title,
