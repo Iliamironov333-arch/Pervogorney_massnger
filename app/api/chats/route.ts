@@ -26,7 +26,7 @@ export async function GET() {
         other.id AS "personId",
         CASE WHEN c.kind='personal' THEN COALESCE(NULLIF(op.display_name,''),other.name,c.title) ELSE c.title END AS title,
         (SELECT count(*)::int FROM messenger.messages m WHERE m.chat_id=c.id AND m.created_at>COALESCE(cm.last_read_at,'epoch'::timestamptz) AND m.author_id<>${session.user.id} AND m.deleted_at IS NULL) AS unread,
-        (SELECT json_build_object('id',m.id::text,'authorId',m.author_id,'text',m.body,'time',to_char(m.created_at AT TIME ZONE 'UTC','HH24:MI')) FROM messenger.messages m WHERE m.chat_id=c.id AND m.deleted_at IS NULL ORDER BY m.created_at DESC LIMIT 1) AS last_message
+        (SELECT json_build_object('id',m.id::text,'authorId',m.author_id,'text',m.body,'time',to_char(m.created_at AT TIME ZONE 'UTC','HH24:MI'),'createdAt',m.created_at) FROM messenger.messages m WHERE m.chat_id=c.id AND m.deleted_at IS NULL ORDER BY m.created_at DESC LIMIT 1) AS last_message
       FROM messenger.chats c
       JOIN messenger.chat_members cm ON cm.chat_id=c.id AND cm.user_id=${session.user.id}
       LEFT JOIN LATERAL (SELECT u.id,u.name FROM messenger.chat_members x JOIN neon_auth."user" u ON u.id::text=x.user_id WHERE x.chat_id=c.id AND x.user_id<>${session.user.id} LIMIT 1) other ON true
