@@ -11,7 +11,7 @@ const salaries: Record<string,{fruits:number;cups:number;percent:number}> = {
 }
 async function getUser() {
   const { data } = await auth.getSession()
-  return data?.session?.user ?? data?.user ?? null
+  return data?.user ?? null
 }
 async function isOwner(userId:string) {
   const sql=database()
