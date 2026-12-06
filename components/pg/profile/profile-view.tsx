@@ -51,13 +51,19 @@ function EmployeeProfile({ userId, own = false }: { userId: string; own?: boolea
   const [error, setError] = useState('')
   useEffect(() => {
     let alive = true
-    setLoading(true); setError('')
-    fetch(`/api/public-profile?userId=${encodeURIComponent(userId)}`, { cache: 'no-store' })
-      .then(async (r) => { const data = await r.json(); if (!r.ok) throw new Error(data.error || 'Не удалось загрузить профиль'); return data.profile as ProfileData })
-      .then((data) => { if (alive) setProfile(data) })
-      .catch((e) => { if (alive) setError(e instanceof Error ? e.message : 'Ошибка загрузки') })
-      .finally(() => { if (alive) setLoading(false) })
-    return () => { alive = false }
+    let firstLoad = true
+    const load = () => {
+      if (firstLoad) setLoading(true)
+      fetch(`/api/public-profile?userId=${encodeURIComponent(userId)}`, { cache: 'no-store' })
+        .then(async (r) => { const data = await r.json(); if (!r.ok) throw new Error(data.error || 'Не удалось загрузить профиль'); return data.profile as ProfileData })
+        .then((data) => { if (alive) { setProfile(data); setError('') } })
+        .catch((e) => { if (alive && firstLoad) setError(e instanceof Error ? e.message : 'Ошибка загрузки') })
+        .finally(() => { if (alive) { setLoading(false); firstLoad = false } })
+    }
+    load()
+    const timer = window.setInterval(load, 15000)
+    window.addEventListener('focus', load)
+    return () => { alive = false; window.clearInterval(timer); window.removeEventListener('focus', load) }
   }, [userId])
 
   return (
