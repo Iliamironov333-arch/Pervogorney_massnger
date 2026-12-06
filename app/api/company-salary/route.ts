@@ -21,7 +21,7 @@ export async function POST(request:Request){
  try{
   const b=await request.json() as {startDate?:string;endDate?:string;reason?:string}
   const start=String(b.startDate||''),end=String(b.endDate||''),reason=String(b.reason||'').trim().slice(0,1000)
-  const valid=(v:string)=>/^\d{4}-\\d{2}-\\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))
+  const valid=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))
   if(!valid(start)||!valid(end)||end<start||!reason)return Response.json({error:'Укажите корректные даты и причину отпуска'},{status:400})
   const days=Math.round((Date.parse(end+'T00:00:00Z')-Date.parse(start+'T00:00:00Z'))/86400000)+1
   if(days>31)return Response.json({error:'Одна заявка может быть максимум на 31 день'},{status:400})
