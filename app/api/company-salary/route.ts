@@ -34,6 +34,7 @@ export async function GET() {
     cups: isOwner ? '∞' : Number(raw.cups),
     emeralds: isOwner ? '∞' : Number(raw.emeralds),
     rank: raw.employee_rank || null,
+    leagueId: progress.leagueId,
     league: progress.leagueName,
     leagueLevel: progress.levelName,
     nextLeagueLevel: progress.nextLevel,
