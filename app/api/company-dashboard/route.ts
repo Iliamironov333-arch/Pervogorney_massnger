@@ -37,7 +37,8 @@ export async function GET() {
     isOwner(user.id)?sql`SELECT u.id::text AS user_id,COALESCE(p.display_name,u.name,'Сотрудник') AS name,u.email,
       COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) AS profession,
       COALESCE(e.fruits,0)::int AS fruits,COALESCE(e.cups,0)::int AS cups,
-      COALESCE(e.work_percent,100)::int AS work_percent,COALESCE(e.non_work_days,0)::int AS non_work_days,COALESCE(e.emeralds,0)::int AS emeralds,e.employee_rank,(u.role='owner') AS is_owner
+      COALESCE(e.work_percent,100)::int AS work_percent,COALESCE(e.non_work_days,0)::int AS non_work_days,COALESCE(e.emeralds,0)::int AS emeralds,e.employee_rank,(u.role='owner') AS is_owner,
+      (SELECT wd.status FROM messenger.company_workdays wd WHERE wd.user_id=u.id::text AND wd.work_date=(now() AT TIME ZONE 'Asia/Yekaterinburg')::date LIMIT 1) AS today_workday_status
       FROM neon_auth."user" u LEFT JOIN messenger.profiles p ON p.user_id=u.id::text
       LEFT JOIN messenger.company_employees e ON e.user_id=u.id::text WHERE COALESCE(u.banned,false)=false ORDER BY name`:Promise.resolve([]),
     sql`SELECT id::text,room_name,item_name,description,created_at FROM messenger.company_project_items ORDER BY created_at`
@@ -140,7 +141,7 @@ export async function POST(request:Request) {
         await sql`INSERT INTO messenger.company_ledger(user_id,entry_type,fruits_delta,cups_delta,percent_delta,note,created_by) VALUES(${target},'salary',${income.fruits},${targetIsOwner?0:income.cups},${targetIsOwner?0:income.percent},'Рабочий день зафиксирован',${user.id})`
         return Response.json({ok:true,income})
       }
-      const day=new Date().toISOString().slice(0,10)
+      const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Yekaterinburg',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
       const percentDelta=targetIsOwner?0:current.percent>=6?-6:-current.percent
       const cupsDelta=targetIsOwner?0:current.percent<6?-98:0
       const marked=await sql`INSERT INTO messenger.company_workdays(user_id,work_date,status,percent_delta,cups_delta,created_by) VALUES(${target},${day}::date,'missed',${percentDelta},${cupsDelta},${user.id}) ON CONFLICT(user_id,work_date) DO NOTHING RETURNING work_date`
