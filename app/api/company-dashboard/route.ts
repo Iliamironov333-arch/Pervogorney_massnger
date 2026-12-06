@@ -76,7 +76,7 @@ export async function POST(request:Request) {
         const payload=(proposal.payload||{}) as Record<string,unknown>
         const start=String(payload.startDate||''),end=String(payload.endDate||'')
         const reason=String(payload.reason||'').trim().slice(0,1000)
-        const validDate=(v:string)=>/^\\d{4}-\\d{2}-\\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))
+        const validDate=(v:string)=>/^\d{4}-\\d{2}-\\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))
         if(!validDate(start)||!validDate(end)||end<start||!reason) return Response.json({error:'В заявке некорректные даты или причина'},{status:400})
         const emp=await sql`SELECT profession,fruits,cups,work_percent,non_work_days FROM messenger.company_employees WHERE user_id=${proposal.requester_id}`
         const professions=(emp[0]?.profession as string[]|undefined)??['Разнорабочий']
