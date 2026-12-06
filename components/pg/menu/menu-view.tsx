@@ -258,7 +258,11 @@ function ProfessionsView() {
   const [confirm, setConfirm] = useState(false)
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
-  const toggle = (name: string) => setChosen((items) => items.includes(name) ? items.filter((item) => item !== name) : [...items, name])
+  const toggle = (name: string) => setChosen((items) => {
+    if (name === 'Разнорабочий') return items.includes(name) ? [] : ['Разнорабочий']
+    const withoutGeneral = items.filter((item) => item !== 'Разнорабочий')
+    return items.includes(name) ? withoutGeneral.filter((item) => item !== name) : [...withoutGeneral, name]
+  })
   async function submit() {
     setBusy(true); setStatus('')
     try {
@@ -272,9 +276,9 @@ function ProfessionsView() {
   return <section className="flex flex-col gap-3">
     <div className="glass glass-sheen rounded-3xl p-4">
       <div className="flex items-center justify-between gap-2"><div><p className="text-xs uppercase tracking-wider text-muted-foreground">Моя профессия</p><h2 className="mt-1 text-xl font-bold">Разнорабочий</h2></div><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">По умолчанию</span></div>
-      <p className="mt-2 text-sm text-muted-foreground">Новый сотрудник начинает как разнорабочий. В этой профессии разрешено совмещать несколько направлений.</p>
+      <p className="mt-2 text-sm text-muted-foreground">Новый сотрудник начинает как разнорабочий. Разнорабочий выбирается отдельно. Остальные профессии можно совмещать между собой.</p>
       <div className="mt-3 flex flex-wrap gap-2">{current.map((name) => <span key={name} className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">{name} · выбрано</span>)}</div>
-      <div className="mt-4 flex flex-col gap-2">{professionInfo.map((p) => <button key={p.name} type="button" onClick={() => toggle(p.name)} className={cn('flex items-center gap-3 rounded-2xl border p-3 text-left transition',chosen.includes(p.name)?'border-primary/40 bg-primary/10':'border-border/70 bg-background/20')}><span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><p.icon className="size-5"/></span><span className="min-w-0 flex-1"><span className="block font-semibold">{p.name}</span><span className="block text-xs text-muted-foreground">{p.name === 'Разнорабочий' ? 'Можно совместить с другими профессиями' : 'Выбрать направление'}</span></span>{chosen.includes(p.name)?<span className="text-xs font-bold text-primary">Выбрано</span>:<span className="text-xs text-muted-foreground">Выбрать</span>}</button>)}</div>
+      <div className="mt-4 flex flex-col gap-2">{professionInfo.map((p) => <button key={p.name} type="button" onClick={() => toggle(p.name)} className={cn('flex items-center gap-3 rounded-2xl border p-3 text-left transition',chosen.includes(p.name)?'border-primary/40 bg-primary/10':'border-border/70 bg-background/20')}><span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><p.icon className="size-5"/></span><span className="min-w-0 flex-1"><span className="block font-semibold">{p.name}</span><span className="block text-xs text-muted-foreground">{p.name === 'Разнорабочий' ? 'Отдельная профессия, без совмещения' : 'Можно совмещать с другими направлениями'}</span></span>{chosen.includes(p.name)?<span className="text-xs font-bold text-primary">Выбрано</span>:<span className="text-xs text-muted-foreground">Выбрать</span>}</button>)}</div>
       <button type="button" disabled={!chosen.length || (chosen.length===current.length && chosen.every((p)=>current.includes(p)))} onClick={()=>setConfirm(true)} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-foreground disabled:opacity-40"><CheckCircle2 className="size-4"/>Выбрать профессию</button>
       {status?<p className="mt-3 rounded-xl bg-primary/10 p-3 text-sm text-primary">{status}</p>:null}
     </div>
