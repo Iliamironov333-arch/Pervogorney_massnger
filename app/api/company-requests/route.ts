@@ -9,7 +9,7 @@ export async function POST(request: Request) {
   if (!session?.user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const body = await request.json() as { type?: unknown; payload?: unknown }
-    const allowed = ['profession_change', 'project_item', 'project_room']
+    const allowed = ['profession_change', 'project_item', 'project_room', 'leave_request']
     if (typeof body.type !== 'string' || !allowed.includes(body.type)) {
       return Response.json({ error: 'Неизвестный тип заявки' }, { status: 400 })
     }

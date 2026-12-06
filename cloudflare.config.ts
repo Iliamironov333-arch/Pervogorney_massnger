@@ -4,7 +4,7 @@ export default defineConfig({
   worker: defineWorker({
     name: "pervogorny-messenger",
     entrypoint: "./worker/index.ts",
-    triggers: [triggers.scheduled({ schedule: "0 * * * *" })],
+    triggers: [triggers.scheduled({ schedule: "0 * * * *" }), triggers.scheduled({ schedule: "59 18 * * *" })],
     compatibilityDate: "2026-12-05",
     assets: {
       htmlHandling: "none",
