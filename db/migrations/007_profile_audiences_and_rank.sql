@@ -8,6 +8,6 @@ ALTER TABLE messenger.profiles
   ALTER COLUMN privacy_settings SET DEFAULT '{"name":true,"avatar":true,"description":true,"position":true,"rank":true,"league":true,"status":true,"balance":true,"tasks":true,"workdays":true,"leaves":true,"fines":true,"activity":true,"history":true}'::jsonb;
 
 UPDATE messenger.profiles
-SET privacy_settings = COALESCE(privacy_settings, '{}'::jsonb) || '{"leaves":true}'::jsonb,
+SET privacy_settings = COALESCE(privacy_settings, '{}'::jsonb) || '{"leaves":true,"league":true}'::jsonb,
     privacy_audiences = COALESCE(privacy_audiences, '{}'::jsonb)
 WHERE privacy_settings IS NOT NULL;
