@@ -9,7 +9,6 @@ export async function GET() {
   if (!data?.user) return Response.json({ error: 'Необходима авторизация' }, { status: 401 })
   try {
     const sql = db()
-    await sql`DELETE FROM messenger.stories WHERE created_at <= now() - interval '24 hours'`
     const rows = await sql`
       SELECT s.id::text AS id, s.author_id AS "userId",
         COALESCE(NULLIF(p.display_name,''),u.name,'Сотрудник') AS "authorName",
