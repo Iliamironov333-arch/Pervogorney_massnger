@@ -67,6 +67,7 @@ export function SideRail() {
   const { data: session } = authClient.useSession()
   const me = people.me
   const [accountName, setAccountName] = useState(session?.user?.name || 'Профиль')
+  const [accountAvatar, setAccountAvatar] = useState<string | null>(null)
 
   useEffect(() => {
     if (session?.user?.name) setAccountName(session.user.name)
@@ -75,6 +76,7 @@ export function SideRail() {
       .then((response) => response.ok ? response.json() : null)
       .then((data) => {
         if (data?.profile?.display_name) setAccountName(data.profile.display_name)
+        setAccountAvatar(data?.profile?.avatar_url || null)
       })
       .catch(() => undefined)
   }, [session?.user?.id, session?.user?.name])
@@ -123,7 +125,7 @@ export function SideRail() {
         className="mt-auto flex items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-foreground/6"
         aria-label="Открыть профиль"
       >
-        <Avatar initials={accountInitials} tone={me.tone} size={40} online className="mx-auto xl:mx-0" />
+        <Avatar initials={accountInitials} tone={me.tone} size={40} src={accountAvatar} online className="mx-auto xl:mx-0" />
         <span className="hidden min-w-0 xl:block">
           <span className="block truncate text-sm font-semibold">{accountName}</span>
           <span className="block truncate text-xs text-muted-foreground">{me.position}</span>
