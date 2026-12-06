@@ -80,17 +80,18 @@ export async function POST(request:Request) {
         const reason=String(payload.reason||'').trim().slice(0,1000)
         const validDate=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))
         if(!validDate(start)||!validDate(end)||end<start||!reason) return Response.json({error:'В заявке некорректные даты или причина'},{status:400})
-        const emp=await sql`SELECT profession,fruits,cups,work_percent,non_work_days FROM messenger.company_employees WHERE user_id=${proposal.requester_id}`
+        const [emp,targetRole]=await Promise.all([sql`SELECT profession,fruits,cups,work_percent,non_work_days FROM messenger.company_employees WHERE user_id=${proposal.requester_id}`,sql`SELECT role FROM neon_auth."user" WHERE id::text=${proposal.requester_id} LIMIT 1`])
+        const targetIsOwner=targetRole[0]?.role==='owner'
         const professions=(emp[0]?.profession as string[]|undefined)??['Разнорабочий']
         let percent=Number(emp[0]?.work_percent??100),cups=Number(emp[0]?.cups||0),fruits=Number(emp[0]?.fruits||0),days=Number(emp[0]?.non_work_days||0)
         const dates:string[]=[]
         for(let d=new Date(start+'T00:00:00Z');d<=new Date(end+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1)) dates.push(d.toISOString().slice(0,10))
         if(dates.length>31) return Response.json({error:'Отпуск не может превышать 31 день в одной заявке'},{status:400})
         for(const day of dates) {
-          const inserted=await sql`INSERT INTO messenger.company_workdays(user_id,work_date,status,percent_delta,cups_delta,created_by) VALUES(${proposal.requester_id},${day}::date,'leave',${-Math.min(6,percent)},${percent<6?-98:0},${user.id}) ON CONFLICT(user_id,work_date) DO NOTHING RETURNING work_date`
+          const pd=targetIsOwner?0:-Math.min(6,percent),cd=targetIsOwner?0:percent<6?-98:0
+          const inserted=await sql`INSERT INTO messenger.company_workdays(user_id,work_date,status,percent_delta,cups_delta,created_by) VALUES(${proposal.requester_id},${day}::date,'leave',${pd},${cd},${user.id}) ON CONFLICT(user_id,work_date) DO NOTHING RETURNING work_date`
           if(!inserted.length) continue
-          const pd=-Math.min(6,percent),cd=percent<6?-98:0
-          percent=Math.max(0,percent-6);cups+=cd;days+=1
+          if(!targetIsOwner){percent=Math.max(0,percent-6);cups+=cd} days+=1
           await sql`INSERT INTO messenger.company_ledger(user_id,entry_type,cups_delta,percent_delta,note,created_by) VALUES(${proposal.requester_id},'leave',${cd},${pd},${'Отпуск · '+day},${user.id})`
         }
         await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,cups,work_percent,non_work_days) VALUES(${proposal.requester_id},${professions},${fruits},${cups},${percent},${days}) ON CONFLICT(user_id) DO UPDATE SET cups=EXCLUDED.cups,work_percent=EXCLUDED.work_percent,non_work_days=EXCLUDED.non_work_days,updated_at=now()`
