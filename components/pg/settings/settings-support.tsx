@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { MessageCircle, Send, ShieldAlert } from 'lucide-react'
 import { useApp } from '../app-provider'
 import { uploadCloudinaryAttachment } from '@/lib/pg/cloudinary-upload'
@@ -33,7 +33,7 @@ export function SettingsSupport() {
     } catch (e) { setNotice(e instanceof Error ? e.message : 'Ошибка открытия чата') }
     finally { setBusy(false) }
   }
-  async function submitReport(e: React.FormEvent<HTMLFormElement>) {
+  async function submitReport(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setNotice('')
     try {
       const r = await fetch('/api/error-reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, description, imageUrl: imageUrl || null }) })
