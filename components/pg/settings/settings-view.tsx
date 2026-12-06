@@ -430,11 +430,11 @@ function PrivacySettings() {
   const fields = [
     ['name','Имя и фамилия'],['avatar','Аватар'],['description','Описание'],['position','Должность и профессия'],
     ['rank','Ранг'],['league','Лига'],['status','Статус сотрудника'],['balance','Баланс: проценты, кубки, изумруды'],
-    ['tasks','Задачи и результаты'],['workdays','Рабочие и нерабочие дни'],['fines','Штрафы'],['activity','Моя активность'],['history','История баланса']
+    ['tasks','Задачи и результаты'],['workdays','Рабочие и нерабочие дни'],['fines','Штрафы'],['history','История баланса']
   ] as const
   type Key = typeof fields[number][0]
   const [values,setValues] = useState<Record<Key,boolean>>({
-    name:true,avatar:true,description:true,position:true,rank:true,league:false,status:true,balance:true,tasks:true,workdays:true,fines:true,activity:true,history:true
+    name:true,avatar:true,description:true,position:true,rank:true,league:true,status:true,balance:true,tasks:true,workdays:true,fines:true,history:true
   })
   const [loading,setLoading] = useState(true)
   const [saving,setSaving] = useState(false)
