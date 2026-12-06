@@ -1,0 +1,67 @@
+import { neon } from '@neondatabase/serverless'
+import { auth } from '@/lib/auth/server'
+
+export const runtime = 'edge'
+const db = () => neon(process.env.DATABASE_URL!)
+
+export async function GET(_request: Request, context: { params: Promise<{ chatId: string }> }) {
+  const { data } = await auth.getSession()
+  if (!data?.user) return Response.json({ error: 'Необходима авторизация' }, { status: 401 })
+  const { chatId } = await context.params
+  try {
+    const sql = db()
+    const access = await sql`SELECT c.id::text,c.kind,c.title,c.description,c.avatar_url,c.username,cm.role,cm.can_change_info,cm.can_invite
+      FROM messenger.chats c JOIN messenger.chat_members cm ON cm.chat_id=c.id AND cm.user_id=${data.user.id}
+      WHERE c.id=${chatId}::uuid AND c.kind IN ('group','channel') LIMIT 1`
+    if (!access.length) return Response.json({ error: 'Группа или канал не найдены' }, { status: 404 })
+    const members = await sql`SELECT cm.user_id,cm.role,cm.can_change_info,cm.can_invite,
+      COALESCE(p.display_name,u.name,'Участник') AS name,p.avatar_url
+      FROM messenger.chat_members cm JOIN neon_auth."user" u ON u.id::text=cm.user_id
+      LEFT JOIN messenger.profiles p ON p.user_id=cm.user_id
+      WHERE cm.chat_id=${chatId}::uuid ORDER BY CASE cm.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END,name`
+    return Response.json({ chat: access[0], members })
+  } catch (error) {
+    console.error('GET /api/chats/[chatId] failed', error)
+    return Response.json({ error: 'Не удалось загрузить профиль группы' }, { status: 500 })
+  }
+}
+
+export async function PATCH(request: Request, context: { params: Promise<{ chatId: string }> }) {
+  const { data } = await auth.getSession()
+  if (!data?.user) return Response.json({ error: 'Необходима авторизация' }, { status: 401 })
+  const { chatId } = await context.params
+  try {
+    const body = await request.json() as Record<string, unknown>
+    const sql = db()
+    const member = await sql`SELECT role,can_change_info FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${data.user.id} LIMIT 1`
+    if (!member.length) return Response.json({ error: 'Нет доступа к этой группе' }, { status: 403 })
+    if (typeof body.memberId === 'string') {
+      if (member[0].role !== 'owner') return Response.json({ error: 'Только владелец может менять права участников' }, { status: 403 })
+      const target = await sql`SELECT role FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${body.memberId} LIMIT 1`
+      if (!target.length || target[0].role === 'owner') return Response.json({ error: 'Нельзя изменить права владельца или неизвестного участника' }, { status: 400 })
+      const canChange = body.canChangeInfo === true
+      const canInvite = body.canInvite === true
+      await sql`UPDATE messenger.chat_members SET can_change_info=${canChange},can_invite=${canInvite} WHERE chat_id=${chatId}::uuid AND user_id=${body.memberId}`
+      return Response.json({ ok: true })
+    }
+    if (member[0].role !== 'owner' && member[0].can_change_info !== true) return Response.json({ error: 'Недостаточно прав для изменения информации' }, { status: 403 })
+    const title = typeof body.title === 'string' ? body.title.trim().slice(0,80) : undefined
+    const description = typeof body.description === 'string' ? body.description.trim().slice(0,300) : undefined
+    const avatarUrl = typeof body.avatarUrl === 'string' ? body.avatarUrl.trim() : undefined
+    const username = typeof body.username === 'string' ? body.username.trim().replace(/^@/,'').toLowerCase() : undefined
+    if (title !== undefined && title.length < 1) return Response.json({ error: 'Название не может быть пустым' }, { status: 400 })
+    if (username && !/^[a-z0-9_]{4,32}$/.test(username)) return Response.json({ error: 'Юзернейм: 4–32 символа, латиница, цифры и _' }, { status: 400 })
+    if (avatarUrl && (!avatarUrl.startsWith('https://res.cloudinary.com/') || avatarUrl.length > 2000)) return Response.json({ error: 'Недопустимая ссылка на аватар' }, { status: 400 })
+    const rows = await sql`UPDATE messenger.chats SET
+      title=COALESCE(${title ?? null},title),
+      description=COALESCE(${description ?? null},description),
+      avatar_url=COALESCE(${avatarUrl ?? null},avatar_url),
+      username=COALESCE(${username ?? null},username),
+      updated_at=now()
+      WHERE id=${chatId}::uuid RETURNING id::text,title,description,avatar_url,username`
+    return Response.json({ chat: rows[0] })
+  } catch (error) {
+    console.error('PATCH /api/chats/[chatId] failed', error)
+    return Response.json({ error: 'Не удалось сохранить профиль группы' }, { status: 500 })
+  }
+}
