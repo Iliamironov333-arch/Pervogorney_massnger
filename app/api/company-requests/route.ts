@@ -13,10 +13,36 @@ export async function POST(request: Request) {
     if (typeof body.type !== 'string' || !allowed.includes(body.type)) {
       return Response.json({ error: 'Неизвестный тип заявки' }, { status: 400 })
     }
-    const payload = body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
+    let payload = body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
       ? body.payload as Record<string, unknown> : {}
-    const encoded = JSON.stringify(payload).slice(0, 8000)
     const sql = database()
+    if (body.type === 'leave_request') {
+      const start = String(payload.startDate || '')
+      const end = String(payload.endDate || '')
+      const reason = String(payload.reason || '').trim().slice(0, 1000)
+      const validDate = (value: string) => {
+        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false
+        const parsed = new Date(value + 'T00:00:00Z')
+        return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+      }
+      if (!validDate(start) || !validDate(end) || end < start || !reason) {
+        return Response.json({ error: 'Укажите корректные даты и причину отпуска' }, { status: 400 })
+      }
+      const days = Math.round((Date.parse(end + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / 86400000) + 1
+      if (days > 31) return Response.json({ error: 'Одна заявка может быть максимум на 31 день' }, { status: 400 })
+      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Yekaterinburg', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
+      const datePart = (type: string) => parts.find(part => part.type === type)?.value || ''
+      const today = datePart('year') + '-' + datePart('month') + '-' + datePart('day')
+      if (start < today) return Response.json({ error: 'Дата начала отпуска не может быть в прошлом' }, { status: 400 })
+      const overlap = await sql`SELECT id FROM messenger.company_requests
+        WHERE requester_id=${session.user.id} AND request_type='leave_request'
+        AND status IN ('pending','approved')
+        AND payload->>'startDate' <= ${end} AND payload->>'endDate' >= ${start}
+        LIMIT 1`
+      if (overlap.length) return Response.json({ error: 'На эти даты уже есть заявка или одобренный отпуск' }, { status: 409 })
+      payload = { ...payload, startDate: start, endDate: end, days, reason }
+    }
+    const encoded = JSON.stringify(payload).slice(0, 8000)
     const rows = await sql`INSERT INTO messenger.company_requests (requester_id, request_type, payload) VALUES (${session.user.id}, ${body.type}, ${encoded}::jsonb) RETURNING id::text AS id`
     return Response.json({ id: rows[0]?.id, status: 'pending' }, { status: 201 })
   } catch (error) {
