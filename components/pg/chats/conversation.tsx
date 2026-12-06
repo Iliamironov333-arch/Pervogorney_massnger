@@ -308,17 +308,27 @@ export function Conversation({ chat }: { chat: Chat }) {
             <p className="glass mx-auto my-10 rounded-full px-4 py-2 text-sm text-muted-foreground">
               {topic ? `В теме «${topic}» пока нет сообщений` : 'Сообщений пока нет'}
             </p>
-          ) : (
-            <div className="flex justify-center py-2">
-              <span className="glass rounded-full px-3 py-1 text-xs font-semibold">Сегодня</span>
-            </div>
-          )}
+          ) : null}
 
           {visible.map((m, i) => {
             const prev = visible[i - 1]
             const mine = m.authorId === ME_ID
+            const messageDate = m.createdAt ? new Date(m.createdAt) : null
+            const previousDate = prev?.createdAt ? new Date(prev.createdAt) : null
+            const dateKey = messageDate ? `${messageDate.getFullYear()}-${messageDate.getMonth()}-${messageDate.getDate()}` : ''
+            const previousDateKey = previousDate ? `${previousDate.getFullYear()}-${previousDate.getMonth()}-${previousDate.getDate()}` : ''
+            const showDate = !!messageDate && dateKey !== previousDateKey
+            const today = new Date()
+            const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
+            const label = messageDate && dateKey === `${today.getFullYear()}-${today.getMonth()}-${today.getDate()}`
+              ? 'Сегодня'
+              : messageDate && dateKey === `${yesterday.getFullYear()}-${yesterday.getMonth()}-${yesterday.getDate()}`
+                ? 'Вчера'
+                : messageDate?.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: messageDate.getFullYear() === today.getFullYear() ? undefined : 'numeric' })
             return (
-              <div key={m.id} id={`msg-${m.id}`} className={cn(prev && prev.authorId !== m.authorId && 'mt-2')}>
+              <div key={m.id}>
+                {showDate ? <div className="flex justify-center py-2"><span className="glass rounded-full px-3 py-1 text-xs font-semibold">{label}</span></div> : null}
+                <div id={`msg-${m.id}`} className={cn(prev && prev.authorId !== m.authorId && 'mt-2')}>
                 <MessageBubble
                   message={m}
                   mine={mine}
@@ -357,6 +367,7 @@ export function Conversation({ chat }: { chat: Chat }) {
                     },
                   }}
                 />
+                </div>
               </div>
             )
           })}
