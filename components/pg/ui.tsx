@@ -19,6 +19,7 @@ export function Avatar({
   online,
   ring,
   className,
+  src,
 }: {
   initials: string
   tone: Tone
@@ -27,9 +28,11 @@ export function Avatar({
   online?: boolean
   ring?: 'unseen' | 'seen'
   className?: string
+  src?: string | null
 }) {
-  const content =
-    kind === 'saved' ? (
+  const content = src ? (
+    <img src={src} alt="" className="size-full rounded-full object-cover" />
+  ) : kind === 'saved' ? (
       <Bookmark aria-hidden className="size-[45%]" fill="currentColor" />
     ) : kind === 'agent' ? (
       <Sparkles aria-hidden className="size-[45%]" />
