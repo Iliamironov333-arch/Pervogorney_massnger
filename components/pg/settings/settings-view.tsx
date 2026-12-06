@@ -378,17 +378,20 @@ function NotificationSettings() {
   )
 }
 
-const audiences = ['Все', 'Сотрудники', 'Мои контакты', 'Никто']
-
 function PrivacySettings() {
   const fields = [
     ['name','Имя и фамилия'],['avatar','Аватар'],['description','Описание'],['position','Должность и профессия'],
     ['rank','Ранг'],['league','Лига'],['status','Статус сотрудника'],['balance','Баланс: проценты, кубки, изумруды'],
-    ['tasks','Задачи и результаты'],['workdays','Рабочие и нерабочие дни'],['fines','Штрафы'],['activity','Моя активность'],['history','История баланса']
+    ['tasks','Список задач и результаты'],['workdays','Рабочие и нерабочие дни'],['leaves','Список отпусков и действующий отпуск'],
+    ['fines','Штрафы'],['activity','Моя активность'],['history','История баланса']
   ] as const
   type Key = typeof fields[number][0]
+  type Audience = 'employees' | 'boss'
   const [values,setValues] = useState<Record<Key,boolean>>({
-    name:true,avatar:true,description:true,position:true,rank:true,league:false,status:true,balance:true,tasks:true,workdays:true,fines:true,activity:true,history:true
+    name:true,avatar:true,description:true,position:true,rank:true,league:true,status:true,balance:true,tasks:true,workdays:true,leaves:true,fines:true,activity:true,history:true
+  })
+  const [audiences,setAudiences] = useState<Record<Key,Audience>>({
+    name:'employees',avatar:'employees',description:'employees',position:'employees',rank:'employees',league:'employees',status:'employees',balance:'employees',tasks:'employees',workdays:'employees',leaves:'employees',fines:'employees',activity:'employees',history:'employees'
   })
   const [loading,setLoading] = useState(true)
   const [saving,setSaving] = useState(false)
@@ -396,42 +399,45 @@ function PrivacySettings() {
   useEffect(() => {
     fetch('/api/profile').then(r=>r.ok?r.json():null).then(data=>{
       const saved=data?.profile?.privacy_settings
+      const savedAudiences=data?.profile?.privacy_audiences
       if(saved) setValues(p=>({...p,...saved}))
+      if(savedAudiences) setAudiences(p=>({...p,...savedAudiences}))
     }).catch(()=>setMessage('Не удалось загрузить параметры')).finally(()=>setLoading(false))
   },[])
-  async function change(key:Key,value:boolean) {
-    const next={...values,[key]:value}
-    setValues(next);setSaving(true);setMessage('')
+  async function save(nextValues:Record<Key,boolean>, nextAudiences:Record<Key,Audience>) {
+    setSaving(true);setMessage('')
     try {
-      const r=await fetch('/api/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({privacySettings:next})})
+      const r=await fetch('/api/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({privacySettings:nextValues,privacyAudiences:nextAudiences})})
       const data=await r.json()
       if(!r.ok) throw new Error(data.error||'Не удалось сохранить')
       setMessage('Настройки видимости сохранены')
-    } catch(e) { setValues(values);setMessage(e instanceof Error?e.message:'Ошибка сохранения') }
+    } catch(e) { setValues(values);setAudiences(audiences);setMessage(e instanceof Error?e.message:'Ошибка сохранения') }
     finally { setSaving(false) }
+  }
+  function change(key:Key,value:boolean) {
+    const next={...values,[key]:value};setValues(next);void save(next,audiences)
+  }
+  function changeAudience(key:Key,value:Audience) {
+    const next={...audiences,[key]:value};setAudiences(next);void save(values,next)
   }
   return <>
     <GlassCard className="p-4 text-sm leading-relaxed text-muted-foreground">
-      Здесь сохраняются параметры публичного профиля. Выключенные пункты не будут показываться другим сотрудникам. В собственном профиле все данные остаются доступны тебе.
+      Для каждого пункта отдельно выбери, показывать ли его, и кому: всем сотрудникам или только боссу команды. Выключенный переключатель скрывает пункт от остальных. В собственном профиле все данные остаются доступны тебе.
     </GlassCard>
-    <Group label="Что видят другие сотрудники">
-      {fields.map(([key,label])=><ToggleRow key={key} label={label} checked={values[key]} onChange={v=>void change(key,v)} />)}
+    <Group label="Видимость данных профиля">
+      {fields.map(([key,label])=><li key={key} className="flex flex-wrap items-center gap-3 px-4 py-3">
+        <span className="min-w-0 flex-1 font-medium">{label}</span>
+        <Switch label={label} checked={values[key]} onChange={v=>change(key,v)} />
+        <select aria-label={`Кто видит: ${label}`} value={audiences[key]} onChange={e=>changeAudience(key,e.target.value as Audience)} disabled={!values[key]} className="w-full rounded-xl border border-border bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring disabled:opacity-40 sm:w-auto">
+          <option value="employees">Сотрудники</option>
+          <option value="boss">Босс команды</option>
+        </select>
+      </li>)}
     </Group>
     {(loading||saving||message) && <p role="status" className="px-1 text-xs text-muted-foreground">{loading?'Загружаем настройки…':saving?'Сохраняем…':message}</p>}
-    <Group label="Дополнительная приватность">
-      {rules.map((r) => (
-        <li key={r} className="flex items-center gap-3 px-4 py-3">
-          <label htmlFor={`pv-${r}`} className="flex-1 text-sm font-medium">{r}</label>
-          <select id={`pv-${r}`} defaultValue="Сотрудники" className="rounded-full border border-border bg-background/60 px-3 py-1.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring">
-            {audiences.map((a) => <option key={a}>{a}</option>)}
-          </select>
-        </li>
-      ))}
-    </Group>
-    <Group><NavRow label="Заблокированные пользователи" value="0" /></Group>
+    <GlassCard className="p-4 text-xs leading-relaxed text-muted-foreground">Изменения сохраняются автоматически. Настройка аудитории применяется к профилям сотрудников при следующем открытии или обновлении профиля.</GlassCard>
   </>
 }
-const rules = ['Кто видит профиль','Кто видит аватар','Кто видит статус','Кто видит последнее посещение','Кто может отправлять сообщения','Кто может звонить','Кто может добавлять в группы']
 
 function DataSettings() {
   const [cache, setCache] = useState(412)
