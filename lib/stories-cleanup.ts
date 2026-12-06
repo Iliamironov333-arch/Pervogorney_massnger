@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless'
 
+// Uses the database clock so expiration is independent of a visitor's device timezone.
 export async function purgeExpiredStories(env: { DATABASE_URL?: string }) {
   if (!env.DATABASE_URL) return
   const sql = neon(env.DATABASE_URL)
