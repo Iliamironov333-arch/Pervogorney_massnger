@@ -15,7 +15,6 @@ import {
   Palette,
   Smartphone,
   UserRound,
-  QrCode,
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
