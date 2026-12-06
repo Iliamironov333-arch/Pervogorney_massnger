@@ -129,8 +129,11 @@ export async function POST(request:Request) {
         await sql`INSERT INTO messenger.company_ledger(user_id,entry_type,fruits_delta,cups_delta,percent_delta,note,created_by) VALUES(${target},'salary',${income.fruits},${income.cups},${income.percent},'Рабочий день зафиксирован',${user.id})`
         return Response.json({ok:true,income})
       }
+      const day=new Date().toISOString().slice(0,10)
       const percentDelta=current.percent>=6?-6:-current.percent
       const cupsDelta=current.percent<6?-98:0
+      const marked=await sql`INSERT INTO messenger.company_workdays(user_id,work_date,status,percent_delta,cups_delta,created_by) VALUES(${target},${day}::date,'missed',${percentDelta},${cupsDelta},${user.id}) ON CONFLICT(user_id,work_date) DO NOTHING RETURNING work_date`
+      if(!marked.length) return Response.json({error:'Для этого сотрудника день уже отмечен'},{status:409})
       await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,cups,work_percent,non_work_days) VALUES(${target},${professions},${current.fruits},${current.cups+cupsDelta},${Math.max(0,current.percent-6)},${current.days+1}) ON CONFLICT(user_id) DO UPDATE SET cups=EXCLUDED.cups,work_percent=EXCLUDED.work_percent,non_work_days=EXCLUDED.non_work_days,updated_at=now()`
       await sql`INSERT INTO messenger.company_ledger(user_id,entry_type,cups_delta,percent_delta,note,created_by) VALUES(${target},'non_work_day',${cupsDelta},${percentDelta},'Нерабочий день',${user.id})`
       return Response.json({ok:true,percentDelta,cupsDelta})
