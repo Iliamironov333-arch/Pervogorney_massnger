@@ -45,7 +45,7 @@ export async function POST(request: Request) {
   const { data: session } = await auth.getSession()
   if (!session?.user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
   try {
-    const body = await request.json() as { kind?: unknown; memberIds?: unknown; title?: unknown; description?: unknown }
+    const body = await request.json() as { kind?: unknown; memberIds?: unknown; title?: unknown; description?: unknown; avatarUrl?: unknown }
     const ids = Array.isArray(body.memberIds) ? [...new Set(body.memberIds.filter((v): v is string => typeof v==='string' && v.length>0 && v.length<100))] : []
     const sql=database()
     if (body.kind === 'group' || body.kind === 'channel') {
@@ -60,9 +60,11 @@ export async function POST(request: Request) {
       }
       const title = typeof body.title === 'string' ? body.title.trim().slice(0,80) : ''
       const description = typeof body.description === 'string' ? body.description.trim().slice(0,300) : ''
+      const avatarUrl = typeof body.avatarUrl === 'string' ? body.avatarUrl.trim() : null
+      if (avatarUrl && (!avatarUrl.startsWith('https://res.cloudinary.com/') || avatarUrl.length > 2000)) return Response.json({error:'Недопустимая ссылка на аватар'},{status:400})
       if (!isGroup && !title) return Response.json({error:'Укажите название канала'},{status:400})
       const kind = isGroup ? 'group' : 'channel'
-      const created = await sql`INSERT INTO messenger.chats(kind,title,description,created_by) VALUES(${kind},${title || 'Новая группа'},${description},${session.user.id}) RETURNING id::text AS id`
+      const created = await sql`INSERT INTO messenger.chats(kind,title,description,avatar_url,created_by) VALUES(${kind},${title || 'Новая группа'},${description},${avatarUrl},${session.user.id}) RETURNING id::text AS id`
       const chatId = created[0].id as string
       await sql`INSERT INTO messenger.chat_members(chat_id,user_id,role) VALUES(${chatId}::uuid,${session.user.id},'owner') ON CONFLICT DO NOTHING`
       for (const memberId of ids) await sql`INSERT INTO messenger.chat_members(chat_id,user_id,role) VALUES(${chatId}::uuid,${memberId},'member') ON CONFLICT DO NOTHING`
