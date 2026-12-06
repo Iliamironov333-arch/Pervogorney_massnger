@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ChevronRight, Gem, Info, Lock, Search, X, BriefcaseBusiness, CheckCircle2, Plus, Waves, Crown, UserRound, ShieldCheck, Hammer, Users, ThumbsUp, ThumbsDown, Archive, Sparkles } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Gem, Info, Lock, Search, X, BriefcaseBusiness, CheckCircle2, Plus, Waves, Crown, UserRound, ShieldCheck, Hammer, Users, ThumbsUp, ThumbsDown, Archive, Sparkles, ClipboardList } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useApp } from '../app-provider'
 import { GlassCard, IconButton } from '../ui'
