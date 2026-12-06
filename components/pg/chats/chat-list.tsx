@@ -8,6 +8,7 @@ import type { Chat } from '@/lib/pg/types'
 import { useApp } from '../app-provider'
 import { BrandMark, IconButton } from '../ui'
 import { ChatRow } from './chat-row'
+import { StoriesBar } from './stories-bar'
 import { NewChatSheet } from './new-chat-sheet'
 
 const folders: { id: string; label: string; match: (c: Chat) => boolean }[] = [
@@ -103,6 +104,8 @@ export function ChatList() {
             </>
           )}
         </div>
+
+        {!searching && !showArchive ? <StoriesBar /> : null}
 
         {!searching && !showArchive ? (
           <div role="tablist" aria-label="Папки чатов" className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3">
