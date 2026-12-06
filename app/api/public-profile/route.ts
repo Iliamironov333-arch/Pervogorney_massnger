@@ -48,16 +48,28 @@ export async function GET(request: Request) {
     const raw = p.privacy_settings && typeof p.privacy_settings === 'object' ? p.privacy_settings : {}
     const privacy = { ...defaults, ...raw }
     const show = (key: keyof typeof defaults) => own || privacy[key] !== false
+    const audienceAllows = (key: string) => {
+      if (own) return true
+      const audiences = privacy.audiences && typeof privacy.audiences === 'object' ? privacy.audiences as Record<string, unknown> : {}
+      const audienceUsers = privacy.audienceUsers && typeof privacy.audienceUsers === 'object' ? privacy.audienceUsers as Record<string, unknown> : {}
+      const mode = audiences[key]
+      if (mode === 'none') return false
+      if (mode === 'selected') {
+        const ids = Array.isArray(audienceUsers[key]) ? audienceUsers[key] as unknown[] : []
+        return ids.includes(data.user.id)
+      }
+      return true
+    }
     const events = ledger.map((x: any) => ({ ...x, is_fine: /fine|penalty|штраф/i.test(String(x.entry_type) + ' ' + String(x.note || '')) }))
     return Response.json({ profile: {
       userId: p.user_id,
       displayName: show('name') ? p.display_name : 'Сотрудник',
       username: show('name') ? p.username : null,
-      avatarUrl: show('avatar') ? p.avatar_url : null,
+      avatarUrl: show('avatar') && audienceAllows('avatar') ? p.avatar_url : null,
       description: show('description') ? p.status_text : null,
       phone: show('phone') ? p.phone : null,
       profession: p.profession,
-      status: show('status') ? 'Сотрудник' : null,
+      status: show('status') && audienceAllows('status') ? 'Сотрудник' : null,
       position: show('position') ? p.profession?.join(', ') : null,
       rank: show('rank') ? p.employee_rank : null,
       league: show('league') ? getLeagueProgress(Number(p.cups || 0), p.user_role === 'owner').leagueName : null,
