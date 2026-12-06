@@ -13,6 +13,7 @@ import {
   Pin,
   Sparkles,
   Trash2,
+  Users,
   Video,
   X,
 } from 'lucide-react'
@@ -190,7 +191,7 @@ export function Conversation({ chat }: { chat: Chat }) {
                   <h2 className="flex items-center gap-1 truncate text-[15px] font-semibold"><span className="truncate">{chat.title}</span>{chat.verified ? <BadgeCheck aria-label="Официальный" className="size-4 shrink-0 text-primary" /> : null}</h2>
                   <p className={cn('truncate text-xs', chat.personId && people[chat.personId]?.online ? 'text-primary' : 'text-muted-foreground')}>{subtitle(chat)}</p>
                 </div>
-                {(chat.kind === 'group' || chat.kind === 'channel') ? <IconButton label="Профиль группы" onClick={() => setGroupProfileOpen(true)}><MoreVertical className="size-5" /></IconButton> : null}
+                {(chat.kind === 'group' || chat.kind === 'channel') ? <IconButton label="Профиль группы" onClick={() => setGroupProfileOpen(true)}><Users className="size-5" /></IconButton> : null}
               </>
             )}
             {chat.kind === 'personal' ? (
