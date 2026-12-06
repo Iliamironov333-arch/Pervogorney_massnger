@@ -451,7 +451,18 @@ function NotificationSettings() {
     </Group>
   </>
 }
-const audiences = ['Все', 'Сотрудники', 'Мои контакты', 'Никто']
+const audienceRules = [
+  ['avatar', 'Кто видит аватар'],
+  ['status', 'Кто видит статус'],
+  ['lastSeen', 'Кто видит последнее посещение'],
+  ['messages', 'Кто может отправлять сообщения'],
+  ['calls', 'Кто может звонить'],
+  ['groups', 'Кто может добавлять в группы'],
+] as const
+type AudienceKey = typeof audienceRules[number][0]
+type AudienceMode = 'all' | 'none' | 'selected'
+type PrivacyUser = { id: string; name: string; avatarUrl?: string | null }
+const audienceLabels: Record<AudienceMode, string> = { all: 'Все', none: 'Никто', selected: 'Выбранные' }
 
 function PrivacySettings() {
   const fields = [
@@ -460,52 +471,98 @@ function PrivacySettings() {
     ['tasks','Задачи и результаты'],['workdays','Рабочие и нерабочие дни'],['fines','Штрафы'],['history','История баланса'],['phone','Номер телефона']
   ] as const
   type Key = typeof fields[number][0]
-  const [values,setValues] = useState<Record<Key,boolean>>({
+  const defaults: Record<Key, boolean> = {
     name:true,avatar:true,description:true,position:true,rank:true,league:true,status:true,balance:true,tasks:true,workdays:true,fines:true,history:true,phone:true
+  }
+  const defaultAudiences: Record<AudienceKey, AudienceMode> = {
+    avatar:'all',status:'all',lastSeen:'all',messages:'all',calls:'all',groups:'all'
+  }
+  const [values,setValues] = useState<Record<Key,boolean>>(defaults)
+  const [audiences,setAudiences] = useState<Record<AudienceKey,AudienceMode>>(defaultAudiences)
+  const [selectedUsers,setSelectedUsers] = useState<Record<AudienceKey,string[]>>({
+    avatar:[],status:[],lastSeen:[],messages:[],calls:[],groups:[]
   })
+  const [users,setUsers] = useState<PrivacyUser[]>([])
+  const [preset,setPreset] = useState<'all'|'none'|'selected'>('all')
   const [loading,setLoading] = useState(true)
   const [saving,setSaving] = useState(false)
   const [message,setMessage] = useState('')
   useEffect(() => {
     fetch('/api/profile').then(r=>r.ok?r.json():null).then(data=>{
       const saved=data?.profile?.privacy_settings
-      if(saved) setValues(p=>({...p,...saved}))
+      if(saved) {
+        setValues(p=>({...p,...saved}))
+        if(saved.audiences) setAudiences(p=>({...p,...saved.audiences}))
+        if(saved.audienceUsers) setSelectedUsers(p=>({...p,...saved.audienceUsers}))
+        const bools = fields.map(([key]) => saved[key] !== false)
+        setPreset(bools.every(Boolean) ? 'all' : bools.every(v=>!v) ? 'none' : 'selected')
+      }
     }).catch(()=>setMessage('Не удалось загрузить параметры')).finally(()=>setLoading(false))
+    fetch('/api/people').then(r=>r.ok?r.json():null).then(data=>setUsers(data?.users || [])).catch(()=>undefined)
   },[])
-  async function change(key:Key,value:boolean) {
-    const next={...values,[key]:value}
-    setValues(next);setSaving(true);setMessage('')
+  async function persist(nextValues:Record<Key,boolean>, nextAudiences=audiences, nextSelected=selectedUsers) {
+    setSaving(true);setMessage('')
     try {
-      const r=await fetch('/api/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({privacySettings:next})})
+      const r=await fetch('/api/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({privacySettings:{...nextValues,audiences:nextAudiences,audienceUsers:nextSelected}})})
       const data=await r.json()
       if(!r.ok) throw new Error(data.error||'Не удалось сохранить')
-      setMessage('Настройки видимости сохранены')
-    } catch(e) { setValues(values);setMessage(e instanceof Error?e.message:'Ошибка сохранения') }
+      setMessage('Настройки приватности сохранены')
+    } catch(e) { setMessage(e instanceof Error?e.message:'Ошибка сохранения') }
     finally { setSaving(false) }
   }
+  async function change(key:Key,value:boolean) {
+    const next={...values,[key]:value}
+    setValues(next)
+    const all=fields.map(([field])=>next[field])
+    setPreset(all.every(Boolean)?'all':all.every(v=>!v)?'none':'selected')
+    await persist(next)
+  }
+  async function choosePreset(value:'all'|'none'|'selected') {
+    setPreset(value)
+    if(value==='selected') return
+    const next={...values}
+    fields.forEach(([key])=>{next[key]=value==='all'})
+    setValues(next)
+    await persist(next)
+  }
+  async function chooseAudience(key:AudienceKey,value:AudienceMode) {
+    const next={...audiences,[key]:value}
+    setAudiences(next)
+    await persist(values,next)
+  }
+  async function chooseUser(key:AudienceKey,userId:string,checked:boolean) {
+    const next={...selectedUsers,[key]:checked?[...selectedUsers[key],userId]:selectedUsers[key].filter(id=>id!==userId)}
+    setSelectedUsers(next)
+    await persist(values,audiences,next)
+  }
   return <>
-    <GlassCard className="p-4 text-sm leading-relaxed text-muted-foreground">
-      Здесь сохраняются параметры публичного профиля. Выключенные пункты не будут показываться другим сотрудникам. В собственном профиле все данные остаются доступны тебе.
-    </GlassCard>
+    <Group label="Общая видимость профиля">
+      <div className="flex flex-wrap gap-2 p-3">
+        {(['all','none','selected'] as const).map(value=><button key={value} type="button" aria-pressed={preset===value} onClick={()=>void choosePreset(value)} className={cn('rounded-full border px-4 py-2 text-sm font-semibold transition',preset===value?'border-primary bg-primary text-primary-foreground shadow-sm':'border-border bg-background/50 text-muted-foreground hover:bg-foreground/5')}>{audienceLabels[value]}</button>)}
+      </div>
+      <p className="px-4 pb-3 text-xs text-muted-foreground">{preset==='all'?'Все поля профиля открыты для других сотрудников.':preset==='none'?'Все поля профиля скрыты от других сотрудников.':'Выбранные поля: настрой видимость каждого пункта ниже.'}</p>
+    </Group>
     <Group label="Что видят другие сотрудники">
       {fields.map(([key,label])=><ToggleRow key={key} label={label} checked={values[key]} onChange={v=>void change(key,v)} />)}
     </Group>
     {(loading||saving||message) && <p role="status" className="px-1 text-xs text-muted-foreground">{loading?'Загружаем настройки…':saving?'Сохраняем…':message}</p>}
     <Group label="Дополнительная приватность">
-      {rules.map((r) => (
-        <li key={r} className="flex items-center gap-3 px-4 py-3">
-          <label htmlFor={`pv-${r}`} className="flex-1 text-sm font-medium">{r}</label>
-          <select id={`pv-${r}`} defaultValue="Сотрудники" className="rounded-full border border-border bg-background/60 px-3 py-1.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring">
-            {audiences.map((a) => <option key={a}>{a}</option>)}
+      {audienceRules.map(([key,label]) => <li key={key} className="px-4 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex-1 text-sm font-medium">{label}</span>
+          <select aria-label={label} value={audiences[key]} onChange={e=>void chooseAudience(key,e.target.value as AudienceMode)} className="rounded-full border border-border bg-background/60 px-3 py-1.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring">
+            {(['all','none','selected'] as const).map(value=><option key={value} value={value}>{audienceLabels[value]}</option>)}
           </select>
-        </li>
-      ))}
+        </div>
+        {audiences[key]==='selected' ? <div className="mt-3 max-h-44 space-y-2 overflow-y-auto rounded-xl bg-foreground/[0.03] p-3">
+          {users.length ? users.map(user=><label key={user.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedUsers[key].includes(user.id)} onChange={e=>void chooseUser(key,user.id,e.target.checked)} className="size-4 accent-primary"/><span className="min-w-0 flex-1 truncate">{user.name}</span></label>) : <p className="text-xs text-muted-foreground">Загружаем список пользователей…</p>}
+          <p className="text-xs text-muted-foreground">Доступ будет только у отмеченных пользователей.</p>
+        </div> : null}
+      </li>)}
     </Group>
     <Group><NavRow label="Заблокированные пользователи" value="0" /></Group>
   </>
 }
-const rules = ['Кто видит профиль','Кто видит аватар','Кто видит статус','Кто видит последнее посещение','Кто может отправлять сообщения','Кто может звонить','Кто может добавлять в группы']
-
 function DataSettings() {
   const [cache, setCache] = useState(0)
   const [auto, setAuto] = useState({ photo: true, video: false, docs: true })
