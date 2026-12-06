@@ -42,7 +42,7 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose: () => 
 
   async function createContainer() {
     const isGroup = mode === 'group'
-    if (isGroup && selectedIds.length < 2) { setError('Для группы выберите минимум двух участников'); return }
+    
     if (mode === 'channel' && !title.trim()) { setError('Укажите название канала'); return }
     setCreating(mode); setError('')
     try {
@@ -80,7 +80,7 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose: () => 
       {mode === 'group' || mode === 'channel' ? <div className="glass glass-sheen mt-3 rounded-2xl p-3">
         <label className="mb-1 block text-xs text-muted-foreground">{mode === 'group' ? 'Название группы' : 'Название канала'}</label>
         <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder={mode === 'group' ? 'Например, Команда проекта' : 'Название канала'} className="w-full bg-transparent text-base outline-none"/>
-        {mode === 'channel' ? <><label className="mb-1 mt-3 block text-xs text-muted-foreground">Описание канала</label><textarea value={description} onChange={(e)=>setDescription(e.target.value)} maxLength={300} rows={2} placeholder="О чём этот канал?" className="w-full resize-none bg-transparent text-sm outline-none"/></> : <p className="mt-2 text-xs text-muted-foreground">Отметьте участников группы. Нужно выбрать минимум двух.</p>}
+        {mode === 'channel' ? <><label className="mb-1 mt-3 block text-xs text-muted-foreground">Описание канала</label><textarea value={description} onChange={(e)=>setDescription(e.target.value)} maxLength={300} rows={2} placeholder="О чём этот канал?" className="w-full resize-none bg-transparent text-sm outline-none"/></> : <p className="mt-2 text-xs text-muted-foreground">Можно создать группу сейчас и добавить участников позже.</p>}
       </div> : null}
       <div className="glass-strong glass-sheen mt-3 flex h-12 items-center gap-2 rounded-full px-4">
         <Search className="size-4.5 text-muted-foreground"/>
@@ -101,7 +101,7 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose: () => 
           })}
         </ul>
       ) : <div className="flex flex-col items-center gap-2 px-6 py-10 text-center"><UserRoundPlus className="size-8 text-muted-foreground"/><p className="text-sm font-medium">{query?'Пользователь не найден':'Пока нет других зарегистрированных пользователей'}</p><p className="text-xs text-muted-foreground">Новые участники появятся здесь после регистрации.</p></div>}
-      {mode !== 'personal' ? <button type="button" disabled={!!creating || (mode==='group' && selectedIds.length<2) || (mode==='channel' && !title.trim())} onClick={()=>void createContainer()} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-foreground shadow-lg shadow-primary/20 disabled:opacity-40">
+      {mode !== 'personal' ? <button type="button" disabled={!!creating || ((mode==='group' || mode==='channel') && !title.trim())} onClick={()=>void createContainer()} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-foreground shadow-lg shadow-primary/20 disabled:opacity-40">
         {mode==='group'?<Users className="size-4"/>:<RadioTower className="size-4"/>}
         {creating ? 'Создаём…' : mode==='group' ? `Создать группу · ${selectedIds.length}` : `Создать канал · ${selectedIds.length} подписчиков`}
       </button> : null}
