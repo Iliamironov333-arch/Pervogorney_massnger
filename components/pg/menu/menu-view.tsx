@@ -163,6 +163,16 @@ function LeagueDirectory() {
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<string[]>(companyLeagues.map((league) => league.id))
   const [showRanks, setShowRanks] = useState(false)
+  const [mine, setMine] = useState<any>(null)
+  useEffect(() => {
+    let alive = true
+    fetch('/api/company-salary', { cache: 'no-store' }).then(async (r) => {
+      const data = await r.json()
+      if (!r.ok) throw new Error(data.error || 'Не удалось загрузить лигу')
+      if (alive) setMine(data.employee)
+    }).catch(() => undefined)
+    return () => { alive = false }
+  }, [])
   const matches = (value: string) => value.toLocaleLowerCase('ru-RU').includes(query.trim().toLocaleLowerCase('ru-RU'))
   const visible = companyLeagues.map((league) => {
     const leagueMatches = matches(league.name)
@@ -171,32 +181,40 @@ function LeagueDirectory() {
   }).filter((league) => !query.trim() || league.matched)
   if (showRanks) return <RanksPage onBack={() => setShowRanks(false)} />
   return <section className="flex flex-col gap-3">
+    <div className="glass glass-sheen rounded-3xl border border-primary/20 p-4">
+      <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Моё положение</p>
+      <div className="mt-2 grid grid-cols-2 gap-3">
+        <div className="rounded-2xl bg-primary/8 p-3"><p className="text-xs text-muted-foreground">МОЯ ЛИГА</p><p className="mt-1 font-display text-lg font-bold">{mine?.league || 'Загрузка…'}</p><p className="mt-1 text-xs text-muted-foreground">{mine?.leagueLevel ? 'Уровень: '+mine.leagueLevel : ''}</p></div>
+        <div className="rounded-2xl bg-foreground/5 p-3"><p className="text-xs text-muted-foreground">МОИ КУБКИ</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{mine?.cups ?? '—'}</p><p className="mt-1 text-xs text-muted-foreground">{mine?.nextLeagueCups ? 'Следующий уровень от '+mine.nextLeagueCups+' куб.' : mine?.isOwner ? 'Безлимитный баланс' : 'Максимальный уровень'}</p></div>
+      </div>
+      <button type="button" onClick={() => setShowRanks(true)} className="mt-3 flex w-full items-center justify-between rounded-2xl border border-primary/20 bg-primary/8 px-4 py-3 text-left">
+        <span><span className="block font-semibold">Мой ранг: {mine?.rank || 'Не назначен'}</span><span className="block text-xs text-muted-foreground">Посмотреть служебные ранги</span></span><ChevronRight className="size-4 text-primary" />
+      </button>
+    </div>
     <div className="glass glass-sheen rounded-3xl p-4">
       <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Ранговая система</p>
       <h2 className="mt-1 text-xl font-bold">Лиги и уровни</h2>
-      <p className="mt-2 text-sm text-muted-foreground">Лиги синхронизируются с документами босса.</p>
+      <p className="mt-2 text-sm text-muted-foreground">Текущая лига сотрудника определяется автоматически по его балансу кубков и официальным порогам каждой лиги.</p>
       <div className="glass mt-3 flex h-11 items-center gap-2 rounded-full px-4">
         <Search className="size-4 text-muted-foreground" />
         <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Найти лигу или уровень" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
         {query ? <button type="button" onClick={() => setQuery('')} aria-label="Очистить поиск"><X className="size-4" /></button> : null}
       </div>
-      <button type="button" onClick={() => setShowRanks(true)} className="mt-3 flex w-full items-center justify-between rounded-2xl border border-primary/20 bg-primary/8 px-4 py-3 text-left">
-        <span><span className="block font-semibold">Посмотреть ранги</span><span className="block text-xs text-muted-foreground">Советник, секретарь, дворецкий, модератор, министр, заменитель босса и босс команды</span></span><ChevronRight className="size-4 text-primary" />
-      </button>
     </div>
-    {visible.length === 0 ? <p className="glass rounded-2xl p-4 text-center text-sm text-muted-foreground">Подходящих лиг и уровней не найдено.</p> : visible.map((league) => <article id={`league-${league.id}`} key={league.id} className="glass glass-sheen scroll-mt-4 overflow-hidden rounded-3xl">
+    {visible.length === 0 ? <p className="glass rounded-2xl p-4 text-center text-sm text-muted-foreground">Подходящих лиг и уровней не найдено.</p> : visible.map((league) => <article id={`league-${league.id}`} key={league.id} className={cn('glass glass-sheen scroll-mt-4 overflow-hidden rounded-3xl', mine?.leagueId === league.id && 'border-primary/50 ring-1 ring-primary/20')}>
       <button type="button" onClick={() => setExpanded((current) => current.includes(league.id) ? current.filter((id) => id !== league.id) : [...current, league.id])} aria-expanded={expanded.includes(league.id)} className="flex w-full items-center gap-3 p-4 text-left">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-sm font-bold text-primary">{league.rank}</span>
         <span className="min-w-0 flex-1"><span className="block font-semibold">{league.name}</span><span className="block text-xs text-muted-foreground">{league.subtitle}</span></span>
+        {mine?.leagueId === league.id ? <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">ВАША ЛИГА</span> : null}
         <span className="text-xs text-muted-foreground">{league.levels.length} ур.</span><ChevronRight className={cn('size-4 text-muted-foreground transition-transform', expanded.includes(league.id) && 'rotate-90')} />
       </button>
-      {(expanded.includes(league.id) || Boolean(query.trim() && league.matched)) ? <ol className="divide-y divide-border border-t border-border/70">{league.levels.map((level, index) => {
+      {(expanded.includes(league.id) || Boolean(query.trim())) ? <ol className="divide-y divide-border border-t border-border/70">{league.levels.map((level, index) => {
         const highlighted = query.trim() && (matches(level.name) || matches(league.name))
-        return <li key={`${league.id}-${level.name}-${index}`} className={cn('flex items-center gap-3 px-4 py-3', highlighted && 'bg-primary/10')}>
+        const isCurrent = mine?.leagueLevel === level.name && mine?.leagueId === league.id
+        return <li key={`${league.id}-${level.name}-${index}`} className={cn('flex items-center gap-3 px-4 py-3', highlighted && 'bg-primary/10', isCurrent && 'bg-primary/10')}>
           <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-foreground/5 text-xs font-semibold text-muted-foreground">{index + 1}</span>
-          <span className="min-w-0 flex-1 text-sm font-medium">{level.name}</span>
+          <span className="min-w-0 flex-1 text-sm font-medium">{level.name}{isCurrent ? <span className="ml-2 text-[10px] font-bold text-primary">ВАШ УРОВЕНЬ</span> : null}</span>
           {level.cups !== undefined ? <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold tabular-nums text-primary">{level.cups.toLocaleString('ru-RU')} куб.</span> : null}
-          {highlighted ? <span className="text-[10px] font-semibold text-primary">НАЙДЕНО</span> : null}
         </li>
       })}</ol> : null}
     </article>)}
@@ -205,9 +223,19 @@ function LeagueDirectory() {
 
 function RanksPage({ onBack }: { onBack: () => void }) {
   const ranks = ['Советник', 'Секретарь', 'Дворецкий', 'Модератор', 'Министр', 'Заменитель босса', 'Босс команды']
+  const [mine, setMine] = useState<any>(null)
+  useEffect(() => {
+    let alive = true
+    fetch('/api/company-salary', { cache: 'no-store' }).then(async (r) => {
+      const data = await r.json()
+      if (r.ok && alive) setMine(data.employee)
+    }).catch(() => undefined)
+    return () => { alive = false }
+  }, [])
   return <section className="flex flex-col gap-3">
     <header className="flex items-center gap-3"><IconButton label="Назад к лигам" onClick={onBack} className="glass"><ArrowLeft className="size-5" /></IconButton><div><h2 className="text-xl font-bold">Служебные ранги</h2><p className="text-sm text-muted-foreground">Отдельная система доверия и полномочий</p></div></header>
-    {ranks.map((rank, index) => <article key={rank} className="glass glass-sheen flex items-center gap-3 rounded-2xl p-4"><span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary">{index + 1}</span><span className="font-semibold">{rank}</span></article>)}
+    <div className="glass glass-sheen rounded-3xl border border-primary/20 p-4"><p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Ваш текущий ранг</p><p className="mt-1 font-display text-2xl font-bold">{mine?.rank || 'Не назначен'}</p></div>
+    {ranks.map((rank, index) => <article key={rank} className={cn('glass glass-sheen flex items-center gap-3 rounded-2xl p-4',mine?.rank===rank&&'border-primary/50 bg-primary/8')}><span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary">{index + 1}</span><span className="flex-1 font-semibold">{rank}</span>{mine?.rank===rank?<span className="text-xs font-bold text-primary">ВАШ РАНГ</span>:null}</article>)}
   </section>
 }
 
