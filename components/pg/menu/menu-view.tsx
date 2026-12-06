@@ -181,7 +181,7 @@ function LeagueDirectory() {
         {query ? <button type="button" onClick={() => setQuery('')} aria-label="Очистить поиск"><X className="size-4" /></button> : null}
       </div>
       <button type="button" onClick={() => setShowRanks(true)} className="mt-3 flex w-full items-center justify-between rounded-2xl border border-primary/20 bg-primary/8 px-4 py-3 text-left">
-        <span><span className="block font-semibold">Посмотреть ранги</span><span className="block text-xs text-muted-foreground">Советник, секретарь, дворецкий, модератор и министр</span></span><ChevronRight className="size-4 text-primary" />
+        <span><span className="block font-semibold">Посмотреть ранги</span><span className="block text-xs text-muted-foreground">Советник, секретарь, дворецкий, модератор, министр, заменитель босса и босс команды</span></span><ChevronRight className="size-4 text-primary" />
       </button>
     </div>
     {visible.length === 0 ? <p className="glass rounded-2xl p-4 text-center text-sm text-muted-foreground">Подходящих лиг и уровней не найдено.</p> : visible.map((league) => <article id={`league-${league.id}`} key={league.id} className="glass glass-sheen scroll-mt-4 overflow-hidden rounded-3xl">
@@ -204,7 +204,7 @@ function LeagueDirectory() {
 }
 
 function RanksPage({ onBack }: { onBack: () => void }) {
-  const ranks = ['Советник', 'Секретарь', 'Дворецкий', 'Модератор', 'Министр']
+  const ranks = ['Советник', 'Секретарь', 'Дворецкий', 'Модератор', 'Министр', 'Заменитель босса', 'Босс команды']
   return <section className="flex flex-col gap-3">
     <header className="flex items-center gap-3"><IconButton label="Назад к лигам" onClick={onBack} className="glass"><ArrowLeft className="size-5" /></IconButton><div><h2 className="text-xl font-bold">Служебные ранги</h2><p className="text-sm text-muted-foreground">Отдельная система доверия и полномочий</p></div></header>
     {ranks.map((rank, index) => <article key={rank} className="glass glass-sheen flex items-center gap-3 rounded-2xl p-4"><span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary">{index + 1}</span><span className="font-semibold">{rank}</span></article>)}
