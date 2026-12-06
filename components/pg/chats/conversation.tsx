@@ -25,6 +25,7 @@ import { MessageBubble } from './message-bubble'
 import { Composer } from './composer'
 import { CallOverlay } from './call-overlay'
 import { ProfileOverlay } from '../profile/profile-view'
+import { GroupProfileOverlay } from './group-profile-overlay'
 import { previewText } from './chat-row'
 import { uploadCloudinaryAttachment } from '@/lib/pg/cloudinary-upload'
 
@@ -48,6 +49,7 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [topic, setTopic] = useState(chat.topics?.[0] ?? null)
   const [chatMenu, setChatMenu] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [groupProfileOpen, setGroupProfileOpen] = useState(false)
   const [call, setCall] = useState<{ id: string; mode: 'audio' | 'video'; initiator: boolean } | null>(null)
   const [callError, setCallError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -188,6 +190,7 @@ export function Conversation({ chat }: { chat: Chat }) {
                   <h2 className="flex items-center gap-1 truncate text-[15px] font-semibold"><span className="truncate">{chat.title}</span>{chat.verified ? <BadgeCheck aria-label="Официальный" className="size-4 shrink-0 text-primary" /> : null}</h2>
                   <p className={cn('truncate text-xs', chat.personId && people[chat.personId]?.online ? 'text-primary' : 'text-muted-foreground')}>{subtitle(chat)}</p>
                 </div>
+                {(chat.kind === 'group' || chat.kind === 'channel') ? <IconButton label="Профиль группы" onClick={() => setGroupProfileOpen(true)}><MoreVertical className="size-5" /></IconButton> : null}
               </>
             )}
             {chat.kind === 'personal' ? (
@@ -398,6 +401,7 @@ export function Conversation({ chat }: { chat: Chat }) {
       ) : null}
 
       {profileOpen && chat.personId ? <ProfileOverlay userId={chat.personId} onClose={() => setProfileOpen(false)} /> : null}
+      {groupProfileOpen && (chat.kind === 'group' || chat.kind === 'channel') ? <GroupProfileOverlay chat={chat} onClose={() => setGroupProfileOpen(false)} onSaved={(patch) => updateChat(chat.id, patch)} /> : null}
       {call ? <CallOverlay chat={chat} callId={call.id} video={call.mode === 'video'} initiator={call.initiator} onEnd={closeCall} /> : null}
     </div>
   )
