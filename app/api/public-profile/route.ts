@@ -1,22 +1,11 @@
 import { neon } from '@neondatabase/serverless'
 import { auth } from '@/lib/auth/server'
+import { getLeagueProgress } from '@/lib/company/leagues'
 
 export const runtime = 'edge'
 const db = () => neon(process.env.DATABASE_URL!)
 const defaults = { name:true, avatar:true, description:true, position:true, rank:true, league:true, status:true, balance:true, tasks:true, workdays:true, fines:true, history:true }
 
-function leagueForCups(cups: number) {
-  if (cups >= 13000) return 'Королевская лига'
-  if (cups >= 10500) return 'Премиум-лига'
-  if (cups >= 10100) return 'Зачарованная аквамариновая лига'
-  if (cups >= 8700) return 'Алмазная лига'
-  if (cups >= 5200) return 'Рубиновая лига'
-  if (cups >= 2500) return 'Изумрудная лига'
-  if (cups >= 1100) return 'Золотая лига'
-  if (cups >= 600) return 'Каменная лига'
-  if (cups >= 350) return 'Деревянная лига'
-  return 'Угольная лига'
-}
 
 export async function GET(request: Request) {
   const { data } = await auth.getSession()
@@ -37,7 +26,7 @@ export async function GET(request: Request) {
         COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) AS profession,
         COALESCE(e.cups,0)::int AS cups,COALESCE(e.work_percent,100)::int AS work_percent,
         COALESCE(e.emeralds,0)::int AS emeralds,COALESCE(e.fruits,0)::int AS fruits,
-        COALESCE(e.non_work_days,0)::int AS non_work_days, e.employee_rank
+        COALESCE(e.non_work_days,0)::int AS non_work_days, e.employee_rank, u.role AS user_role
         FROM neon_auth."user" u LEFT JOIN messenger.profiles p ON p.user_id=u.id::text
         LEFT JOIN messenger.company_employees e ON e.user_id=u.id::text
         WHERE u.id::text=${targetId} AND COALESCE(u.banned,false)=false LIMIT 1`,
@@ -45,7 +34,7 @@ export async function GET(request: Request) {
         COUNT(*) FILTER (WHERE status='missed')::int AS non_working_days,
         COUNT(*) FILTER (WHERE status='leave')::int AS leave_days
         FROM messenger.company_workdays WHERE user_id=${targetId}`,
-      sql`SELECT id::text,entry_type,fruits_delta,cups_delta,percent_delta,note,created_at
+      sql`SELECT id::text,entry_type,fruits_delta,cups_delta,percent_delta,emeralds_delta,note,created_at
         FROM messenger.company_ledger WHERE user_id=${targetId} ORDER BY created_at DESC LIMIT 50`,
       sql`SELECT COUNT(*) FILTER (WHERE status='completed')::int AS completed,
         COUNT(*) FILTER (WHERE status IN ('active','submitted','overdue','rejected'))::int AS assigned
@@ -70,8 +59,9 @@ export async function GET(request: Request) {
       status: show('status') ? 'Сотрудник' : null,
       position: show('position') ? p.profession?.join(', ') : null,
       rank: show('rank') ? p.employee_rank : null,
-      league: show('league') ? (p.employee_rank === 'Босс команды' ? 'Королевская лига' : leagueForCups(Number(p.cups || 0))) : null,
-      balance: show('balance') ? { percent: p.work_percent, cups: p.cups, emeralds: p.emeralds } : null,
+      league: show('league') ? getLeagueProgress(Number(p.cups || 0), p.user_role === 'owner').leagueName : null,
+      leagueLevel: show('league') ? getLeagueProgress(Number(p.cups || 0), p.user_role === 'owner').levelName : null,
+      balance: show('balance') ? { percent: p.user_role === 'owner' ? '∞' : p.work_percent, cups: p.user_role === 'owner' ? '∞' : p.cups, emeralds: p.user_role === 'owner' ? '∞' : p.emeralds } : null,
       workdays: show('workdays') ? { working: workdays[0]?.working_days || 0, nonWorking: workdays[0]?.non_working_days || 0, leave: workdays[0]?.leave_days || 0 } : null,
       tasks: show('tasks') ? { completed: tasks[0]?.completed || 0, assigned: tasks[0]?.assigned || 0, items: taskItems } : null,
       fines: show('fines') ? events.filter((x: any) => x.is_fine) : null,

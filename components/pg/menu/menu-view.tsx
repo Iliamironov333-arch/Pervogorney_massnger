@@ -163,6 +163,16 @@ function LeagueDirectory() {
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<string[]>(companyLeagues.map((league) => league.id))
   const [showRanks, setShowRanks] = useState(false)
+  const [mine, setMine] = useState<any>(null)
+  useEffect(() => {
+    let alive = true
+    fetch('/api/company-salary', { cache: 'no-store' }).then(async (r) => {
+      const data = await r.json()
+      if (!r.ok) throw new Error(data.error || 'Не удалось загрузить лигу')
+      if (alive) setMine(data.employee)
+    }).catch(() => undefined)
+    return () => { alive = false }
+  }, [])
   const matches = (value: string) => value.toLocaleLowerCase('ru-RU').includes(query.trim().toLocaleLowerCase('ru-RU'))
   const visible = companyLeagues.map((league) => {
     const leagueMatches = matches(league.name)
@@ -171,32 +181,40 @@ function LeagueDirectory() {
   }).filter((league) => !query.trim() || league.matched)
   if (showRanks) return <RanksPage onBack={() => setShowRanks(false)} />
   return <section className="flex flex-col gap-3">
+    <div className="glass glass-sheen rounded-3xl border border-primary/20 p-4">
+      <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Моё положение</p>
+      <div className="mt-2 grid grid-cols-2 gap-3">
+        <div className="rounded-2xl bg-primary/8 p-3"><p className="text-xs text-muted-foreground">МОЯ ЛИГА</p><p className="mt-1 font-display text-lg font-bold">{mine?.league || 'Загрузка…'}</p><p className="mt-1 text-xs text-muted-foreground">{mine?.leagueLevel ? 'Уровень: '+mine.leagueLevel : ''}</p></div>
+        <div className="rounded-2xl bg-foreground/5 p-3"><p className="text-xs text-muted-foreground">МОИ КУБКИ</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{mine?.cups ?? '—'}</p><p className="mt-1 text-xs text-muted-foreground">{mine?.nextLeagueCups ? 'Следующий уровень от '+mine.nextLeagueCups+' куб.' : mine?.isOwner ? 'Безлимитный баланс' : 'Максимальный уровень'}</p></div>
+      </div>
+      <button type="button" onClick={() => setShowRanks(true)} className="mt-3 flex w-full items-center justify-between rounded-2xl border border-primary/20 bg-primary/8 px-4 py-3 text-left">
+        <span><span className="block font-semibold">Мой ранг: {mine?.rank || 'Не назначен'}</span><span className="block text-xs text-muted-foreground">Посмотреть служебные ранги</span></span><ChevronRight className="size-4 text-primary" />
+      </button>
+    </div>
     <div className="glass glass-sheen rounded-3xl p-4">
       <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Ранговая система</p>
       <h2 className="mt-1 text-xl font-bold">Лиги и уровни</h2>
-      <p className="mt-2 text-sm text-muted-foreground">Лиги синхронизируются с документами босса.</p>
+      <p className="mt-2 text-sm text-muted-foreground">Текущая лига сотрудника определяется автоматически по его балансу кубков и официальным порогам каждой лиги.</p>
       <div className="glass mt-3 flex h-11 items-center gap-2 rounded-full px-4">
         <Search className="size-4 text-muted-foreground" />
         <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Найти лигу или уровень" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
         {query ? <button type="button" onClick={() => setQuery('')} aria-label="Очистить поиск"><X className="size-4" /></button> : null}
       </div>
-      <button type="button" onClick={() => setShowRanks(true)} className="mt-3 flex w-full items-center justify-between rounded-2xl border border-primary/20 bg-primary/8 px-4 py-3 text-left">
-        <span><span className="block font-semibold">Посмотреть ранги</span><span className="block text-xs text-muted-foreground">Советник, секретарь, дворецкий, модератор, министр, заменитель босса и босс команды</span></span><ChevronRight className="size-4 text-primary" />
-      </button>
     </div>
-    {visible.length === 0 ? <p className="glass rounded-2xl p-4 text-center text-sm text-muted-foreground">Подходящих лиг и уровней не найдено.</p> : visible.map((league) => <article id={`league-${league.id}`} key={league.id} className="glass glass-sheen scroll-mt-4 overflow-hidden rounded-3xl">
+    {visible.length === 0 ? <p className="glass rounded-2xl p-4 text-center text-sm text-muted-foreground">Подходящих лиг и уровней не найдено.</p> : visible.map((league) => <article id={`league-${league.id}`} key={league.id} className={cn('glass glass-sheen scroll-mt-4 overflow-hidden rounded-3xl', mine?.leagueId === league.id && 'border-primary/50 ring-1 ring-primary/20')}>
       <button type="button" onClick={() => setExpanded((current) => current.includes(league.id) ? current.filter((id) => id !== league.id) : [...current, league.id])} aria-expanded={expanded.includes(league.id)} className="flex w-full items-center gap-3 p-4 text-left">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-sm font-bold text-primary">{league.rank}</span>
         <span className="min-w-0 flex-1"><span className="block font-semibold">{league.name}</span><span className="block text-xs text-muted-foreground">{league.subtitle}</span></span>
+        {mine?.leagueId === league.id ? <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">ВАША ЛИГА</span> : null}
         <span className="text-xs text-muted-foreground">{league.levels.length} ур.</span><ChevronRight className={cn('size-4 text-muted-foreground transition-transform', expanded.includes(league.id) && 'rotate-90')} />
       </button>
-      {(expanded.includes(league.id) || Boolean(query.trim() && league.matched)) ? <ol className="divide-y divide-border border-t border-border/70">{league.levels.map((level, index) => {
+      {(expanded.includes(league.id) || Boolean(query.trim())) ? <ol className="divide-y divide-border border-t border-border/70">{league.levels.map((level, index) => {
         const highlighted = query.trim() && (matches(level.name) || matches(league.name))
-        return <li key={`${league.id}-${level.name}-${index}`} className={cn('flex items-center gap-3 px-4 py-3', highlighted && 'bg-primary/10')}>
+        const isCurrent = mine?.leagueLevel === level.name && mine?.leagueId === league.id
+        return <li key={`${league.id}-${level.name}-${index}`} className={cn('flex items-center gap-3 px-4 py-3', highlighted && 'bg-primary/10', isCurrent && 'bg-primary/10')}>
           <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-foreground/5 text-xs font-semibold text-muted-foreground">{index + 1}</span>
-          <span className="min-w-0 flex-1 text-sm font-medium">{level.name}</span>
+          <span className="min-w-0 flex-1 text-sm font-medium">{level.name}{isCurrent ? <span className="ml-2 text-[10px] font-bold text-primary">ВАШ УРОВЕНЬ</span> : null}</span>
           {level.cups !== undefined ? <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold tabular-nums text-primary">{level.cups.toLocaleString('ru-RU')} куб.</span> : null}
-          {highlighted ? <span className="text-[10px] font-semibold text-primary">НАЙДЕНО</span> : null}
         </li>
       })}</ol> : null}
     </article>)}
@@ -205,9 +223,19 @@ function LeagueDirectory() {
 
 function RanksPage({ onBack }: { onBack: () => void }) {
   const ranks = ['Советник', 'Секретарь', 'Дворецкий', 'Модератор', 'Министр', 'Заменитель босса', 'Босс команды']
+  const [mine, setMine] = useState<any>(null)
+  useEffect(() => {
+    let alive = true
+    fetch('/api/company-salary', { cache: 'no-store' }).then(async (r) => {
+      const data = await r.json()
+      if (r.ok && alive) setMine(data.employee)
+    }).catch(() => undefined)
+    return () => { alive = false }
+  }, [])
   return <section className="flex flex-col gap-3">
     <header className="flex items-center gap-3"><IconButton label="Назад к лигам" onClick={onBack} className="glass"><ArrowLeft className="size-5" /></IconButton><div><h2 className="text-xl font-bold">Служебные ранги</h2><p className="text-sm text-muted-foreground">Отдельная система доверия и полномочий</p></div></header>
-    {ranks.map((rank, index) => <article key={rank} className="glass glass-sheen flex items-center gap-3 rounded-2xl p-4"><span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary">{index + 1}</span><span className="font-semibold">{rank}</span></article>)}
+    <div className="glass glass-sheen rounded-3xl border border-primary/20 p-4"><p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Ваш текущий ранг</p><p className="mt-1 font-display text-2xl font-bold">{mine?.rank || 'Не назначен'}</p></div>
+    {ranks.map((rank, index) => <article key={rank} className={cn('glass glass-sheen flex items-center gap-3 rounded-2xl p-4',mine?.rank===rank&&'border-primary/50 bg-primary/8')}><span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary">{index + 1}</span><span className="flex-1 font-semibold">{rank}</span>{mine?.rank===rank?<span className="text-xs font-bold text-primary">ВАШ РАНГ</span>:null}</article>)}
   </section>
 }
 
@@ -282,8 +310,8 @@ function ProjectsView() {
 }
 
 function OwnerAdminView(){
- const [data,setData]=useState<any>({proposals:[],employees:[],isOwner:false}),[notice,setNotice]=useState(''),[selected,setSelected]=useState<any>(null)
- async function load(){const r=await fetch('/api/company-dashboard');const d=await r.json();if(r.ok)setData(d);else setNotice(d.error||'Ошибка загрузки')}
+ const [data,setData]=useState<any>({proposals:[],employees:[],isOwner:false}),[notice,setNotice]=useState(''),[selected,setSelected]=useState<any>(null),[purchases,setPurchases]=useState<any[]>([])
+ async function load(){const r=await fetch('/api/company-dashboard',{cache:'no-store'});const d=await r.json();if(r.ok){setData(d);if(d.isOwner){const pr=await fetch('/api/games/purchases',{cache:'no-store'});const pd=await pr.json();if(pr.ok)setPurchases(pd.purchases||[])}}else setNotice(d.error||'Ошибка загрузки')}
  useEffect(()=>{void load()},[])
  const leaveRequests=data.proposals.filter((p:any)=>p.request_type==='leave_request')
  const pendingLeave=leaveRequests.filter((p:any)=>p.status==='pending')
@@ -291,10 +319,11 @@ function OwnerAdminView(){
  async function act(type:string,payload:any){const r=await fetch('/api/company-dashboard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type,payload})});const d=await r.json();if(!r.ok){setNotice(d.error||'Ошибка');return}setNotice('Изменения сохранены');await load()}
  if(!data.isOwner)return <div className="glass rounded-3xl p-4 text-sm text-muted-foreground">Панель доступна владельцу.</div>
  return <section className="flex flex-col gap-3"><div className="glass glass-sheen rounded-3xl p-4"><h2 className="text-xl font-bold">Панель владельца</h2><p className="mt-1 text-sm text-muted-foreground">Сотрудники · зарплата · заявки</p><b className="mt-3 block">{data.employees.length} сотрудников</b></div>
+ <section className="glass glass-sheen rounded-3xl p-4"><div className="flex items-center justify-between gap-2"><h3 className="font-bold">Покупки Первогорный Games</h3><span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold">{purchases.length} за 7 дней</span></div>{purchases.length===0?<p className="mt-2 text-sm text-muted-foreground">Покупок за последнюю неделю пока нет.</p>:purchases.map((purchase:any)=><article key={purchase.id} className="mt-3 rounded-2xl border border-border p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><b>{purchase.buyerName}</b><p className="text-xs text-muted-foreground">{purchase.buyerEmail}</p></div><span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold">{purchase.priceEmeralds} изум.</span></div><p className="mt-2 text-sm font-semibold">{purchase.productName}</p><p className="text-xs text-muted-foreground">Магазин: {purchase.storeName}</p><p className="mt-1 text-[11px] text-muted-foreground">Куплено: {new Date(purchase.purchasedAt).toLocaleString('ru-RU')} · до {new Date(purchase.expiresAt).toLocaleString('ru-RU')}</p></article>)}</section>
  <section className="glass glass-sheen rounded-3xl border border-primary/20 p-4"><div className="flex items-center justify-between gap-2"><h3 className="font-bold">Заявки на отпуск</h3><span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold">{pendingLeave.length} новых</span></div>{pendingLeave.length===0?<p className="mt-2 text-sm text-muted-foreground">Ожидающих заявок на отпуск нет.</p>:pendingLeave.map((p:any)=><article key={p.id} className="mt-3 rounded-2xl border border-border p-3"><div className="flex items-start justify-between gap-2"><b>{p.requester_name}</b><span className="text-[11px] text-muted-foreground">{new Date(p.created_at).toLocaleDateString('ru-RU')}</span></div><p className="mt-2 text-sm font-semibold">Период: {p.payload?.startDate} — {p.payload?.endDate} · {p.payload?.days||'—'} дн.</p><p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">Причина: {p.payload?.reason||'Не указана'}</p><div className="mt-3 grid grid-cols-2 gap-2"><button onClick={()=>void act('review',{id:p.id,status:'approved'})} className="rounded-xl bg-primary py-2.5 text-xs font-semibold text-primary-foreground">Одобрить отпуск</button><button onClick={()=>void act('review',{id:p.id,status:'cancelled'})} className="rounded-xl border border-destructive/30 py-2.5 text-xs font-semibold text-destructive">Отклонить</button></div></article>)}{leaveRequests.some((p:any)=>p.status!=='pending')?<div className="mt-4 border-t border-border pt-3"><h4 className="text-xs font-semibold text-muted-foreground">История решений</h4>{leaveRequests.filter((p:any)=>p.status!=='pending').slice(0,5).map((p:any)=><div key={p.id} className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-foreground/5 p-2 text-xs"><span>{p.requester_name} · {p.payload?.startDate} — {p.payload?.endDate}</span><b>{p.status==='approved'?'Одобрено':'Отклонено'}</b></div>)}</div>:null}</section>
- <section className="glass glass-sheen rounded-3xl p-4"><h3 className="font-bold">Сотрудники и зарплата</h3>{data.employees.map((e:any)=><article key={e.user_id} className="mt-3 rounded-2xl border border-border p-3"><div className="flex items-center justify-between"><div><b>{e.name}</b><p className="text-xs text-muted-foreground">{e.profession.join(', ')}</p></div><button onClick={()=>setSelected(e)} className="text-xs font-semibold text-primary">Профиль</button></div><p className="mt-2 text-xs">{e.fruits} фруктов · {e.cups} кубков · {e.work_percent}% · {e.emeralds||0} изумрудов</p><div className="mt-3 grid grid-cols-2 gap-2"><button onClick={()=>void act('salary',{userId:e.user_id})} className="rounded-xl bg-primary py-2.5 text-xs font-semibold text-primary-foreground">Отметить рабочим</button><button onClick={()=>void act('non_work_day',{userId:e.user_id})} className="rounded-xl border py-2.5 text-xs font-semibold">Отметить пропущенным</button></div></article>)}</section>
+ <section className="glass glass-sheen rounded-3xl p-4"><h3 className="font-bold">Сотрудники и зарплата</h3>{data.employees.map((e:any)=><article key={e.user_id} className="mt-3 rounded-2xl border border-border p-3"><div className="flex items-center justify-between"><div><b>{e.name}</b><p className="text-xs text-muted-foreground">{e.profession.join(', ')}</p></div><button onClick={()=>setSelected(e)} className="text-xs font-semibold text-primary">Профиль</button></div><p className="mt-2 text-xs">{e.fruits} фруктов · {e.is_owner?'∞':e.cups} кубков · {e.is_owner?'∞':e.work_percent}% · {e.is_owner?'∞':e.emeralds||0} изумрудов</p><p className="mt-1 text-xs text-muted-foreground">Лига: {e.league} · Ранг: {e.employee_rank||'не назначен'}</p><div className="mt-3 grid grid-cols-2 gap-2"><button onClick={()=>void act('salary',{userId:e.user_id})} className="rounded-xl bg-primary py-2.5 text-xs font-semibold text-primary-foreground">Отметить рабочим</button><button onClick={()=>void act('non_work_day',{userId:e.user_id})} className="rounded-xl border py-2.5 text-xs font-semibold">Отметить пропущенным</button></div></article>)}</section>
  <section className="glass glass-sheen rounded-3xl p-4"><h3 className="font-bold">Другие заявки владельцу</h3>{otherPending.map((p:any)=><article key={p.id} className="mt-3 rounded-2xl border p-3"><b>{p.request_type==='leave_request'?'Заявка на отпуск':p.request_type==='profession_change'?'Заявка на смену профессии':p.payload?.name||p.payload?.item||'Предложение'}</b><p className="mt-1 text-xs text-muted-foreground">{p.requester_name} · {new Date(p.created_at).toLocaleString('ru-RU')}</p><p className="mt-1 text-sm text-muted-foreground">{p.request_type==='leave_request'?(`Период: ${p.payload?.startDate} — ${p.payload?.endDate} · ${p.payload?.days} дн.\nПричина: ${p.payload?.reason}`):p.request_type==='profession_change'?'Новые профессии: '+(p.payload?.professions||[]).join(', '):(p.payload?.description||p.payload?.room||'')}</p>{Array.isArray(p.payload?.items)?<p className="mt-2 text-xs">Предметы: {p.payload.items.join(', ')}</p>:null}<div className="mt-3 grid grid-cols-2 gap-2"><button onClick={()=>void act('review',{id:p.id,status:'approved'})} className="rounded-xl bg-primary py-2 text-xs text-primary-foreground">Одобрить</button><button onClick={()=>void act('review',{id:p.id,status:'cancelled'})} className="rounded-xl border border-destructive/30 py-2 text-xs text-destructive">Отклонить</button></div></article>)}</section>
- {selected?<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onClick={()=>setSelected(null)}><div className="glass-strong glass-sheen animate-rise w-full max-w-sm rounded-3xl p-5" onClick={e=>e.stopPropagation()}><h3 className="text-lg font-bold">Профиль сотрудника</h3><label className="mt-3 block text-xs text-muted-foreground">Имя<input value={selected.name} onChange={e=>setSelected({...selected,name:e.target.value})} className="mt-1 w-full rounded-xl bg-foreground/5 p-3 text-sm"/></label><label className="mt-3 block text-xs text-muted-foreground">Профессии через запятую<input value={selected.profession.join(', ')} onChange={e=>setSelected({...selected,profession:e.target.value.split(',').map((x:string)=>x.trim()).filter(Boolean)})} className="mt-1 w-full rounded-xl bg-foreground/5 p-3 text-sm"/></label>{[['fruits','Фрукты'],['cups','Кубки'],['work_percent','Проценты'],['emeralds','Изумруды']].map(([key,label])=><label key={key} className="mt-3 block text-xs text-muted-foreground">{label}<input type="number" value={selected[key]} onChange={e=>setSelected({...selected,[key]:Number(e.target.value)})} className="mt-1 w-full rounded-xl bg-foreground/5 p-3 text-sm"/></label>)}<button onClick={()=>void act('employee_update',{userId:selected.user_id,name:selected.name,profession:selected.profession,fruits:selected.fruits,cups:selected.cups,work_percent:selected.work_percent})} className="mt-4 w-full rounded-full bg-primary py-3 font-semibold text-primary-foreground">Сохранить изменения</button><button onClick={()=>setSelected(null)} className="mt-2 w-full rounded-full border py-3 text-sm">Закрыть</button></div></div>:null}{notice?<p className="rounded-xl bg-primary/10 p-3 text-sm">{notice}</p>:null}</section>
+ {selected?<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onClick={()=>setSelected(null)}><div className="glass-strong glass-sheen animate-rise w-full max-w-sm rounded-3xl p-5" onClick={e=>e.stopPropagation()}><h3 className="text-lg font-bold">Профиль сотрудника</h3><label className="mt-3 block text-xs text-muted-foreground">Имя<input value={selected.name} onChange={e=>setSelected({...selected,name:e.target.value})} className="mt-1 w-full rounded-xl bg-foreground/5 p-3 text-sm"/></label><label className="mt-3 block text-xs text-muted-foreground">Профессии через запятую<input value={selected.profession.join(', ')} onChange={e=>setSelected({...selected,profession:e.target.value.split(',').map((x:string)=>x.trim()).filter(Boolean)})} className="mt-1 w-full rounded-xl bg-foreground/5 p-3 text-sm"/></label>{[['fruits','Фрукты']].map(([key,label])=><label key={key} className="mt-3 block text-xs text-muted-foreground">{label}<input type="number" value={selected[key]} onChange={e=>setSelected({...selected,[key]:Number(e.target.value)})} className="mt-1 w-full rounded-xl bg-foreground/5 p-3 text-sm"/></label>)}{selected.is_owner?<p className="mt-3 rounded-xl bg-primary/10 p-3 text-sm font-semibold text-primary">Кубки: ∞ · Проценты: ∞ · Изумруды: ∞</p>:[['cups','Кубки'],['work_percent','Проценты'],['emeralds','Изумруды']].map(([key,label])=><label key={key} className="mt-3 block text-xs text-muted-foreground">{label}<input type="number" value={selected[key]} onChange={e=>setSelected({...selected,[key]:Number(e.target.value)})} className="mt-1 w-full rounded-xl bg-foreground/5 p-3 text-sm"/></label>)}<button onClick={()=>void act('employee_update',{userId:selected.user_id,name:selected.name,profession:selected.profession,fruits:selected.fruits,cups:selected.cups,work_percent:selected.work_percent,emeralds:selected.emeralds})} className="mt-4 w-full rounded-full bg-primary py-3 font-semibold text-primary-foreground">Сохранить изменения</button><button onClick={()=>setSelected(null)} className="mt-2 w-full rounded-full border py-3 text-sm">Закрыть</button></div></div>:null}{notice?<p className="rounded-xl bg-primary/10 p-3 text-sm">{notice}</p>:null}</section>
 }
 
 
@@ -366,57 +395,64 @@ function AdminTasksView(){
 function GamesShopView() {
   const [storeId, setStoreId] = useState('tolan')
   const [search, setSearch] = useState('')
+  const [selectedProduct, setSelectedProduct] = useState<{id:string;name:string;category:string;price:number}|null>(null)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
   const selectedStore = gamesStores.find((store) => store.id === storeId) ?? gamesStores[0]
-  const catalog = selectedStore.sharedCatalog
-    ? gamesStores.find((store) => store.id === selectedStore.sharedCatalog)?.products ?? []
-    : selectedStore.products
-  const filtered = catalog.filter((product) =>
-    `${product.name} ${product.category}`.toLowerCase().includes(search.trim().toLowerCase()),
-  )
+  const catalog = selectedStore.sharedCatalog ? gamesStores.find((store) => store.id === selectedStore.sharedCatalog)?.products ?? [] : selectedStore.products
+  const filtered = catalog.filter((product) => (product.name + ' ' + product.category).toLowerCase().includes(search.trim().toLowerCase()))
+
+  async function confirmPurchase() {
+    if (!selectedProduct) return
+    setBusy(true); setNotice('')
+    try {
+      const response = await fetch('/api/games/purchases', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ storeId, productId: selectedProduct.id }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось оформить покупку')
+      setNotice(data.unlimited ? 'Покупка подтверждена. Безлимитный баланс владельца не изменён.' : 'Покупка подтверждена. Изумруды списаны.')
+      setSelectedProduct(null)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Ошибка покупки')
+    } finally { setBusy(false) }
+  }
 
   return (
     <section className="flex flex-col gap-4">
       <div className="glass glass-sheen rounded-3xl p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Каталог товаров</p>
-            <h2 className="mt-1 text-xl font-bold">Магазины Games</h2>
-          </div>
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary"><Gem className="size-5" /></span>
-        </div>
-        <p className="mt-2 text-sm text-muted-foreground">Все цены указаны в изумрудах. Выбери магазин, чтобы посмотреть его ассортимент.</p>
+        <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Каталог товаров</p><h2 className="mt-1 text-xl font-bold">Магазины Games</h2></div><span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary"><Gem className="size-5"/></span></div>
+        <p className="mt-2 text-sm text-muted-foreground">Все цены указаны в изумрудах. Нажмите «Купить», чтобы проверить заказ и подтвердить его.</p>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {gamesStores.map((store) => {
           const active = store.id === storeId
           const count = store.sharedCatalog ? gamesStores.find((item) => item.id === store.sharedCatalog)?.products.length ?? 0 : store.products.length
-          return (
-            <button key={store.id} type="button" onClick={() => { setStoreId(store.id); setSearch('') }} aria-pressed={active}
-              className={cn('glass glass-sheen flex min-h-20 flex-col items-start justify-between rounded-2xl p-3 text-left transition active:scale-[0.98]', active && 'border-primary/50 bg-primary/10 shadow-md shadow-primary/10')}>
-              <span className="font-semibold">{store.name}</span>
-              <span className="text-xs text-muted-foreground">{count} товаров{store.sharedCatalog ? ' · общий каталог' : ''}</span>
-            </button>
-          )
+          return <button key={store.id} type="button" onClick={() => { setStoreId(store.id); setSearch(''); setNotice('') }} aria-pressed={active} className={cn('glass glass-sheen flex min-h-20 flex-col items-start justify-between rounded-2xl p-3 text-left transition active:scale-[0.98]', active && 'border-primary/50 bg-primary/10 shadow-md shadow-primary/10')}><span className="font-semibold">{store.name}</span><span className="text-xs text-muted-foreground">{count} товаров{store.sharedCatalog ? ' · общий каталог' : ''}</span></button>
         })}
       </div>
-      <div className="glass glass-sheen flex h-11 items-center gap-2 rounded-full px-4">
-        <Search aria-hidden className="size-4 text-muted-foreground" />
-        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Найти товар или категорию" aria-label="Поиск товаров" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
-        {search ? <button type="button" onClick={() => setSearch('')} aria-label="Очистить поиск"><X className="size-4" /></button> : null}
-      </div>
-      <div className="flex items-center justify-between px-1">
-        <div><h3 className="text-lg font-bold">{selectedStore.name}</h3><p className="text-sm text-muted-foreground">{selectedStore.description}</p></div>
-        <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{filtered.length} позиций</span>
-      </div>
-      {filtered.length === 0 ? <div className="glass rounded-2xl p-5 text-center text-sm text-muted-foreground">Ничего не найдено</div> : (
-        <div className="flex flex-col gap-2">
-          {filtered.map((product) => <article key={product.id} className="glass glass-sheen flex items-center gap-3 rounded-2xl p-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Gem className="size-4.5" /></span>
-            <div className="min-w-0 flex-1"><p className="font-semibold leading-snug">{product.name}</p></div>
-            <span className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1.5 text-sm font-bold tabular-nums text-primary">{product.price}<Gem className="size-3.5" /></span>
-          </article>)}
+      <div className="glass glass-sheen flex h-11 items-center gap-2 rounded-full px-4"><Search aria-hidden className="size-4 text-muted-foreground"/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Найти товар или категорию" aria-label="Поиск товаров" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"/>{search ? <button type="button" onClick={() => setSearch('')} aria-label="Очистить поиск"><X className="size-4"/></button> : null}</div>
+      <div className="flex items-center justify-between px-1"><div><h3 className="text-lg font-bold">{selectedStore.name}</h3><p className="text-sm text-muted-foreground">{selectedStore.description}</p></div><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{filtered.length} позиций</span></div>
+      {notice ? <p role="status" className="rounded-2xl bg-primary/10 p-3 text-sm text-primary">{notice}</p> : null}
+      {filtered.length === 0 ? <div className="glass rounded-2xl p-5 text-center text-sm text-muted-foreground">Ничего не найдено</div> : <div className="flex flex-col gap-2">
+        {filtered.map((product) => <article key={product.id} className="glass glass-sheen flex items-center gap-3 rounded-2xl p-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Gem className="size-4.5"/></span>
+          <div className="min-w-0 flex-1"><p className="font-semibold leading-snug">{product.name}</p><p className="text-xs text-muted-foreground">{product.category}</p></div>
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1.5 text-sm font-bold tabular-nums text-primary">{product.price}<Gem className="size-3.5"/></span>
+          <button type="button" onClick={() => { setSelectedProduct(product); setNotice('') }} className="rounded-full bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">Купить</button>
+        </article>)}
+      </div>}
+      {selectedProduct ? <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Подтверждение покупки">
+        <div className="glass-strong glass-sheen w-full max-w-sm rounded-3xl p-5 shadow-2xl">
+          <h3 className="text-xl font-bold">Подтвердить покупку?</h3>
+          <p className="mt-3 text-sm text-muted-foreground">Магазин: <b className="text-foreground">{selectedStore.name}</b></p>
+          <p className="mt-1 font-semibold">{selectedProduct.name}</p>
+          <div className="mt-3 flex items-center justify-between rounded-2xl bg-primary/8 p-3"><span className="text-sm text-muted-foreground">Стоимость</span><span className="flex items-center gap-1 font-bold">{selectedProduct.price}<Gem className="size-4"/></span></div>
+          <p className="mt-3 text-xs text-muted-foreground">После подтверждения покупка появится в панели владельца. Запись хранится одну неделю.</p>
+          <div className="mt-4 grid grid-cols-2 gap-2"><button type="button" disabled={busy} onClick={() => setSelectedProduct(null)} className="rounded-full border border-border px-3 py-3 text-sm font-semibold">Отмена</button><button type="button" disabled={busy} onClick={() => void confirmPurchase()} className="rounded-full bg-primary px-3 py-3 text-sm font-semibold text-primary-foreground">{busy ? 'Проверяем…' : 'Подтвердить'}</button></div>
         </div>
-      )}
+      </div> : null}
     </section>
   )
 }
