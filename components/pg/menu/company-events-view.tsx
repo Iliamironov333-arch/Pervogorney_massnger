@@ -97,10 +97,10 @@ export function CompanyEventsView() {
       <div className="grid grid-cols-7">
         {monthCells.map((date,index) => {
           const dayEvents=eventsFor(date), inMonth=date.getMonth()===cursor.getMonth(), today=sameDay(date,new Date())
-          return <button key={keyOf(date)} type="button" onClick={()=>{setSelectedDate(date);setCursor(date);setView('day')}} className={'min-h-24 border-b border-r border-border/60 p-1.5 text-left transition hover:bg-primary/[0.04] '+(!inMonth?'bg-foreground/[0.025] text-muted-foreground/50':'')+(today?' bg-primary/[0.055]':'')}>
+          return <div key={keyOf(date)} role="button" tabIndex={0} onClick={()=>{setSelectedDate(date);setCursor(date);setView('day')}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelectedDate(date);setCursor(date);setView('day')}}} className={'min-h-24 border-b border-r border-border/60 p-1.5 text-left transition hover:bg-primary/[0.04] '+(!inMonth?'bg-foreground/[0.025] text-muted-foreground/50':'')+(today?' bg-primary/[0.055]':'')}>
             <span className={'mb-1 flex size-6 items-center justify-center rounded-full text-xs '+(today?'bg-primary font-bold text-primary-foreground':'font-medium')}>{date.getDate()}</span>
             <div className="flex flex-col gap-1">{dayEvents.slice(0,3).map(event=><EventPill key={event.id} event={event} onClick={()=>setSelectedEvent(event)}/>)}{dayEvents.length>3?<span className="px-1 text-[10px] font-semibold text-muted-foreground">+ ещё {dayEvents.length-3}</span>:null}</div>
-          </button>
+          </div>
         })}
       </div>
     </div> : null}
@@ -124,6 +124,7 @@ export function CompanyEventsView() {
 export function CompanyEventsAdmin() {
   const [events,setEvents]=useState<CompanyEvent[]>([])
   const [allowed,setAllowed]=useState(false)
+  const [checkedAccess,setCheckedAccess]=useState(false)
   const [title,setTitle]=useState('')
   const [description,setDescription]=useState('')
   const [date,setDate]=useState(new Date().toLocaleDateString('en-CA'))
@@ -135,7 +136,7 @@ export function CompanyEventsAdmin() {
   const [busy,setBusy]=useState(false)
   const [notice,setNotice]=useState('')
 
-  async function load(){const r=await fetch('/api/company-events',{cache:'no-store'});const d=await r.json();if(r.ok){setEvents(d.events||[]);setAllowed(d.canManage===true)}}
+  async function load(){const r=await fetch('/api/company-events',{cache:'no-store'});const d=await r.json();if(r.ok){setEvents(d.events||[]);setAllowed(d.canManage===true);setCheckedAccess(true)}}
   useEffect(()=>{void load()},[])
 
   async function chooseImage(file:File|null){setImageFile(file);setImageUrl('');if(!file)return;setUploading(true);setNotice('');try{const url=await uploadCompanyEventImage(file);setImageUrl(url)}catch(error){setImageFile(null);setNotice(error instanceof Error?error.message:'Не удалось загрузить фото')}finally{setUploading(false)}}
@@ -152,6 +153,7 @@ export function CompanyEventsAdmin() {
   }
   async function remove(id:string){const r=await fetch('/api/company-events?id='+encodeURIComponent(id),{method:'DELETE'});const d=await r.json();if(!r.ok){setNotice(d.error||'Не удалось удалить мероприятие');return}setNotice('Мероприятие удалено');await load()}
 
+  if (!checkedAccess) return <div className="glass rounded-2xl p-4 text-sm text-muted-foreground">Проверяем права доступа…</div>
   if (!allowed) return <div className="glass rounded-2xl p-4 text-sm text-muted-foreground">Создавать мероприятия может только владелец компании.</div>
 
   return <section className="glass glass-sheen rounded-3xl p-4">
