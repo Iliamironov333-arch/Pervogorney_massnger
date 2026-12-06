@@ -150,7 +150,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ chatI
       WHERE id = ${messageId}::uuid AND chat_id = ${chatId}::uuid
         AND author_id = ${session.user.id} AND deleted_at IS NULL
       RETURNING id::text AS id, author_id AS "authorId", body AS text,
-        attachment AS attachment, to_char(created_at AT TIME ZONE 'UTC', 'HH24:MI') AS time,
+        attachment AS attachment, created_at AS "createdAt",
+        to_char(created_at AT TIME ZONE 'UTC', 'HH24:MI') AS time,
         reply_to_id::text AS "replyToId"
     `
     if (!rows.length) return Response.json({ error: 'Можно повторно загрузить только своё сообщение' }, { status: 404 })
