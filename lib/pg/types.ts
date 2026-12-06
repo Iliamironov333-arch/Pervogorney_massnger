@@ -63,6 +63,7 @@ export interface Message {
   authorId: string
   text: string
   time: string
+  createdAt?: string
   kind?: MessageKind
   status?: MessageStatus
   reactions?: Reaction[]
