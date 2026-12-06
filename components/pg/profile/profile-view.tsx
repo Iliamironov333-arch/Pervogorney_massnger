@@ -14,12 +14,12 @@ type ProfileData = {
   profession?: string[]
   position?: string | null
   rank?: string | null
+  league?: string | null
   status?: string | null
   balance?: { percent: number; cups: number; emeralds: number } | null
   workdays?: { working: number; nonWorking: number; leave: number } | null
   tasks?: { completed: number; assigned: number; items: Array<{id:string;title:string;status:string;reviewed_at?:string|null;due_at?:string|null}> } | null
   fines?: Array<{ id: string; note: string; created_at: string; cups_delta: number; percent_delta: number }> | null
-  activity?: Array<{ id: string; entry_type: string; note: string; created_at: string; cups_delta: number; percent_delta: number; fruits_delta: number }> | null
   history?: Array<{ id: string; entry_type: string; note: string; created_at: string; cups_delta: number; percent_delta: number; fruits_delta: number }> | null
 }
 const number = (v: number) => Number(v || 0).toLocaleString('ru-RU')
@@ -68,7 +68,7 @@ function EmployeeProfile({ userId, own = false }: { userId: string; own?: boolea
         </header>
         {loading ? <GlassCard className="p-6 text-sm text-muted-foreground">Загружаем данные сотрудника…</GlassCard> : error ? <GlassCard className="p-6 text-sm text-destructive">{error}</GlassCard> : profile ? <>
           <GlassCard className="flex items-center gap-4 p-5">
-            <Avatar initials={(profile.displayName || 'С').split(/\s+/).slice(0,2).map((x) => x[0]).join('').toUpperCase()} tone="accent" size={76} online />
+            <Avatar initials={(profile.displayName || 'С').split(/\s+/).slice(0,2).map((x) => x[0]).join('').toUpperCase()} tone="accent" size={76} online src={profile.avatarUrl} />
             <div className="min-w-0 flex-1">
               <h2 className="truncate font-display text-2xl font-bold">{profile.displayName}</h2>
               {profile.username && <p className="text-sm text-primary">{profile.username}</p>}
@@ -77,6 +77,14 @@ function EmployeeProfile({ userId, own = false }: { userId: string; own?: boolea
               {profile.description && <p className="mt-2 text-sm leading-relaxed">{profile.description}</p>}
             </div>
           </GlassCard>
+
+          <section>
+            <SectionLabel>Положение в компании</SectionLabel>
+            <div className="grid grid-cols-2 gap-3">
+              <GlassCard className="p-4"><p className="text-xs font-semibold tracking-wide text-muted-foreground">МОЯ ЛИГА</p><p className="mt-2 font-display text-lg font-bold">{profile.league || 'Пока не определена'}</p><p className="mt-1 text-xs text-muted-foreground">Текущий уровень лиги</p></GlassCard>
+              <GlassCard className="p-4"><p className="text-xs font-semibold tracking-wide text-muted-foreground">МОЙ РАНГ</p><p className="mt-2 font-display text-lg font-bold">{profile.rank || 'Не назначен'}</p><p className="mt-1 text-xs text-muted-foreground">Служебное положение</p></GlassCard>
+            </div>
+          </section>
 
           <section>
             <SectionLabel>Мой баланс</SectionLabel>
@@ -118,13 +126,6 @@ function EmployeeProfile({ userId, own = false }: { userId: string; own?: boolea
             {profile.fines ? profile.fines.length ? <GlassCard className="divide-y divide-border overflow-hidden">
               {profile.fines.map((item) => <EventRow key={item.id} item={item} warning />)}
             </GlassCard> : <GlassCard className="p-4 text-sm text-muted-foreground">Штрафов в истории не найдено</GlassCard> : <PrivateNotice />}
-          </section>
-
-          <section>
-            <SectionLabel>Моя активность</SectionLabel>
-            {profile.activity ? profile.activity.length ? <GlassCard className="divide-y divide-border overflow-hidden">
-              {profile.activity.map((item) => <EventRow key={item.id} item={item} />)}
-            </GlassCard> : <GlassCard className="p-4 text-sm text-muted-foreground">Пока нет событий для отображения</GlassCard> : <PrivateNotice />}
           </section>
 
           <section>
