@@ -36,7 +36,7 @@ export async function POST(req:Request){
  const b=await req.json() as any,s=db()
  if(b.type==='submit'){
   const id=String(b.assignmentId||''),description=String(b.description||'').trim().slice(0,3000),image=typeof b.imageUrl==='string'&&b.imageUrl.startsWith('https://')?b.imageUrl:null
-  const own=await s`SELECT task_id FROM messenger.company_task_assignments WHERE id=${id}::uuid AND user_id=${u.id} AND status IN ('active','rejected') LIMIT 1`
+  const own=await s`SELECT a.task_id FROM messenger.company_task_assignments a JOIN messenger.company_tasks t ON t.id=a.task_id WHERE a.id=${id}::uuid AND a.user_id=${u.id} AND a.status IN ('active','rejected') AND t.due_at>now() LIMIT 1`
   if(!own.length)return Response.json({error:'Задача недоступна или уже отправлена на проверку'},{status:404})
   const r=await s`UPDATE messenger.company_task_assignments SET status='submitted',submitted_at=now(),submission_description=${description},submission_image_url=${image},review_note='' WHERE task_id=${own[0].task_id} AND status IN ('active','rejected') RETURNING id`
   return r.length?Response.json({ok:true,participantsSubmitted:r.length}):Response.json({error:'Отчёт уже отправлен'},{status:409})
