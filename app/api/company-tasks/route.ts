@@ -51,8 +51,8 @@ export async function POST(req:Request){
  if(b.type==='create'){
   const title=String(b.title||'').trim().slice(0,160),description=String(b.description||'').trim().slice(0,4000)
   const professions=Array.isArray(b.professions)?[...new Set(b.professions.map(String))].filter((x:string)=>['Разведчик','Охранник','Строитель','Разнорабочий'].includes(x)):[]
-  const due=new Date(b.dueAt),tokens=Math.floor(Number(b.tokensReward)||0)
-  if(!title||!description||!professions.length||!Number.isFinite(due.getTime())||due<=new Date()||tokens<0||tokens>1000000)return Response.json({error:'Заполните название, описание, профессии, Tokens и будущий срок'},{status:400})
+  const due=new Date(Date.now()+24*60*60*1000),tokens=Math.floor(Number(b.tokensReward)||0)
+  if(!title||!description||!professions.length||tokens<0||tokens>1000000)return Response.json({error:'Заполните название, описание, профессии и количество Tokens'},{status:400})
   const rewards={cups:Math.max(0,Math.floor(Number(b.rewards?.cups)||0)),percent:Math.max(0,Math.floor(Number(b.rewards?.percent)||0)),emeralds:Math.max(0,Math.floor(Number(b.rewards?.emeralds)||0))}
   const people=await s`SELECT u.id::text user_id,COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) profession FROM neon_auth."user" u LEFT JOIN messenger.company_employees e ON e.user_id=u.id::text WHERE COALESCE(u.banned,false)=false AND u.role<>'owner'`
   const ids=people.filter((person:any)=>{const ps=person.profession as string[];if(ps.includes('Разнорабочий'))return true;return ps.some((p:string)=>professions.includes(p)&&p!=='Разнорабочий')}).map((x:any)=>String(x.user_id))
