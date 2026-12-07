@@ -156,7 +156,7 @@ export function EmployeesView() {
           <div className="mt-5 flex items-end gap-2 sm:gap-4">
             {winnerCard(2, 'h-24', '2 фрукта · +10%')}
             {winnerCard(1, 'h-36', '3 фрукта · 20 изумрудов')}
-            {winnerCard(3, 'h-16', '1 фрукт')}
+            {winnerCard(3, 'h-24', '1 фрукт')}
           </div>
           <div className="mt-4 rounded-2xl bg-foreground/5 p-3 text-xs text-muted-foreground">
             В рейтинг входят рабочие дни, уровень активности, зарплата по профессии, выполненные задачи и штрафы текущей недели. Прошлые недели не учитываются.
