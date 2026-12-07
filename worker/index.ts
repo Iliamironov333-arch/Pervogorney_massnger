@@ -4,6 +4,7 @@ import { recordAutomaticWorkdays } from '../lib/company-attendance'
 import { finalizePreviousCompanyWeek } from '../lib/company-weekly-ranking'
 import { purgeExpiredStories } from '../lib/stories-cleanup'
 import { resetCompanyTokenDay } from '../lib/company-tokens'
+import { expireOverdueCompanyTasks } from '../lib/company-tasks-cleanup'
 
 export default {
   fetch(request: Request, env: any, ctx: any) {
@@ -23,6 +24,7 @@ export default {
       await recordAutomaticWorkdays(env)
       await resetCompanyTokenDay(env)
     }
+    await expireOverdueCompanyTasks(env)
     await purgeExpiredStories(env)
     await purgeExpiredCloudinaryMedia(env)
   },
