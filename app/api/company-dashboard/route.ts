@@ -72,7 +72,7 @@ export async function POST(request:Request) {
       if(String(status)==='approved' && proposal.request_type==='profession_change') {
         const payload=(proposal.payload||{}) as Record<string,unknown>
         const professions=Array.isArray(payload.professions)?payload.professions.filter((x):x is string=>typeof x==='string' && ['Разнорабочий','Строитель','Охранник','Разведчик'].includes(x)): []
-        if(!professions.length) return Response.json({error:'В заявке не указаны допустимые профессии'},{status:400})
+        if(!professions.length || (professions.includes('Разнорабочий') ? professions.length !== 1 : professions.length > 2)) return Response.json({error:'Допустимы максимум две обычные профессии либо только Разнорабочий'},{status:400})
         await sql`INSERT INTO messenger.company_employees(user_id,profession) VALUES(${proposal.requester_id},${professions}) ON CONFLICT(user_id) DO UPDATE SET profession=EXCLUDED.profession,updated_at=now()`
       }
       if(String(status)==='approved' && proposal.request_type==='leave_request') {
@@ -111,6 +111,7 @@ export async function POST(request:Request) {
       if(!target) return Response.json({error:'Не выбран сотрудник'},{status:400})
       const name=typeof body.payload?.name==='string'?body.payload.name.trim().slice(0,80):''
       const professions=Array.isArray(body.payload?.profession)?body.payload.profession.filter((x):x is string=>typeof x==='string' && ['Разнорабочий','Строитель','Охранник','Разведчик'].includes(x)):['Разнорабочий']
+      if(!professions.length || (professions.includes('Разнорабочий') ? professions.length !== 1 : professions.length > 2)) return Response.json({error:'Допустимы максимум две обычные профессии либо только Разнорабочий'},{status:400})
       const fruits=Math.max(0,Math.min(100000,Number(body.payload?.fruits)||0))
       const targetRole=await sql`SELECT role FROM neon_auth."user" WHERE id::text=${target} LIMIT 1`
       const targetIsOwner=targetRole[0]?.role==='owner'
