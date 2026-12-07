@@ -30,6 +30,9 @@ type WeeklyWinner = Employee & {
   activityLabel: string
   completedTasksWeek: number
   finesWeek: number
+  weeklyFruits: number
+  weeklyCups: number
+  weeklyPercent: number
   score: number
 }
 
@@ -102,7 +105,7 @@ export function EmployeesView() {
           {winner ? <>
             <Avatar initials={winner.name.split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase()} tone="accent" size={54} src={winner.avatarUrl || undefined} />
             <span className="max-w-full truncate text-xs font-bold">{winner.name}</span>
-            <span className="text-[10px] text-muted-foreground">{fmt(winner.score)} баллов</span><span className="text-[10px] text-muted-foreground">{winner.weeklyWorkdays} дн. · {winner.activityLabel}</span><span className="text-[10px] text-muted-foreground">{winner.completedTasksWeek} задач · {winner.finesWeek} штрафов</span>
+            <span className="text-[10px] text-muted-foreground">{fmt(winner.score)} баллов</span><span className="text-[10px] text-muted-foreground">{winner.weeklyWorkdays} дн. · {winner.activityLabel}</span><span className="text-[10px] text-muted-foreground">{winner.completedTasksWeek} задач · {winner.finesWeek} штрафов</span><span className="text-[10px] text-muted-foreground">Зарплата: {fmt(winner.weeklyFruits)} фр. · {fmt(winner.weeklyCups)} куб. · {fmt(winner.weeklyPercent)}%</span>
           </> : <span className="text-xs text-muted-foreground">Пока пусто</span>}
         </div>
         <div className={`flex w-full flex-col items-center justify-center rounded-t-2xl bg-gradient-to-b ${tones.base} ${height} border border-white/30 shadow-inner`}>
