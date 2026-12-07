@@ -20,7 +20,7 @@ export async function GET() {
       FROM neon_auth."user" u
       LEFT JOIN messenger.profiles p ON p.user_id=u.id::text
       LEFT JOIN messenger.company_employees e ON e.user_id=u.id::text
-      WHERE COALESCE(u.banned,false)=false
+      WHERE COALESCE(u.banned,false)=false AND (u.role='owner' OR e.user_id IS NOT NULL)
       ORDER BY COALESCE(e.cups,0) DESC, name ASC
     `
     const people = rows.map((row: any) => {
