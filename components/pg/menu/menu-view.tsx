@@ -291,6 +291,7 @@ function ProfessionsView() {
   const [confirm, setConfirm] = useState(false)
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
+  useEffect(() => { fetch('/api/company-tokens').then(r => r.json()).then(d => { if (Array.isArray(d.professions) && d.professions.length) { setCurrent(d.professions); setChosen(d.professions) } }).catch(() => {}) }, [])
   const toggle = (name: string) => setChosen((items) => {
     if (name === 'Разнорабочий') return items.includes(name) ? [] : ['Разнорабочий']
     const withoutGeneral = items.filter((item) => item !== 'Разнорабочий')
@@ -310,7 +311,7 @@ function ProfessionsView() {
   }
   return <section className="flex flex-col gap-3">
     <div className="glass glass-sheen rounded-3xl p-4">
-      <div className="flex items-center justify-between gap-2"><div><p className="text-xs uppercase tracking-wider text-muted-foreground">Моя профессия</p><h2 className="mt-1 text-xl font-bold">Разнорабочий</h2></div><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">По умолчанию</span></div>
+      <div className="flex items-center justify-between gap-2"><div><p className="text-xs uppercase tracking-wider text-muted-foreground">Моя профессия</p><h2 className="mt-1 text-xl font-bold">{current.join(", ")}</h2></div><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">По умолчанию</span></div>
       <p className="mt-2 text-sm text-muted-foreground">Можно выбрать до двух обычных профессий одновременно. Разнорабочий выбирается отдельно и объединяет все три направления.</p>
       <div className="mt-3 flex flex-wrap gap-2">{current.map((name) => <span key={name} className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">{name} · выбрано</span>)}</div>
       <div className="mt-4 flex flex-col gap-2">{professionInfo.map((p) => <button key={p.name} type="button" onClick={() => toggle(p.name)} className={cn('flex items-center gap-3 rounded-2xl border p-3 text-left transition',chosen.includes(p.name)?'border-primary/40 bg-primary/10':'border-border/70 bg-background/20')}><span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><p.icon className="size-5"/></span><span className="min-w-0 flex-1"><span className="block font-semibold">{p.name}</span><span className="block text-xs text-muted-foreground">{p.name === 'Разнорабочий' ? 'Все три направления сразу' : 'Можно выбрать максимум две профессии'}</span></span>{chosen.includes(p.name)?<span className="text-xs font-bold text-primary">Выбрано</span>:<span className="text-xs text-muted-foreground">Выбрать</span>}</button>)}</div>
