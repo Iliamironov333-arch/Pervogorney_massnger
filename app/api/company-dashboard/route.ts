@@ -119,7 +119,7 @@ export async function POST(request:Request) {
         await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,employee_rank) VALUES(${target},${professions},${fruits},'Босс команды') ON CONFLICT(user_id) DO UPDATE SET profession=EXCLUDED.profession,fruits=EXCLUDED.fruits,employee_rank='Босс команды',updated_at=now()`
       } else {
         const cups=Math.max(0,Math.min(100000,Number(body.payload?.cups)||0))
-        const percent=Math.max(0,Math.min(100,Number(body.payload?.work_percent)||0))
+        const percent=Math.max(0,Number(body.payload?.work_percent)||0)
         const emeralds=Math.max(0,Math.min(100000,Number(body.payload?.emeralds)||0))
         await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,cups,work_percent,emeralds) VALUES(${target},${professions},${fruits},${cups},${percent},${emeralds}) ON CONFLICT(user_id) DO UPDATE SET profession=EXCLUDED.profession,fruits=EXCLUDED.fruits,cups=EXCLUDED.cups,work_percent=EXCLUDED.work_percent,emeralds=EXCLUDED.emeralds,updated_at=now()`
       }
@@ -135,9 +135,11 @@ export async function POST(request:Request) {
       if(body.type==='salary' || body.type==='work_day') {
         const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Yekaterinburg',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
         const income=professions.reduce((sum,name)=>{const s=salaries[name];return s?{fruits:sum.fruits+s.fruits,cups:sum.cups+s.cups,percent:sum.percent+s.percent}:sum},{fruits:0,cups:0,percent:0})
-        const marked=await sql`INSERT INTO messenger.company_workdays(user_id,work_date,status,fruits_delta,cups_delta,percent_delta,created_by) VALUES(${target},${day}::date,'worked',${income.fruits},${targetIsOwner?0:income.cups},${targetIsOwner?0:income.percent},${user.id}) ON CONFLICT(user_id,work_date) DO NOTHING RETURNING work_date`
+        const requestedActivity=String(body.payload?.activityLevel||'average')
+        const activityLevel=['bad','average','active','turbo'].includes(requestedActivity)?requestedActivity:'average'
+        const marked=await sql`INSERT INTO messenger.company_workdays(user_id,work_date,status,fruits_delta,cups_delta,percent_delta,activity_level,created_by) VALUES(${target},${day}::date,'worked',${income.fruits},${targetIsOwner?0:income.cups},${targetIsOwner?0:income.percent},${activityLevel},${user.id}) ON CONFLICT(user_id,work_date) DO NOTHING RETURNING work_date`
         if(!marked.length) return Response.json({error:'Для этого сотрудника день уже отмечен'},{status:409})
-        await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,cups,work_percent,non_work_days) VALUES(${target},${professions},${current.fruits+income.fruits},${targetIsOwner?current.cups:current.cups+income.cups},${targetIsOwner?current.percent:Math.min(100,current.percent+income.percent)},${current.days}) ON CONFLICT(user_id) DO UPDATE SET fruits=EXCLUDED.fruits,cups=EXCLUDED.cups,work_percent=EXCLUDED.work_percent,updated_at=now()`
+        await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,cups,work_percent,non_work_days) VALUES(${target},${professions},${current.fruits+income.fruits},${targetIsOwner?current.cups:current.cups+income.cups},${targetIsOwner?current.percent:current.percent+income.percent},${current.days}) ON CONFLICT(user_id) DO UPDATE SET fruits=EXCLUDED.fruits,cups=EXCLUDED.cups,work_percent=EXCLUDED.work_percent,updated_at=now()`
         await sql`INSERT INTO messenger.company_ledger(user_id,entry_type,fruits_delta,cups_delta,percent_delta,note,created_by) VALUES(${target},'salary',${income.fruits},${targetIsOwner?0:income.cups},${targetIsOwner?0:income.percent},'Рабочий день зафиксирован',${user.id})`
         return Response.json({ok:true,income})
       }
