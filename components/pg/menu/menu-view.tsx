@@ -145,7 +145,7 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
           Открыть чат с Agent
         </button>
       ) : null}
-      {category.id !== 'games' && category.id !== 'leagues' && category.id !== 'professions' && category.id !== 'projects' && category.id !== 'admin' && category.id !== 'tasks' && category.id !== 'salary' && category.id !== 'events' ? (
+      {category.id !== 'games' && category.id !== 'leagues' && category.id !== 'professions' && category.id !== 'projects' && category.id !== 'admin' && category.id !== 'tasks' && category.id !== 'salary' && category.id !== 'events' && category.id !== 'employees' ? (
         <GlassCard as="section" className="overflow-hidden">
           <ul className="divide-y divide-border">
             {category.items.map((item) => (
