@@ -17,6 +17,7 @@ export async function GET(request: Request) {
       SELECT (
         EXISTS (SELECT 1 FROM messenger.company_employees a JOIN messenger.company_employees b ON b.user_id = ${targetId} WHERE a.user_id = ${data.user.id})
         OR EXISTS (SELECT 1 FROM messenger.chat_members a JOIN messenger.chat_members b ON b.chat_id = a.chat_id WHERE a.user_id = ${data.user.id} AND b.user_id = ${targetId})
+        OR EXISTS (SELECT 1 FROM neon_auth.\"user\" viewer WHERE viewer.id::text = ${data.user.id} AND viewer.role IN ('owner','admin'))
       ) AS allowed
     `
     if (!access[0]?.allowed) return Response.json({ error: 'Профиль недоступен' }, { status: 403 })
