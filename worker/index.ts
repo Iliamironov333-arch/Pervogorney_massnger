@@ -13,6 +13,7 @@ export default {
 
   async scheduled(controller: any, env: any) {
     if (controller.cron === '*/10 * * * *') {
+      await expireOverdueCompanyTasks(env)
       await purgeExpiredStories(env)
       return
     }
