@@ -23,7 +23,7 @@ export async function recordAutomaticWorkdays(env:{DATABASE_URL:string}){
   const income=employee.is_owner?{...calculated,cups:0,percent:0}:calculated
   const inserted=await sql`INSERT INTO messenger.company_workdays(user_id,work_date,status,fruits_delta,cups_delta,percent_delta) VALUES(${employee.user_id},${day}::date,'auto_worked',${income.fruits},${income.cups},${income.percent}) ON CONFLICT(user_id,work_date) DO NOTHING RETURNING user_id`
   if(!inserted.length)continue
-  await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,cups,work_percent) VALUES(${employee.user_id},${professions},${Number(employee.fruits)+income.fruits},${Number(employee.cups)+income.cups},LEAST(100,${Number(employee.work_percent)+income.percent})) ON CONFLICT(user_id) DO UPDATE SET fruits=EXCLUDED.fruits,cups=EXCLUDED.cups,work_percent=EXCLUDED.work_percent,updated_at=now()`
+  await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,cups,work_percent) VALUES(${employee.user_id},${professions},${Number(employee.fruits)+income.fruits},${Number(employee.cups)+income.cups},${Number(employee.work_percent)+income.percent}) ON CONFLICT(user_id) DO UPDATE SET fruits=EXCLUDED.fruits,cups=EXCLUDED.cups,work_percent=EXCLUDED.work_percent,updated_at=now()`
   await sql`INSERT INTO messenger.company_ledger(user_id,entry_type,fruits_delta,cups_delta,percent_delta,note) VALUES(${employee.user_id},'salary',${income.fruits},${income.cups},${income.percent},'Рабочий день автоматически зафиксирован')`
   recorded++
  }
