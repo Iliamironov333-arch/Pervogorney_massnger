@@ -19,18 +19,26 @@ CREATE TABLE IF NOT EXISTS messenger.company_token_cases (
 );
 ALTER TABLE messenger.company_tasks ADD COLUMN IF NOT EXISTS tokens_reward integer NOT NULL DEFAULT 0 CHECK(tokens_reward>=0);
 CREATE OR REPLACE FUNCTION messenger.rollover_company_token_wallet(p_user_id text)
-RETURNS void LANGUAGE plpgsql AS $$
+RETURNS void LANGUAGE plpgsql AS $
 DECLARE v_week date := date_trunc('week',(now() AT TIME ZONE 'Asia/Yekaterinburg'))::date;
+ v_today date := (now() AT TIME ZONE 'Asia/Yekaterinburg')::date;
 BEGIN
  INSERT INTO messenger.company_token_wallets(user_id,week_start) VALUES(p_user_id,v_week) ON CONFLICT(user_id) DO NOTHING;
  UPDATE messenger.company_token_wallets SET
   week_number=CASE WHEN week_start<v_week THEN CASE WHEN week_valid AND active_days=5 THEN LEAST(5,week_number+1) ELSE 1 END ELSE week_number END,
   progress_tokens=CASE WHEN week_start<v_week THEN 0 ELSE progress_tokens END,
-  active_days=CASE WHEN week_start<v_week THEN 0 ELSE active_days END,
+  active_days=CASE WHEN week_start<v_week THEN (SELECT COUNT(*)::smallint FROM messenger.company_token_daily d WHERE d.user_id=p_user_id AND d.activity_date>=v_week AND d.activity_date<v_today AND EXTRACT(ISODOW FROM d.activity_date) BETWEEN 1 AND 5 AND d.tokens_earned>0) ELSE active_days END,
   week_valid=CASE WHEN week_start<v_week THEN true ELSE week_valid END,
   week_start=v_week,updated_at=now()
  WHERE user_id=p_user_id AND week_start<v_week;
-END $$;
+ IF v_today>v_week AND EXISTS(
+  SELECT 1 FROM generate_series(v_week,v_today-1,interval '1 day') g(day)
+  WHERE EXTRACT(ISODOW FROM g.day) BETWEEN 1 AND 5
+   AND NOT EXISTS(SELECT 1 FROM messenger.company_token_daily d WHERE d.user_id=p_user_id AND d.activity_date=g.day::date AND d.tokens_earned>0)
+ ) THEN
+  UPDATE messenger.company_token_wallets SET progress_tokens=0,week_valid=false,week_number=1,updated_at=now() WHERE user_id=p_user_id;
+ END IF;
+END $;
 CREATE OR REPLACE FUNCTION messenger.award_company_tokens(p_user_id text,p_amount integer,p_source text,p_source_id text,p_actor text)
 RETURNS boolean LANGUAGE plpgsql AS $$
 DECLARE v_date date := (now() AT TIME ZONE 'Asia/Yekaterinburg')::date;
@@ -50,17 +58,17 @@ BEGIN
  RETURN true;
 END $$;
 CREATE OR REPLACE FUNCTION messenger.reset_company_token_day()
-RETURNS integer LANGUAGE plpgsql AS $$
+RETURNS integer LANGUAGE plpgsql AS $
 DECLARE v_date date := (now() AT TIME ZONE 'Asia/Yekaterinburg')::date; v_count integer:=0;
 BEGIN
  IF EXTRACT(ISODOW FROM v_date) BETWEEN 1 AND 5 THEN
-  UPDATE messenger.company_token_wallets w SET progress_tokens=0,week_valid=false,updated_at=now()
+  UPDATE messenger.company_token_wallets w SET progress_tokens=0,week_valid=false,week_number=1,updated_at=now()
   WHERE w.week_start=date_trunc('week',v_date::timestamp)::date
    AND NOT EXISTS(SELECT 1 FROM messenger.company_token_daily d WHERE d.user_id=w.user_id AND d.activity_date=v_date AND d.tokens_earned>0);
   GET DIAGNOSTICS v_count=ROW_COUNT;
  END IF;
  RETURN v_count;
-END $$;
+END $;
 CREATE OR REPLACE FUNCTION messenger.open_company_token_case(p_user_id text,p_week_start date,p_case_number smallint,p_case_type text,p_multiplier numeric,p_reward jsonb,p_actor text)
 RETURNS boolean LANGUAGE plpgsql AS $$
 BEGIN
