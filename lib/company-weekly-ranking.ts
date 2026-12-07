@@ -214,7 +214,7 @@ export async function finalizePreviousCompanyWeek(env: { DATABASE_URL?: string }
       )
       SELECT ${previousWeekStart}::date,place,user_id,score,award_fruits,award_percent,award_emeralds
       FROM incoming
-      ON CONFLICT (week_start,place) DO NOTHING
+      ON CONFLICT DO NOTHING
       RETURNING *
     ),
     balances AS (
