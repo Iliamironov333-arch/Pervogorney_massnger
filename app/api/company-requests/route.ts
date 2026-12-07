@@ -16,6 +16,15 @@ export async function POST(request: Request) {
     let payload = body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
       ? body.payload as Record<string, unknown> : {}
     const sql = database()
+    if (body.type === 'profession_change') {
+      const allowedProfessions = ['Разведчик','Охранник','Строитель','Разнорабочий']
+      const selected = Array.isArray(payload.professions) ? [...new Set(payload.professions.filter((x): x is string => typeof x === 'string' && allowedProfessions.includes(x)))] : []
+      const valid = selected.length > 0 && (selected.includes('Разнорабочий') ? selected.length === 1 : selected.length <= 2)
+      if (!valid || selected.length !== (Array.isArray(payload.professions) ? new Set(payload.professions).size : 0)) {
+        return Response.json({ error: 'Выберите одну или две обычные профессии либо только Разнорабочего.' }, { status: 400 })
+      }
+      payload = { ...payload, professions: selected }
+    }
     if (body.type === 'leave_request') {
       const start = String(payload.startDate || '')
       const end = String(payload.endDate || '')
