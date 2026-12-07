@@ -49,6 +49,10 @@ export async function GET() {
         league: progress.leagueName,
         leagueLevel: progress.levelName,
         completedTasksTotal: weeklyEmployee?.completedTasksTotal || 0,
+        weeklyWorkdays: weeklyEmployee?.weeklyWorkdays || 0,
+        activityLabel: weeklyEmployee?.activityLabel || 'Нет данных',
+        completedTasksWeek: weeklyEmployee?.completedTasksWeek || 0,
+        finesWeek: weeklyEmployee?.finesWeek || 0,
       }
     })
 
