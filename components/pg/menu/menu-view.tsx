@@ -168,18 +168,33 @@ function LeagueDirectory() {
   const [expanded, setExpanded] = useState<string[]>(companyLeagues.map((league) => league.id))
   const [showRanks, setShowRanks] = useState(false)
   const [mine, setMine] = useState<any>(null)
+  const [leaguePeople, setLeaguePeople] = useState<any[]>([])
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   useEffect(() => {
     let alive = true
-    const load = () => fetch('/api/company-salary', { cache: 'no-store' }).then(async (r) => {
-      const data = await r.json()
-      if (!r.ok) throw new Error(data.error || 'Не удалось загрузить лигу')
-      if (alive) setMine(data.employee)
-    }).catch(() => undefined)
+    const load = async () => {
+      try {
+        const [salaryResponse, directoryResponse] = await Promise.all([
+          fetch('/api/company-salary', { cache: 'no-store' }),
+          fetch('/api/company-league-directory', { cache: 'no-store' }),
+        ])
+        const [salaryData, directoryData] = await Promise.all([salaryResponse.json(), directoryResponse.json()])
+        if (!salaryResponse.ok) throw new Error(salaryData.error || 'Не удалось загрузить лигу')
+        if (alive) {
+          setMine(salaryData.employee)
+          if (directoryResponse.ok) {
+            setLeaguePeople(Array.isArray(directoryData.people) ? directoryData.people : [])
+            setCurrentUserId(directoryData.currentUserId || null)
+          }
+        }
+      } catch { /* Сохраняем последнее успешно загруженное положение */ }
+    }
     void load()
     const timer = window.setInterval(() => void load(), 15000)
     window.addEventListener('focus', load)
     return () => { alive = false; window.clearInterval(timer); window.removeEventListener('focus', load) }
   }, [])
+  const peopleAtLevel = (leagueId: string, levelName: string) => leaguePeople.filter((person) => person.leagueId === leagueId && person.leagueLevel === levelName)
   const matches = (value: string) => value.toLocaleLowerCase('ru-RU').includes(query.trim().toLocaleLowerCase('ru-RU'))
   const visible = companyLeagues.map((league) => {
     const leagueMatches = matches(league.name)
@@ -212,19 +227,33 @@ function LeagueDirectory() {
       <button type="button" onClick={() => setExpanded((current) => current.includes(league.id) ? current.filter((id) => id !== league.id) : [...current, league.id])} aria-expanded={expanded.includes(league.id)} className="flex w-full items-center gap-3 p-4 text-left">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-sm font-bold text-primary">{league.rank}</span>
         <span className="min-w-0 flex-1"><span className="block font-semibold">{league.name}</span><span className="block text-xs text-muted-foreground">{league.subtitle}</span></span>
-        {mine?.leagueId === league.id ? <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">ВАША ЛИГА</span> : null}
+        {mine?.leagueId === league.id ? <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">ВЫ ЗДЕСЬ</span> : null}
         <span className="text-xs text-muted-foreground">{league.levels.length} ур.</span><ChevronRight className={cn('size-4 text-muted-foreground transition-transform', expanded.includes(league.id) && 'rotate-90')} />
       </button>
       {(expanded.includes(league.id) || Boolean(query.trim())) ? <ol className="divide-y divide-border border-t border-border/70">{league.levels.map((level, index) => {
         const highlighted = query.trim() && (matches(level.name) || matches(league.name))
         const isCurrent = mine?.leagueLevel === level.name && mine?.leagueId === league.id
-        return <li key={`${league.id}-${level.name}-${index}`} className={cn('flex items-center gap-3 px-4 py-3', highlighted && 'bg-primary/10', isCurrent && 'bg-primary/10')}>
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-foreground/5 text-xs font-semibold text-muted-foreground">{index + 1}</span>
-          <span className="min-w-0 flex-1 text-sm font-medium">{level.name}{isCurrent ? <span className="ml-2 text-[10px] font-bold text-primary">ВАШ УРОВЕНЬ</span> : null}</span>
-          {level.cups !== undefined ? <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold tabular-nums text-primary">{level.cups.toLocaleString('ru-RU')} куб.</span> : null}
+        const occupants = peopleAtLevel(league.id, level.name)
+        return <li id={isCurrent ? 'my-league-level' : undefined} key={`${league.id}-${level.name}-${index}`} className={cn('flex flex-col gap-2 px-4 py-3', highlighted && 'bg-primary/10', isCurrent && 'bg-primary/10')}>
+          <div className="flex items-center gap-3">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-foreground/5 text-xs font-semibold text-muted-foreground">{index + 1}</span>
+            <span className="min-w-0 flex-1 text-sm font-medium">{level.name}</span>
+            {isCurrent ? <span className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold text-primary-foreground">ВЫ ЗДЕСЬ</span> : null}
+            {level.cups !== undefined ? <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold tabular-nums text-primary">{level.cups.toLocaleString('ru-RU')} куб.</span> : null}
+          </div>
+          {occupants.length > 0 ? <div className="flex flex-wrap gap-1.5 pl-10">{occupants.map((person) => <span key={person.userId} className={cn('inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px]', person.userId === currentUserId ? 'border-primary/30 bg-primary/10 font-semibold text-primary' : 'border-border/70 bg-background/30 text-muted-foreground')}><span className="flex size-5 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-[9px] font-bold text-primary">{person.avatarUrl ? <img src={person.avatarUrl} alt="" className="size-full object-cover" /> : String(person.name || 'С').slice(0, 1)}</span>{person.name}{person.userId === currentUserId ? ' · Вы' : ''}</span>)}</div> : null}
         </li>
       })}</ol> : null}
     </article>)}
+    <button type="button" disabled={!mine?.leagueId || !mine?.leagueLevel} onClick={() => {
+      const target = companyLeagues.find((league) => league.id === mine?.leagueId)
+      if (!target) return
+      setQuery('')
+      setExpanded((current) => current.includes(target.id) ? current : [...current, target.id])
+      window.setTimeout(() => document.getElementById('my-league-level')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100)
+    }} className="mt-2 flex h-14 w-full items-center justify-center rounded-full bg-primary px-6 text-base font-bold text-primary-foreground shadow-lg shadow-primary/25 transition hover:brightness-105 active:scale-[0.99] disabled:opacity-50">
+      Показать меня
+    </button>
   </section>
 }
 
