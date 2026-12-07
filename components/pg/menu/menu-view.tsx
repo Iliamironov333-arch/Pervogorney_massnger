@@ -292,13 +292,18 @@ function ProfessionsView() {
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => { fetch('/api/company-tokens').then(r => r.json()).then(d => { if (Array.isArray(d.professions) && d.professions.length) { setCurrent(d.professions); setChosen(d.professions) } }).catch(() => {}) }, [])
-  const toggle = (name: string) => setChosen((items) => {
-    if (name === 'Разнорабочий') return items.includes(name) ? [] : ['Разнорабочий']
-    const withoutGeneral = items.filter((item) => item !== 'Разнорабочий')
-    if (withoutGeneral.includes(name)) return withoutGeneral.filter((item) => item !== name)
-    if (withoutGeneral.length >= 2) { setStatus('Можно выбрать не более двух обычных профессий. Либо выберите Разнорабочего.'); return items }
-    return [...withoutGeneral, name]
-  })
+  const toggle = (name: string) => {
+    if (name !== 'Разнорабочий' && !chosen.includes(name) && chosen.filter((item) => item !== 'Разнорабочий').length >= 2) {
+      setStatus('Можно выбрать не более двух обычных профессий. Либо выберите Разнорабочего.')
+      return
+    }
+    setStatus('')
+    setChosen((items) => {
+      if (name === 'Разнорабочий') return items.includes(name) ? [] : ['Разнорабочий']
+      const withoutGeneral = items.filter((item) => item !== 'Разнорабочий')
+      return withoutGeneral.includes(name) ? withoutGeneral.filter((item) => item !== name) : [...withoutGeneral, name]
+    })
+  }
   async function submit() {
     setBusy(true); setStatus('')
     try {
