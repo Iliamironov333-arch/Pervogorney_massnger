@@ -23,3 +23,6 @@ CREATE TABLE IF NOT EXISTS messenger.company_weekly_awards (
 
 CREATE INDEX IF NOT EXISTS company_weekly_awards_user_idx
   ON messenger.company_weekly_awards(user_id, week_start DESC);
+
+CREATE INDEX IF NOT EXISTS company_ledger_user_created_idx
+  ON messenger.company_ledger(user_id, created_at DESC);
