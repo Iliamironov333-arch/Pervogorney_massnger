@@ -147,7 +147,7 @@ export async function getCompanyWeeklyRanking(sql: any, requestedWeekStart?: str
     }
   })
 
-  const leaderboard = [...employees].sort((a, b) =>
+  const leaderboard = employees.filter((employee) => employee.weeklyWorkdays > 0 || employee.completedTasksWeek > 0).sort((a, b) =>
     b.score - a.score ||
     b.weeklyWorkdays - a.weeklyWorkdays ||
     b.completedTasksWeek - a.completedTasksWeek ||
