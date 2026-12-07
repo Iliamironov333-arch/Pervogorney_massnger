@@ -14,7 +14,7 @@ export default {
       await purgeExpiredStories(env)
       return
     }
-    if (controller.cron === '5 19 * * 1') {
+    if (controller.cron === '5 19 * * 0') {
       await finalizePreviousCompanyWeek(env)
       return
     }
