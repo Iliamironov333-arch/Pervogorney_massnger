@@ -324,7 +324,7 @@ function ProjectsView() {
 }
 
 function OwnerAdminView(){
- const [data,setData]=useState<any>({proposals:[],employees:[],isOwner:false}),[notice,setNotice]=useState(''),[selected,setSelected]=useState<any>(null),[purchases,setPurchases]=useState<any[]>([]),[reports,setReports]=useState<any[]>([]),[busyAttendance,setBusyAttendance]=useState<string|null>(null)
+ const [data,setData]=useState<any>({proposals:[],employees:[],isOwner:false}),[notice,setNotice]=useState(''),[selected,setSelected]=useState<any>(null),[purchases,setPurchases]=useState<any[]>([]),[reports,setReports]=useState<any[]>([]),[busyAttendance,setBusyAttendance]=useState<string|null>(null),[activityLevels,setActivityLevels]=useState<Record<string,string>>({})
  async function load(){const r=await fetch('/api/company-dashboard',{cache:'no-store'});const d=await r.json();if(r.ok){setData(d);if(d.isOwner){const pr=await fetch('/api/games/purchases',{cache:'no-store'});const pd=await pr.json();if(pr.ok)setPurchases(pd.purchases||[]);const er=await fetch('/api/error-reports',{cache:'no-store'});const ed=await er.json();if(er.ok)setReports(ed.reports||[])}}else setNotice(d.error||'Ошибка загрузки')}
  useEffect(()=>{void load();const timer=window.setInterval(()=>void load(),15000);window.addEventListener('focus',load);return()=>{window.clearInterval(timer);window.removeEventListener('focus',load)}},[])
  const leaveRequests=data.proposals.filter((p:any)=>p.request_type==='leave_request')
