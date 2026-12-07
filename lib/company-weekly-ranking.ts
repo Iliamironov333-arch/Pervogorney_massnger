@@ -219,11 +219,11 @@ export async function finalizePreviousCompanyWeek(env: { DATABASE_URL?: string }
     ),
     balances AS (
       INSERT INTO messenger.company_employees(user_id,profession,fruits,cups,work_percent,emeralds)
-      SELECT user_id,ARRAY['Разнорабочий']::text[],award_fruits,0,award_percent,award_emeralds
+      SELECT user_id,ARRAY['Разнорабочий']::text[],award_fruits,0,100+award_percent,award_emeralds
       FROM inserted
       ON CONFLICT(user_id) DO UPDATE SET
         fruits=messenger.company_employees.fruits+EXCLUDED.fruits,
-        work_percent=messenger.company_employees.work_percent+EXCLUDED.work_percent,
+        work_percent=COALESCE(messenger.company_employees.work_percent,100)+EXCLUDED.work_percent,
         emeralds=messenger.company_employees.emeralds+EXCLUDED.emeralds,
         updated_at=now()
       RETURNING user_id
