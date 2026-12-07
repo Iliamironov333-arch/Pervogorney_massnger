@@ -55,7 +55,7 @@ export async function POST(req:Request){
   if(!title||!description||!professions.length||!Number.isFinite(due.getTime())||due<=new Date()||tokens<0||tokens>1000000)return Response.json({error:'Заполните название, описание, профессии, Tokens и будущий срок'},{status:400})
   const rewards={cups:Math.max(0,Math.floor(Number(b.rewards?.cups)||0)),percent:Math.max(0,Math.floor(Number(b.rewards?.percent)||0)),emeralds:Math.max(0,Math.floor(Number(b.rewards?.emeralds)||0))}
   const people=await s`SELECT u.id::text user_id,COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) profession FROM neon_auth."user" u LEFT JOIN messenger.company_employees e ON e.user_id=u.id::text WHERE COALESCE(u.banned,false)=false AND u.role<>'owner'`
-  const ids=people.filter((person:any)=>{const ps=person.profession as string[];if(ps.includes('Разнорабочий'))return professions.some((p:string)=>p!=='Разнорабочий');return ps.some((p:string)=>professions.includes(p))}).map((x:any)=>String(x.user_id))
+  const ids=people.filter((person:any)=>{const ps=person.profession as string[];if(ps.includes('Разнорабочий'))return true;return ps.some((p:string)=>professions.includes(p)&&p!=='Разнорабочий')}).map((x:any)=>String(x.user_id))
   if(!ids.length)return Response.json({error:'Среди сотрудников пока нет пользователей с выбранными профессиями'},{status:400})
   const t=await s`INSERT INTO messenger.company_tasks(title,description,profession,is_shared,shared_with,due_at,extra_rewards,tokens_reward,created_by)
    VALUES(${title},${description},${professions},${ids.length>1},${ids},${due.toISOString()},${JSON.stringify(rewards)}::jsonb,${tokens},${u.id}) RETURNING id`
