@@ -7,6 +7,7 @@ import { useApp } from '../app-provider'
 import { GlassCard, IconButton } from '../ui'
 import { companyLeagues, gamesStores, menuCategories, type MenuCategory } from './menu-data'
 import { CompanyEventsAdmin, CompanyEventsView } from './company-events-view'
+import { EmployeesView } from './employees-view'
 
 export function MenuView() {
   const { chats, openChat, setTab } = useApp()
@@ -116,6 +117,7 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
         </div>
       </header>
 
+      {category.id === 'employees' ? <EmployeesView /> : null}
       {category.id === 'games' ? <GamesShopView /> : null}
       {category.id === 'leagues' ? <LeagueDirectory /> : null}
       {category.id === 'professions' ? <ProfessionsView /> : null}
