@@ -52,7 +52,7 @@ BEGIN
  SELECT EXISTS(SELECT 1 FROM messenger.company_token_daily WHERE user_id=p_user_id AND activity_date=v_date) INTO v_day_exists;
  INSERT INTO messenger.company_token_daily(user_id,activity_date,tokens_earned) VALUES(p_user_id,v_date,p_amount)
  ON CONFLICT(user_id,activity_date) DO UPDATE SET tokens_earned=messenger.company_token_daily.tokens_earned+EXCLUDED.tokens_earned;
- UPDATE messenger.company_token_wallets SET progress_tokens=LEAST(500,progress_tokens+p_amount),
+ UPDATE messenger.company_token_wallets SET progress_tokens=progress_tokens+p_amount,
   active_days=CASE WHEN NOT v_day_exists AND EXTRACT(ISODOW FROM v_date) BETWEEN 1 AND 5 THEN LEAST(5,active_days+1) ELSE active_days END,
   updated_at=now() WHERE user_id=p_user_id;
  RETURN true;
