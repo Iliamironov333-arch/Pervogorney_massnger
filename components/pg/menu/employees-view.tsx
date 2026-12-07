@@ -18,6 +18,10 @@ type Employee = {
   league: string
   leagueLevel: string
   completedTasksTotal: number
+  weeklyWorkdays?: number
+  activityLabel?: string
+  completedTasksWeek?: number
+  finesWeek?: number
 }
 
 type WeeklyWinner = Employee & {
@@ -166,7 +170,7 @@ export function EmployeesView() {
                   <p className="truncate text-sm font-bold">{employee.name}</p>
                   <p className="truncate text-xs text-muted-foreground">{employee.profession.join(', ')}</p>
                   <p className="mt-1 truncate text-[11px] text-muted-foreground">{employee.league}{employee.leagueLevel ? ` · ${employee.leagueLevel}` : ''} · {employee.rank || 'Без ранга'}</p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">{fmt(employee.completedTasksTotal)} задач · {fmt(employee.workPercent)}% · {fmt(employee.cups)} куб. · {fmt(employee.emeralds)} изум.</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">{fmt(employee.completedTasksTotal)} задач всего · {fmt(employee.workPercent)}% · {fmt(employee.cups)} куб. · {fmt(employee.emeralds)} изум.</p><p className="mt-1 text-[11px] text-muted-foreground">Эта неделя: {employee.weeklyWorkdays || 0} рабочих дн. · {employee.activityLabel || 'Нет данных'} · {employee.completedTasksWeek || 0} задач · {employee.finesWeek || 0} штрафов</p>
                 </div>
                 <span className="text-xs font-semibold text-primary">Профиль →</span>
               </button>
