@@ -51,7 +51,8 @@ export async function POST(req:Request){
   let ids:string[]=[]
   if(b.all===true){const rows=await s`SELECT u.id::text user_id FROM neon_auth."user" u WHERE COALESCE(u.banned,false)=false AND u.role<>'owner'`;ids=rows.map((x:any)=>String(x.user_id))}
   else if(Array.isArray(b.userIds)){ids=[...new Set(b.userIds.map(String))].slice(0,200)}
-  if(!ids.length)return Response.json({error:'Выберите хотя бы одного сотрудника'},{status:400})
+  if(ids.length&&!b.all){const allowed=await s`SELECT id::text user_id FROM neon_auth."user" WHERE id::text=ANY(${ids}::text[]) AND COALESCE(banned,false)=false AND role<>'owner'`;ids=allowed.map((x:any)=>String(x.user_id))}
+  if(!ids.length)return Response.json({error:'Выберите хотя бы одного действующего сотрудника'},{status:400})
   const sourceId=crypto.randomUUID();let granted=0
   for(const id of ids){const r=await s`SELECT messenger.award_company_tokens(${id},${amount},'owner_grant',${sourceId},${u.id}) AS ok`;if(r[0]?.ok)granted++}
   return Response.json({ok:true,granted,amountEach:amount,total:granted*amount})
