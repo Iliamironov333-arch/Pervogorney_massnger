@@ -3,6 +3,7 @@ import { purgeExpiredCloudinaryMedia } from '../lib/cloudinary-cleanup'
 import { recordAutomaticWorkdays } from '../lib/company-attendance'
 import { finalizePreviousCompanyWeek } from '../lib/company-weekly-ranking'
 import { purgeExpiredStories } from '../lib/stories-cleanup'
+import { resetCompanyTokenDay } from '../lib/company-tokens'
 
 export default {
   fetch(request: Request, env: any, ctx: any) {
@@ -20,6 +21,7 @@ export default {
     }
     if (controller.cron === '59 18 * * *') {
       await recordAutomaticWorkdays(env)
+      await resetCompanyTokenDay(env)
     }
     await purgeExpiredStories(env)
     await purgeExpiredCloudinaryMedia(env)
