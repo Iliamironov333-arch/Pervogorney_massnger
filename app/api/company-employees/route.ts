@@ -11,7 +11,7 @@ export async function GET() {
 
   try {
     const sql = neon(process.env.DATABASE_URL!)
-    const [weekly, directoryRows] = await Promise.all([
+    const [weeklyStats, directoryRows] = await Promise.all([
       getCompanyWeeklyRanking(sql),
       sql`
         SELECT
@@ -35,7 +35,7 @@ export async function GET() {
 
     const employees = directoryRows.map((row: any) => {
       const progress = getLeagueProgress(Number(row.cups || 0), false)
-      const weekly = weekly.employees.find((item: any) => item.userId === String(row.user_id))
+      const weeklyEmployee = weeklyStats.employees.find((item: any) => item.userId === String(row.user_id))
       return {
         userId: String(row.user_id),
         name: String(row.name || 'Сотрудник'),
@@ -48,15 +48,15 @@ export async function GET() {
         rank: row.employee_rank || null,
         league: progress.leagueName,
         leagueLevel: progress.levelName,
-        completedTasksTotal: weekly?.completedTasksTotal || 0,
+        completedTasksTotal: weeklyEmployee?.completedTasksTotal || 0,
       }
     })
 
     return Response.json({
-      weekStart: weekly.weekStart,
-      weekEnd: weekly.weekEnd,
-      stats: weekly.stats,
-      podium: weekly.leaderboard.slice(0, 3),
+      weekStart: weeklyStats.weekStart,
+      weekEnd: weeklyStats.weekEnd,
+      stats: weeklyStats.stats,
+      podium: weeklyStats.leaderboard.slice(0, 3),
       employees,
     })
   } catch (error) {
