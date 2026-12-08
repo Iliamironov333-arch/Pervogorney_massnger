@@ -10,7 +10,7 @@ import { people } from '@/lib/pg/data'
 import { authClient } from '@/lib/auth/client'
 
 export const tabs: { id: TabId; label: string; icon: LucideIcon }[] = [
-  { id: 'chats', label: 'Чаты', icon: MessageCircle },
+  { id: 'chats', label: 'Чаты+', icon: MessageCircle },
   { id: 'menu', label: 'Меню', icon: LayoutGrid },
   { id: 'profile', label: 'Профиль', icon: UserRound },
   { id: 'settings', label: 'Настройки', icon: Settings },
