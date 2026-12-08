@@ -427,14 +427,14 @@ function CompanyTasksView(){
  return <section className="flex flex-col gap-4">
   <div className="glass glass-sheen animate-rise rounded-3xl p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-xs uppercase tracking-wider text-muted-foreground">Недельная серия</p><h2 className="mt-1 text-2xl font-bold">Неделя {week}</h2><p className="mt-1 text-sm text-muted-foreground">Множитель наград кейсов ×{week}.0</p></div><span className="inline-flex shrink-0 items-center rounded-full border border-primary/20 bg-primary/10 px-3.5 py-2 text-sm font-bold tabular-nums text-primary">{progress}/500 Tokens</span></div><div className="relative mt-7 mb-3">
     <div className="relative grid h-[70px] grid-cols-6 items-start">
-     <div className="absolute left-[8.3333%] right-[8.3333%] top-[13px] h-2.5 overflow-hidden rounded-full bg-foreground/10"><div className="h-full rounded-full bg-primary transition-all duration-700" style={{width:Math.min(100,progress/5)+'%'}}/></div>
-     <div className="flex min-w-0 flex-col items-center text-center">
+     <div className="absolute inset-x-0 top-[13px] h-2.5 overflow-hidden rounded-full bg-foreground/10"><div className="h-full rounded-full bg-primary transition-all duration-700" style={{width:Math.min(100,progress/5)+'%'}}/></div>
+     <div className="relative -translate-x-1/2 flex min-w-0 flex-col items-center text-center">
       <span className="relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm" aria-label="Начало">
        <Flag className="size-5"/>
       </span>
       <span className="mt-2 whitespace-nowrap text-[10px] font-semibold text-muted-foreground">Начало</span>
      </div>
-     {(tokens.caseSlots||[]).map((slot:any)=><div key={slot.number} className="flex min-w-0 flex-col items-center text-center">
+     {(tokens.caseSlots||[]).map((slot:any)=><div key={slot.number} className={cn('flex min-w-0 flex-col items-center text-center',slot.number===500&&'translate-x-1/2')}>
       <button type="button" disabled={!slot.unlocked||slot.opened||busy!==null} onClick={()=>void openCase(slot.number)} className={cn('relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full border shadow-sm transition-all',slot.opened?'border-emerald-500 bg-emerald-500 text-white':slot.unlocked?'cursor-pointer border-blue-500 bg-blue-600 text-white ring-4 ring-blue-500/15 hover:bg-blue-700 active:scale-95':'cursor-default border-border bg-background text-muted-foreground')} aria-label={slot.opened?'Кейс открыт':slot.unlocked?'Открыть кейс '+slot.number:'Кейс закрыт'}>
        <Gift className="size-5"/>
       </button>
