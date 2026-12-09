@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, Eye, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
+import { Eye, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 
 type Room = { id: string; name: string; x: number; y: number; w: number; h: number; color: string; detail: string; items: { label: string; x: number; y: number }[] }
 
@@ -11,8 +11,8 @@ const rooms: Room[] = [
   { id: 'upper-corridor', name: 'Коридор', x: 5.1, y: 0, w: 2.1, h: 1, color: '#c7cbd2', detail: 'Верхний коридор, соединяющий помещения верхней части здания.', items: [] },
   { id: 'butler', name: 'Комната дворецкого', x: 5.1, y: 1, w: 2.1, h: 2, color: '#c8b7d8', detail: 'Комната дворецкого расположена между двумя коридорами и комнатой босса. На схеме внутри отмечены столы/стулья.', items: [{ label: 'СТ.', x: 1.7, y: .75 }, { label: 'СТ.', x: 1.05, y: 1.7 }] },
   { id: 'boss', name: 'Комната босса', x: 7.2, y: 0, w: 3, h: 3, color: '#d8c29a', detail: 'Комната босса. Гамак расположен у верхнего правого края; два предмета с пометкой «СТ.» стоят ближе к нижней части комнаты.', items: [{ label: 'ГАМАК', x: 2.55, y: .35 }, { label: 'СТ.', x: .55, y: 2.15 }, { label: 'СТ.', x: 2.35, y: 2.15 }] },
-  { id: 'lower-corridor', name: 'Нижний коридор', x: 1.1, y: 3.2, w: 9.1, h: .8, color: '#bdc5cc', detail: 'Нижний проход связывает входы и помещения. Его трасса на рисунке показана длинными изогнутыми линиями; здесь она представлена как единый коридор.', items: [] },
-  { id: 'employees', name: 'Комната сотрудников', x: 3.2, y: 4, w: 6.8, h: 3, color: '#a9c7bc', detail: 'Большая общая комната сотрудников. Она непосредственно примыкает к комнате босса общей стеной. Гамак сотрудников находится у нижнего края комнаты — по другую сторону общей стены от гамака босса.', items: [{ label: 'СКАМ.', x: 2.5, y: .45 }, { label: 'СТОЛИК', x: 3.7, y: 1.45 }, { label: 'ГАМАК', x: 4.6, y: 2.55 }, { label: 'СКАМ.', x: 6.05, y: 1.25 }] },
+  { id: 'lower-corridor', name: 'Нижний коридор', x: .8, y: 3.2, w: 2.4, h: .8, color: '#bdc5cc', detail: 'Нижний проход подходит к входу в комнату сотрудников и связывает нижнюю часть плана с верхними помещениями.', items: [] },
+  { id: 'employees', name: 'Комната сотрудников', x: 3.2, y: 3, w: 6.8, h: 3, color: '#a9c7bc', detail: 'Большая общая комната сотрудников. Она непосредственно примыкает к комнате босса общей стеной. Гамак сотрудников находится у нижнего края комнаты — по другую сторону общей стены от гамака босса.', items: [{ label: 'СКАМ.', x: 2.5, y: .45 }, { label: 'СТОЛИК', x: 3.7, y: 1.45 }, { label: 'ГАМАК', x: 4.6, y: 2.55 }, { label: 'СКАМ.', x: 6.05, y: 1.25 }] },
 ]
 
 function project(x: number, y: number, z = 0) {
