@@ -64,7 +64,7 @@ export async function GET() {
       sql`SELECT COUNT(*)::int AS total
         FROM messenger.company_ledger l
         JOIN neon_auth."user" u ON u.id::text = l.user_id
-        WHERE l.entry_type = 'fine' AND u.role <> 'owner'`,
+        WHERE (l.entry_type = 'fine' OR l.note ILIKE '%штраф%') AND u.role <> 'owner'`,
     ])
     const pending = manager ? await sql`SELECT n.id::text, n.title, n.description, n.image_url, n.created_at,
         COALESCE(p.display_name, u.name, 'Сотрудник') AS author_name
