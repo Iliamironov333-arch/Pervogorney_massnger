@@ -24,6 +24,7 @@ export async function POST(request: Request) {
 
     const isAvatar = body.purpose === 'avatar' && resourceType === 'image'
     const isEvent = body.purpose === 'event' && resourceType === 'image'
+    const isCompanyNews = body.purpose === 'company-news' && resourceType === 'image'
     if (isEvent) {
       const sql = neon(process.env.DATABASE_URL!)
       const roles = await sql`SELECT role FROM neon_auth."user" WHERE id::text=${session.user.id} LIMIT 1`
@@ -32,8 +33,8 @@ export async function POST(request: Request) {
       }
     }
     const timestamp = Math.floor(Date.now() / 1000)
-    const folder = isAvatar ? `pervogorny-messenger/${session.user.id}/avatars` : isEvent ? 'pervogorny-messenger/company-events' : `pervogorny-messenger/${session.user.id}`
-    const tags = isAvatar ? 'pervogorny_messenger_avatar' : isEvent ? 'pervogorny_messenger_event' : 'pervogorny_messenger_ttl30'
+    const folder = isAvatar ? `pervogorny-messenger/${session.user.id}/avatars` : isEvent ? 'pervogorny-messenger/company-events' : isCompanyNews ? 'pervogorny-messenger/company-news' : `pervogorny-messenger/${session.user.id}`
+    const tags = isAvatar ? 'pervogorny_messenger_avatar' : isEvent ? 'pervogorny_messenger_event' : isCompanyNews ? 'pervogorny_messenger_company_news' : 'pervogorny_messenger_ttl30'
     const params = `backup=false&folder=${folder}&tags=${tags}&timestamp=${timestamp}`
     const digest = await crypto.subtle.digest(
       'SHA-1',
