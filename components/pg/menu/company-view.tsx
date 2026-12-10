@@ -63,6 +63,7 @@ export function CompanyView() {
   const [submissions, setSubmissions] = useState<CompanyNews[]>([])
   const [stats, setStats] = useState<CompanyStats>({ employees: 0, fines: 0, cups: 0, percent: 0, emeralds: 0 })
   const [loading, setLoading] = useState(true)
+  const [canManage, setCanManage] = useState(false)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState<CompanyNews | null>(null)
   const [composerOpen, setComposerOpen] = useState(false)
@@ -81,6 +82,7 @@ export function CompanyView() {
       setNews(Array.isArray(data.news) ? data.news : [])
       setStaffNews(Array.isArray(data.staffNews) ? data.staffNews : [])
       setSubmissions(Array.isArray(data.submissions) ? data.submissions : [])
+      setCanManage(data.canManage === true)
       setStats(data.stats || { employees: 0, fines: 0, cups: 0, percent: 0, emeralds: 0 })
       setError('')
     } catch (reason) {
@@ -233,9 +235,9 @@ export function CompanyView() {
           <span className="min-w-0 flex-1"><span className="block line-clamp-2 font-semibold">{item.title}</span><span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">{item.description}</span><span className="mt-1 block text-[10px] text-muted-foreground">{item.author_name} · {dateLabel(item.published_at)}</span></span>
           <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
         </button>)}</div> : <div className="glass rounded-2xl p-4 text-sm text-muted-foreground">Пока нет опубликованных материалов от сотрудников.</div>}
-        <button type="button" onClick={() => { setNotice(''); setComposerOpen(true) }} className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20 transition hover:brightness-105 active:scale-[0.99]">
+        {!canManage ? <button type="button" onClick={() => { setNotice(''); setComposerOpen(true) }} className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20 transition hover:brightness-105 active:scale-[0.99]">
           <Plus className="size-4" /> Добавить новость
-        </button>
+        </button> : null}
         {submissions.length ? <div className="glass rounded-2xl p-3">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Мои заявки</p>
           <div className="space-y-2">{submissions.map((item) => <div key={item.id} className="flex items-start gap-2 text-sm">
