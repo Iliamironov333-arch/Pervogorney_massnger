@@ -7,6 +7,7 @@ import { useApp } from '../app-provider'
 import { GlassCard, IconButton } from '../ui'
 import { companyLeagues, gamesStores, menuCategories, type MenuCategory } from './menu-data'
 import { CompanyEventsAdmin, CompanyEventsView } from './company-events-view'
+import { CompanyNewsAdmin, CompanyView } from './company-view'
 import { EmployeesView } from './employees-view'
 
 export function MenuView() {
@@ -117,6 +118,7 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
         </div>
       </header>
 
+      {category.id === 'company' ? <CompanyView /> : null}
       {category.id === 'employees' ? <EmployeesView /> : null}
       {category.id === 'games' ? <GamesShopView /> : null}
       {category.id === 'leagues' ? <LeagueDirectory /> : null}
@@ -126,7 +128,7 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
       {/* menu-data.ts uses id='percent' for the salary section */}
       {category.id === 'percent' ? <CompanySalaryView /> : null}
       {category.id === 'events' ? <CompanyEventsView /> : null}
-      {category.id === 'admin' ? <><OwnerAdminView /><CompanyEventsAdmin /><AdminTasksView /></> : null}
+      {category.id === 'admin' ? <><OwnerAdminView /><CompanyNewsAdmin /><CompanyEventsAdmin /><AdminTasksView /></> : null}
 
       {category.restricted && category.id !== 'admin' ? (
         <GlassCard className="flex items-start gap-3 p-4 text-sm leading-relaxed">
@@ -145,7 +147,7 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
           Открыть чат с Agent
         </button>
       ) : null}
-      {category.id !== 'games' && category.id !== 'leagues' && category.id !== 'professions' && category.id !== 'projects' && category.id !== 'admin' && category.id !== 'tasks' && category.id !== 'salary' && category.id !== 'events' && category.id !== 'employees' ? (
+      {category.id !== 'company' && category.id !== 'games' && category.id !== 'leagues' && category.id !== 'professions' && category.id !== 'projects' && category.id !== 'admin' && category.id !== 'tasks' && category.id !== 'salary' && category.id !== 'events' && category.id !== 'employees' ? (
         <GlassCard as="section" className="overflow-hidden">
           <ul className="divide-y divide-border">
             {category.items.map((item) => (
