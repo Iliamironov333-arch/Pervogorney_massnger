@@ -54,7 +54,7 @@ export function SettingsView() {
     <div className="flex h-full">
       <aside
         className={cn(
-          'no-scrollbar h-full w-full shrink-0 overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),1.25rem)] pb-32 md:block md:w-80 md:border-r md:border-glass-border lg:w-96 lg:pb-10',
+          'no-scrollbar h-full w-full shrink-0 overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),1.25rem)] pb-32 lg:block lg:w-80 lg:border-r lg:border-glass-border lg:w-96 lg:pb-10',
           active ? 'hidden' : 'block',
         )}
       >
@@ -98,12 +98,12 @@ export function SettingsView() {
         aria-label={current?.title ?? 'Оформление'}
         className={cn(
           'no-scrollbar h-full min-w-0 flex-1 overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),1.25rem)] pb-32 lg:px-10 lg:pb-10',
-          active ? 'block' : 'hidden md:block',
+          active ? 'block' : 'hidden lg:block',
         )}
       >
         <div key={active ?? 'appearance'} className="animate-rise mx-auto flex max-w-2xl flex-col gap-5">
           <header className="flex items-center gap-2">
-            <IconButton label="Назад к настройкам" onClick={() => setActive(null)} className="glass md:hidden">
+            <IconButton label="Назад к настройкам" onClick={() => setActive(null)} className="glass lg:hidden">
               <ArrowLeft className="size-5" />
             </IconButton>
             <h2 className="font-display text-2xl font-bold tracking-tight">{current?.title ?? 'Оформление'}</h2>
