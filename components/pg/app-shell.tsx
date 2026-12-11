@@ -25,10 +25,10 @@ function Wallpaper() {
 function Screens() {
   const { tab, activeChatId } = useApp()
   return (
-    <div className="relative isolate flex h-dvh w-full overflow-hidden">
+    <div className="relative isolate flex h-[100dvh] min-h-0 w-full overflow-hidden overscroll-none">
       <Wallpaper />
       <SideRail />
-      <main className="relative h-full min-w-0 flex-1">
+      <main className="relative h-full min-h-0 min-w-0 flex-1 overflow-hidden">
         <div key={tab} className="animate-rise h-full">
           {tab === 'chats' && <ChatsView />}
           {tab === 'menu' && <MenuView />}
