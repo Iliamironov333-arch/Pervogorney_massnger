@@ -15,7 +15,7 @@ export function ChatsView() {
       <section
         aria-label="Список чатов"
         className={cn(
-          'h-full w-full md:border-r md:border-glass-border lg:w-96 lg:shrink-0',
+          'h-full w-full lg:border-r lg:border-glass-border lg:w-96 lg:shrink-0',
           activeChat && 'hidden lg:block',
         )}
       >
