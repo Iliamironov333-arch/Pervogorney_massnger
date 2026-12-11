@@ -33,6 +33,7 @@ import { Composer } from './composer'
 import { CallOverlay } from './call-overlay'
 import { ProfileOverlay } from '../profile/profile-view'
 import { GroupProfileOverlay } from './group-profile-overlay'
+import { VoiceRoomOverlay } from './voice-room-overlay'
 import { previewText } from './chat-row'
 import { uploadCloudinaryAttachment } from '@/lib/pg/cloudinary-upload'
 
@@ -83,6 +84,7 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [autoDeleteSeconds, setAutoDeleteSeconds] = useState(0)
   const [profileOpen, setProfileOpen] = useState(false)
   const [groupProfileOpen, setGroupProfileOpen] = useState(false)
+  const [voiceRoomOpen,setVoiceRoomOpen]=useState(false)
   const [call, setCall] = useState<{ id: string; mode: 'audio' | 'video'; initiator: boolean } | null>(null)
   const [callError, setCallError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -383,7 +385,7 @@ export function Conversation({ chat }: { chat: Chat }) {
                 </IconButton>
               </>
             ) : chat.kind === 'group' ? (
-              <IconButton label="Видеоконференция" onClick={() => setCall('video')}>
+              <IconButton label="Голосовая комната" onClick={() => setVoiceRoomOpen(true)}>
                 <Video className="size-5" />
               </IconButton>
             ) : null}
@@ -769,6 +771,7 @@ export function Conversation({ chat }: { chat: Chat }) {
         </div>
       ) : null}
       {profileOpen && chat.personId ? <ProfileOverlay userId={chat.personId} onClose={() => setProfileOpen(false)} /> : null}
+      {voiceRoomOpen && chat.kind === 'group' ? <VoiceRoomOverlay chat={chat} onClose={()=>setVoiceRoomOpen(false)} /> : null}
       {groupProfileOpen && (chat.kind === 'group' || chat.kind === 'channel') ? <GroupProfileOverlay chat={chat} onClose={() => setGroupProfileOpen(false)} onSaved={(patch) => updateChat(chat.id, patch)} /> : null}
       {call ? <CallOverlay chat={chat} callId={call.id} video={call.mode === 'video'} initiator={call.initiator} onEnd={closeCall} /> : null}
     </div>
