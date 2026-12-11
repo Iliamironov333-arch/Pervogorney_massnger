@@ -38,7 +38,7 @@ export async function POST(request: Request) {
           FROM messenger.messages m
           LEFT JOIN neon_auth."user" u ON u.id::text=m.author_id
           LEFT JOIN messenger.profiles p ON p.user_id=m.author_id
-          WHERE m.chat_id=${chatId}::uuid AND m.id=ANY(${messageIds}::uuid[]) AND m.deleted_at IS NULL
+          WHERE m.chat_id=${chatId}::uuid AND m.id=ANY(${messageIds}::uuid[]) AND m.author_id=${reportedUserId} AND m.deleted_at IS NULL
           ORDER BY m.created_at
         `
         snapshot = rows
