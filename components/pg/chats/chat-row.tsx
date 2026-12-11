@@ -78,7 +78,7 @@ export function ChatRow({
       }}
       aria-current={active ? 'true' : undefined}
       className={cn(
-        'flex min-h-[76px] w-full items-center gap-3 px-3 py-3 text-left transition-colors duration-200 touch-pan-y select-none',
+        'flex min-h-[76px] w-full items-center gap-3 px-3 py-3 text-left transition-colors duration-200 touch-pan-y select-none [-webkit-touch-callout:none]',
         active ? 'bg-primary text-primary-foreground' : 'hover:bg-foreground/5 active:bg-foreground/8',
       )}
     >
