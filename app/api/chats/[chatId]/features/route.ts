@@ -66,7 +66,7 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
           AND (${kind === 'all'} OR
             (${kind === 'text'} AND attachment IS NULL AND body !~* 'https?://') OR
             (${kind === 'link'} AND body ~* 'https?://') OR
-            (${['image','video','audio','file'].includes(kind)} AND attachment->>'type'=${kind}))
+            (${['image','video','audio'].includes(kind)} AND attachment->>'type'=${kind}) OR (${kind === 'file'} AND attachment IS NOT NULL AND COALESCE(attachment->>'type','') NOT IN ('image','video','audio')))
           AND NOT EXISTS (SELECT 1 FROM messenger.message_user_deletions d WHERE d.message_id=messenger.messages.id AND d.user_id=${data.user.id})
         ORDER BY created_at DESC LIMIT 100`
       return Response.json({ messages: rows })
