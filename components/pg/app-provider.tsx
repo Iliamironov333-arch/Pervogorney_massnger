@@ -31,6 +31,7 @@ interface AppState {
   togglePin: (chatId: string, id: string) => void
   toggleReaction: (chatId: string, id: string, emoji: string) => void
   updateChat: (chatId: string, patch: Partial<Chat>) => void
+  removeChat: (chatId: string) => void
   appearance: Appearance
   setAppearance: (patch: Partial<Appearance>) => void
   totalUnread: number
@@ -78,6 +79,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const updateChat = useCallback((chatId: string, patch: Partial<Chat>) => {
     setChats((prev) => prev.map((chat) => chat.id === chatId ? { ...chat, ...patch } : chat))
+  }, [])
+
+  const removeChat = useCallback((chatId: string) => {
+    setChats((prev) => prev.filter((chat) => chat.id !== chatId))
+    setMessages((prev) => { const next = { ...prev }; delete next[chatId]; return next })
+    setActiveChatId((current) => current === chatId ? null : current)
   }, [])
 
   const fetchMessages = useCallback(async (chatId: string) => {
@@ -292,7 +299,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const totalUnread = useMemo(() => chats.filter((chat) => !chat.archived && !chat.muted).reduce((sum, chat) => sum + chat.unread, 0), [chats])
   const value: AppState = {
     tab, setTab, chats, messages, activeChatId, chatsLoading, openChat, createChat,
-    sendMessage, sendAttachment, replaceAttachment, deleteMessages, togglePin, toggleReaction, updateChat,
+    sendMessage, sendAttachment, replaceAttachment, deleteMessages, togglePin, toggleReaction, updateChat, removeChat,
     appearance, setAppearance, totalUnread,
   }
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
