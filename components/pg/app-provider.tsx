@@ -24,8 +24,8 @@ interface AppState {
   chatsLoading: boolean
   openChat: (id: string | null) => void
   createChat: (userId: string) => Promise<void>
-  sendMessage: (chatId: string, text: string, replyToId?: string, silent?: boolean) => void
-  sendAttachment: (chatId: string, attachment: MessageAttachment, replyToId?: string, caption?: string) => void
+  sendMessage: (chatId: string, text: string, replyToId?: string, silent?: boolean, topicId?: string | null) => void
+  sendAttachment: (chatId: string, attachment: MessageAttachment, replyToId?: string, caption?: string, topicId?: string | null) => void
   replaceAttachment: (chatId: string, messageId: string, attachment: MessageAttachment) => Promise<void>
   deleteMessages: (chatId: string, ids: string[], deleteForEveryone?: boolean) => Promise<void>
   editMessage: (chatId: string, messageId: string, text: string) => Promise<void>
@@ -180,7 +180,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await fetchMessages(String(data.id)).catch(() => undefined)
   }, [fetchMessages, refreshChats])
 
-  const sendMessage = useCallback((chatId: string, text: string, replyToId?: string, silent = false) => {
+  const sendMessage = useCallback((chatId: string, text: string, replyToId?: string, silent = false, topicId?: string | null) => {
     const tempId = `pending-${crypto.randomUUID()}`
     const optimistic: Message = { id: tempId, authorId: ME_ID, text, time: nowTime(), createdAt: new Date().toISOString(), status: 'sending', replyToId }
     setMessages((prev) => ({ ...prev, [chatId]: [...(prev[chatId] ?? []), optimistic] }))
@@ -189,7 +189,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, replyToId, silent }),
+          body: JSON.stringify({ text, replyToId, silent, topicId }),
         })
         const data = await response.json()
         if (!response.ok) throw new Error(data.error || 'Не удалось отправить сообщение')
@@ -203,7 +203,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })()
   }, [refreshChats, updateChat])
 
-  const sendAttachment = useCallback((chatId: string, attachment: MessageAttachment, replyToId?: string, caption = '') => {
+  const sendAttachment = useCallback((chatId: string, attachment: MessageAttachment, replyToId?: string, caption = '', topicId?: string | null) => {
     const tempId = `pending-${crypto.randomUUID()}`
     const optimistic: Message = {
       id: tempId, authorId: ME_ID, text: caption, time: nowTime(), createdAt: new Date().toISOString(),
@@ -214,7 +214,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: caption, replyToId, attachment }),
+          body: JSON.stringify({ text: caption, replyToId, attachment, topicId }),
         })
         const data = await response.json()
         if (!response.ok) throw new Error(data.error || 'Не удалось сохранить вложение')
