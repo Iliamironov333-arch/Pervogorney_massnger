@@ -20,6 +20,7 @@ export function VoiceRoomOverlay({chat,onClose}:{chat:Chat;onClose:()=>void}){
  const [busy,setBusy]=useState(true)
  const local=useRef<MediaStream|null>(null)
  const peers=useRef<Map<string,PeerEntry>>(new Map())
+ const iceServers=useRef<RTCIceServer[]>([{urls:'stun:stun.cloudflare.com:3478'}])
  const cursor=useRef(0)
  const joinedAt=useRef('')
  const alive=useRef(true)
@@ -33,7 +34,7 @@ export function VoiceRoomOverlay({chat,onClose}:{chat:Chat;onClose:()=>void}){
  const createPeer=useCallback((remote:Participant,initiator:boolean)=>{
   const existing=peers.current.get(remote.userId)
   if(existing)return existing.pc
-  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]})
+  const pc=new RTCPeerConnection({iceServers:iceServers.current})
   const entry:PeerEntry={pc,queue:[]}
   peers.current.set(remote.userId,entry)
   local.current?.getTracks().forEach(track=>pc.addTrack(track,local.current!))
@@ -71,6 +72,7 @@ export function VoiceRoomOverlay({chat,onClose}:{chat:Chat;onClose:()=>void}){
     const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false})
     if(!alive.current){stream.getTracks().forEach(t=>t.stop());return}
     local.current=stream
+    try{const turn=await fetch('/api/turn-credentials',{cache:'no-store'});if(turn.ok){const credentials=await turn.json();if(Array.isArray(credentials.iceServers)&&credentials.iceServers.length)iceServers.current=credentials.iceServers}}catch{}
     const response=await fetch(`/api/chats/${encodeURIComponent(chat.id)}/voice-room`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'join'})})
     const data=await response.json()
     if(!response.ok)throw new Error(data.error||'Не удалось войти в голосовую комнату')
