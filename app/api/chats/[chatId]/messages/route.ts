@@ -89,7 +89,7 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
       SELECT m.id::text AS id, m.author_id AS "authorId", m.body AS text,
         m.attachment AS attachment, m.created_at AS "createdAt",
         to_char(m.created_at AT TIME ZONE 'UTC', 'HH24:MI') AS time,
-        m.reply_to_id::text AS "replyToId", (m.edited_at IS NOT NULL) AS edited,
+        m.reply_to_id::text AS "replyToId", m.topic_id::text AS "topicId", (m.edited_at IS NOT NULL) AS edited,
         EXISTS(SELECT 1 FROM messenger.message_pins mp WHERE mp.message_id=m.id) AS pinned,
         m.forwarded_from AS "forwardedFrom", m.is_announcement AS announcement,
         (SELECT jsonb_build_object('id',pl.id::text,'question',pl.question,'multipleAnswers',pl.multiple_answers,'isQuiz',pl.is_quiz,'anonymous',pl.anonymous,'correctOptionIndex',pl.correct_option_index,
@@ -134,9 +134,14 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
     if (blocked.length) return Response.json({ error: 'Отправка недоступна: один из участников ограничил общение' }, { status: 403 })
     const permission = await database()`SELECT c.kind,cm.role,cm.can_post FROM messenger.chats c JOIN messenger.chat_members cm ON cm.chat_id=c.id AND cm.user_id=${session.user.id} WHERE c.id=${chatId}::uuid LIMIT 1`
     if (['group','channel'].includes(String(permission[0]?.kind)) && !['owner','admin'].includes(String(permission[0]?.role)) && permission[0]?.can_post === false) return Response.json({error:'Вам запрещено отправлять сообщения в этой группе'},{status:403})
-    const body = await request.json() as { text?: unknown; replyToId?: unknown; attachment?: unknown; silent?: unknown }
+    const body = await request.json() as { text?: unknown; replyToId?: unknown; attachment?: unknown; silent?: unknown; topicId?: unknown }
     const text = typeof body.text === 'string' ? body.text.trim() : ''
     const replyToId = typeof body.replyToId === 'string' ? body.replyToId : null
+    const topicId = typeof body.topicId === 'string' ? body.topicId : null
+    if (topicId) {
+      const topic = await database()`SELECT 1 FROM messenger.chat_topics WHERE id=${topicId}::uuid AND chat_id=${chatId}::uuid LIMIT 1`
+      if (!topic.length) return Response.json({ error: 'Тема не найдена в этой группе' }, { status: 400 })
+    }
     if (text.length > 4000) return Response.json({ error: 'Сообщение не должно превышать 4000 символов' }, { status: 400 })
 
     const attachment = body.attachment ? validateAttachment(body.attachment, session.user.id) : null
@@ -150,12 +155,12 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
     const attachmentJson = attachment ? JSON.stringify(attachment) : null
     const sql = database()
     const rows = await sql`
-      INSERT INTO messenger.messages(chat_id, author_id, body, reply_to_id, attachment, silent)
-      VALUES (${chatId}::uuid, ${session.user.id}, ${text}, ${replyToId}::uuid, ${attachmentJson}::jsonb, ${body.silent === true})
+      INSERT INTO messenger.messages(chat_id, author_id, body, reply_to_id, attachment, silent, topic_id)
+      VALUES (${chatId}::uuid, ${session.user.id}, ${text}, ${replyToId}::uuid, ${attachmentJson}::jsonb, ${body.silent === true}, ${topicId}::uuid)
       RETURNING id::text AS id, author_id AS "authorId", body AS text,
         attachment AS attachment, created_at AS "createdAt",
         to_char(created_at AT TIME ZONE 'UTC', 'HH24:MI') AS time,
-        reply_to_id::text AS "replyToId"
+        reply_to_id::text AS "replyToId", topic_id::text AS "topicId"
     `
     await sql`UPDATE messenger.chats SET updated_at = now() WHERE id = ${chatId}::uuid`
     await sql`UPDATE messenger.chat_members SET last_read_at = now() WHERE chat_id = ${chatId}::uuid AND user_id = ${session.user.id}`
