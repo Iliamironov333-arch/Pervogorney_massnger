@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Archive,
   ArrowLeft,
+  Bookmark,
+  Images,
   Flag,
   BadgeCheck,
   Bell,
@@ -71,6 +73,11 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [pollAnonymous, setPollAnonymous] = useState(true)
   const [pollCorrectIndex, setPollCorrectIndex] = useState(0)
   const [autoDeleteOpen, setAutoDeleteOpen] = useState(false)
+  const [sharedOpen, setSharedOpen] = useState(false)
+  const [sharedTab, setSharedTab] = useState<'media'|'links'|'saved'>('media')
+  const [sharedItems, setSharedItems] = useState<any[]>([])
+  const [savedItems, setSavedItems] = useState<any[]>([])
+  const [sharedLoading, setSharedLoading] = useState(false)
   const [autoDeleteSeconds, setAutoDeleteSeconds] = useState(0)
   const [profileOpen, setProfileOpen] = useState(false)
   const [groupProfileOpen, setGroupProfileOpen] = useState(false)
@@ -253,6 +260,19 @@ export function Conversation({ chat }: { chat: Chat }) {
     } catch (error) { setToast(error instanceof Error ? error.message : 'Не удалось проголосовать') }
   }
 
+  const loadShared = async (tab: 'media'|'links'|'saved') => {
+    setSharedTab(tab); setSharedOpen(true); setSharedLoading(true)
+    try {
+      const action=tab==='saved'?'saved':'shared'
+      const response=await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features?action=${action}`,{cache:'no-store'})
+      const data=await response.json()
+      if(!response.ok)throw new Error(data.error||'Не удалось загрузить материалы')
+      if(tab==='saved')setSavedItems(data.messages||[])
+      else setSharedItems(data.items||[])
+    } catch(error) { setToast(error instanceof Error?error.message:'Не удалось загрузить материалы') }
+    finally { setSharedLoading(false) }
+  }
+
   const setAutoDelete = async (seconds: number) => {
     try {
       const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'autoDelete', seconds }) })
@@ -366,6 +386,7 @@ export function Conversation({ chat }: { chat: Chat }) {
                   <div role="menu" className="glass-strong animate-in fade-in zoom-in-95 absolute top-12 right-0 z-20 flex w-56 flex-col overflow-hidden rounded-3xl py-1 duration-200">
                     {[
                       { icon: Sparkles, label: 'Создать опрос', run: () => setPollOpen(true) },
+                      { icon: Images, label: 'Общие материалы и избранное', run: () => void loadShared('media') },
                       { icon: BellOff, label: silentNext ? 'Обычная отправка' : 'Следующее сообщение без звука', run: () => setSilentNext((value) => !value) },
                       { icon: Bell, label: 'Отложенная отправка', run: () => setScheduleOpen(true) },
                       { icon: Trash2, label: 'Автоудаление сообщений', run: () => {
@@ -684,6 +705,23 @@ export function Conversation({ chat }: { chat: Chat }) {
             <h2 className="font-display text-lg font-bold">Автоудаление сообщений</h2><p className="mt-1 text-sm text-muted-foreground">Сообщения будут скрываться из вашей истории после выбранного срока.</p>
             <div className="mt-4 space-y-2">{[{value:0,label:'Выключено'},{value:86400,label:'Через 1 день'},{value:604800,label:'Через 7 дней'},{value:2592000,label:'Через 30 дней'}].map((item)=><button key={item.value} type="button" onClick={()=>void setAutoDelete(item.value)} className={cn('flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm transition',autoDeleteSeconds===item.value?'bg-primary/12 text-primary':'hover:bg-foreground/5')}><span>{item.label}</span>{autoDeleteSeconds===item.value?<span className="font-bold">✓</span>:null}</button>)}</div>
             <button type="button" onClick={() => setAutoDeleteOpen(false)} className="mt-4 h-10 w-full rounded-full bg-foreground/8 text-sm font-semibold">Закрыть</button>
+          </section>
+        </div>
+      ) : null}
+      {sharedOpen ? (
+        <div className="pg-backdrop-enter fixed inset-0 z-[137] flex items-end justify-center bg-black/45 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={()=>setSharedOpen(false)}>
+          <section role="dialog" aria-modal="true" aria-label="Материалы переписки" className="pg-dialog-enter glass-strong glass-sheen flex max-h-[82dvh] w-full max-w-2xl flex-col rounded-t-3xl p-4 pb-[max(env(safe-area-inset-bottom),1rem)] shadow-2xl sm:rounded-3xl" onClick={e=>e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-lg font-bold">Материалы переписки</h2><button type="button" onClick={()=>setSharedOpen(false)} className="rounded-full p-2 hover:bg-foreground/8"><X className="size-4"/></button></div>
+            <div className="mb-3 flex gap-1 rounded-full bg-foreground/5 p-1">
+              {([{id:'media',label:'Медиа и файлы'},{id:'links',label:'Ссылки'},{id:'saved',label:'Избранное'}] as const).map(tab=><button key={tab.id} type="button" onClick={()=>void loadShared(tab.id)} className={cn('flex-1 rounded-full px-2 py-2 text-xs font-semibold transition',sharedTab===tab.id?'bg-primary text-primary-foreground':'text-muted-foreground')}>{tab.label}</button>)}
+            </div>
+            <div className="min-h-32 flex-1 overflow-y-auto">
+              {sharedLoading?<p className="py-8 text-center text-sm text-muted-foreground">Загружаем…</p>:sharedTab==='saved'?
+                (savedItems.length?<div className="space-y-2">{savedItems.map(item=><div key={item.id} className="rounded-2xl bg-foreground/5 p-3"><p className="whitespace-pre-wrap text-sm">{item.text||'Сохранённый материал'}</p>{item.attachment?.url?<a href={item.attachment.url} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-xs font-semibold text-primary underline">Открыть вложение</a>:null}<p className="mt-1 text-[11px] text-muted-foreground">{new Date(item.createdAt).toLocaleString('ru-RU')}</p></div>)}</div>:<p className="py-8 text-center text-sm text-muted-foreground">Избранное пока пусто.</p>)
+                :sharedTab==='media'?
+                (sharedItems.filter(item=>item.attachment).length?<div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{sharedItems.filter(item=>item.attachment).map(item=><a key={item.id} href={item.attachment.url||'#'} target="_blank" rel="noreferrer" className="overflow-hidden rounded-2xl bg-foreground/5">{item.attachment.type==='image'?<img src={item.attachment.url} alt="Медиа переписки" className="aspect-square w-full object-cover"/>:item.attachment.type==='video'?<video src={item.attachment.url} className="aspect-square w-full object-cover"/>:<div className="flex aspect-square flex-col items-center justify-center gap-2 p-3 text-center"><Images className="size-7 text-primary"/><span className="text-xs">Аудио или файл</span></div>}<p className="truncate px-2 py-1 text-xs">{item.text||item.attachment.type}</p></a>)}</div>:<p className="py-8 text-center text-sm text-muted-foreground">В этой переписке пока нет медиа и файлов.</p>)
+                :(sharedItems.filter(item=>/https?:\/\//i.test(item.text||'')).length?<div className="space-y-2">{sharedItems.filter(item=>/https?:\/\//i.test(item.text||'')).map(item=><div key={item.id} className="rounded-2xl bg-foreground/5 p-3"><p className="whitespace-pre-wrap break-words text-sm">{item.text}</p><p className="mt-1 text-[11px] text-muted-foreground">{new Date(item.createdAt).toLocaleString('ru-RU')}</p></div>)}</div>:<p className="py-8 text-center text-sm text-muted-foreground">Ссылок пока нет.</p>)}
+            </div>
           </section>
         </div>
       ) : null}
