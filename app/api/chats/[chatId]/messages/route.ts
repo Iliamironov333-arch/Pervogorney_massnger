@@ -68,16 +68,24 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
   const { chatId } = await context.params
   try {
     if (!(await authorizedMember(chatId, session.user.id))) return Response.json({ error: 'Chat not found' }, { status: 404 })
-    const limit = Math.min(100, Math.max(1, Number(new URL(request.url).searchParams.get('limit')) || 50))
+    const url = new URL(request.url)
+    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50))
+    const topicFilter = url.searchParams.has('topicId')
+    const topicParam = topicFilter ? (url.searchParams.get('topicId') || null) : null
+    if (topicParam && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(topicParam)) return Response.json({ error: 'Некорректная тема' }, { status: 400 })
+    if (topicParam) {
+      const topic = await database()`SELECT 1 FROM messenger.chat_topics WHERE id=${topicParam}::uuid AND chat_id=${chatId}::uuid LIMIT 1`
+      if (!topic.length) return Response.json({ error: 'Тема не найдена в этой группе' }, { status: 400 })
+    }
     const sql = database()
     await sql`WITH due AS (
         UPDATE messenger.scheduled_messages
         SET sent_message_id=gen_random_uuid()
         WHERE id IN (SELECT id FROM messenger.scheduled_messages WHERE chat_id=${chatId}::uuid AND sent_message_id IS NULL AND send_at<=now() ORDER BY send_at FOR UPDATE SKIP LOCKED LIMIT 20)
-        RETURNING sent_message_id,chat_id,author_id,body,attachment,reply_to_id,silent
+        RETURNING sent_message_id,chat_id,author_id,body,attachment,reply_to_id,silent,topic_id
       ), inserted AS (
-        INSERT INTO messenger.messages(id,chat_id,author_id,body,attachment,reply_to_id,silent)
-        SELECT sent_message_id,chat_id,author_id,body,attachment,reply_to_id,silent FROM due
+        INSERT INTO messenger.messages(id,chat_id,author_id,body,attachment,reply_to_id,silent,topic_id)
+        SELECT sent_message_id,chat_id,author_id,body,attachment,reply_to_id,silent,topic_id FROM due
         RETURNING id
       ) SELECT count(*)::int AS delivered FROM inserted`
     const settings = await sql`SELECT auto_delete_seconds FROM messenger.chat_settings WHERE chat_id=${chatId}::uuid AND user_id=${session.user.id} LIMIT 1`
@@ -105,6 +113,7 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
       LEFT JOIN neon_auth."user" u ON u.id::text = m.author_id
       LEFT JOIN messenger.profiles p ON p.user_id = m.author_id
       WHERE m.chat_id = ${chatId}::uuid AND m.deleted_at IS NULL
+        AND (${!topicFilter} OR m.topic_id IS NOT DISTINCT FROM ${topicParam}::uuid)
         AND NOT EXISTS (SELECT 1 FROM messenger.message_user_deletions mud WHERE mud.message_id=m.id AND mud.user_id=${session.user.id})
       ORDER BY m.created_at DESC LIMIT ${limit}
     `
