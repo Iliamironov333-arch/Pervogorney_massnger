@@ -413,7 +413,7 @@ function MessageBody({ message, mine, onReupload, onPollVote }: { message: Messa
     )
   }
 
-  return <span className="text-pretty whitespace-pre-wrap">{renderMessageText(message.text)}</span>
+  return <span className="text-pretty whitespace-pre-wrap">{message.announcement ? <strong className="mb-1 block text-xs uppercase tracking-wide text-primary">Объявление</strong> : null}{renderMessageText(message.text)}</span>
 }
 
 function renderMessageText(text: string) {
