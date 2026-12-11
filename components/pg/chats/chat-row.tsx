@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef } from 'react'
 import { BadgeCheck, BellOff, Pin } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ME_ID, people } from '@/lib/pg/data'
@@ -21,14 +22,18 @@ export function ChatRow({
   active,
   online,
   onOpen,
+  onLongPress,
 }: {
   chat: Chat
   last?: Message
   active: boolean
   online?: boolean
   onOpen: () => void
+  onLongPress: () => void
 }) {
   const mine = last?.authorId === ME_ID
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const didLongPress = useRef(false)
   const author =
     chat.kind === 'group' && last && last.kind !== 'service'
       ? mine
@@ -36,17 +41,48 @@ export function ChatRow({
         : people[last.authorId]?.name.split(' ')[0]
       : null
 
+  const clearHold = () => {
+    if (holdTimer.current) clearTimeout(holdTimer.current)
+    holdTimer.current = null
+  }
+
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onPointerDown={(event) => {
+        if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return
+        didLongPress.current = false
+        clearHold()
+        holdTimer.current = setTimeout(() => {
+          didLongPress.current = true
+          onLongPress()
+        }, 520)
+      }}
+      onPointerUp={clearHold}
+      onPointerCancel={clearHold}
+      onPointerLeave={clearHold}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        didLongPress.current = true
+        clearHold()
+        onLongPress()
+      }}
+      onClick={(event) => {
+        if (didLongPress.current) {
+          event.preventDefault()
+          event.stopPropagation()
+          didLongPress.current = false
+          return
+        }
+        onOpen()
+      }}
       aria-current={active ? 'true' : undefined}
       className={cn(
-        'flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors duration-200',
-        active ? 'bg-primary text-primary-foreground' : 'hover:bg-foreground/5',
+        'flex min-h-[76px] w-full items-center gap-3 px-3 py-3 text-left transition-colors duration-200 touch-pan-y select-none',
+        active ? 'bg-primary text-primary-foreground' : 'hover:bg-foreground/5 active:bg-foreground/8',
       )}
     >
-      <Avatar initials={chat.initials} tone={chat.tone} kind={chat.kind} online={online} size={52} src={chat.avatarUrl} />
+      <Avatar initials={chat.initials} tone={chat.tone} kind={chat.kind} online={online} size={54} src={chat.avatarUrl} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className="truncate text-[15px] font-semibold">{chat.title}</span>
@@ -59,7 +95,7 @@ export function ChatRow({
             {last?.time}
           </span>
         </span>
-        <span className="mt-0.5 flex items-center gap-2">
+        <span className="mt-1 flex items-center gap-2">
           <span className={cn('line-clamp-1 flex-1 text-sm', active ? 'opacity-85' : 'text-muted-foreground')}>
             {chat.draft ? (
               <>
