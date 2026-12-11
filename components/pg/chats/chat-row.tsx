@@ -29,10 +29,11 @@ export function ChatRow({
   active: boolean
   online?: boolean
   onOpen: () => void
-  onLongPress: () => void
+  onLongPress: (rect: DOMRect) => void
 }) {
   const mine = last?.authorId === ME_ID
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const rowRef = useRef<HTMLButtonElement>(null)
   const didLongPress = useRef(false)
   const author =
     chat.kind === 'group' && last && last.kind !== 'service'
@@ -48,6 +49,7 @@ export function ChatRow({
 
   return (
     <button
+      ref={rowRef}
       type="button"
       onPointerDown={(event) => {
         if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return
@@ -55,7 +57,7 @@ export function ChatRow({
         clearHold()
         holdTimer.current = setTimeout(() => {
           didLongPress.current = true
-          onLongPress()
+          { const rect = rowRef.current?.getBoundingClientRect(); if (rect) onLongPress(rect) }
         }, 520)
       }}
       onPointerUp={clearHold}
@@ -65,7 +67,7 @@ export function ChatRow({
         event.preventDefault()
         didLongPress.current = true
         clearHold()
-        onLongPress()
+        { const rect = rowRef.current?.getBoundingClientRect(); if (rect) onLongPress(rect) }
       }}
       onClick={(event) => {
         if (didLongPress.current) {
