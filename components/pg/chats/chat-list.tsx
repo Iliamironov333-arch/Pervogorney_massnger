@@ -128,7 +128,7 @@ export function ChatList() {
           ) : (
             <>
               <h1 className="flex min-w-0 flex-1 items-center gap-2">
-                <BrandMark className="hidden shrink-0 sm:flex md:hidden [&>span:last-child]:hidden" />
+                <BrandMark className="flex shrink-0 md:hidden [&>span:last-child]:hidden" />
                 <span className="font-display truncate text-lg font-bold">Чаты</span>
               </h1>
               <IconButton label="Поиск" onClick={() => setSearching(true)}>
