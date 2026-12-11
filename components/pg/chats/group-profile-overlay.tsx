@@ -72,7 +72,7 @@ export function GroupProfileOverlay({ chat, onClose, onSaved }: { chat: Chat; on
       setNotice('Тема добавлена')
     } catch(e) { setNotice(e instanceof Error?e.message:'Ошибка создания темы') }
   }
-  async function setPermission(memberId: string, key: 'canChangeInfo' | 'canInvite', value: boolean) {
+  async function setPermission(memberId: string, key: 'canChangeInfo' | 'canInvite' | 'canDeleteMessages' | 'canPinMessages' | 'canManageMembers' | 'canPost' | 'canAnnounce', value: boolean) {
     const body = { memberId, [key]: value }
     const r = await fetch('/api/chats/' + encodeURIComponent(chat.id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     const d = await r.json()
@@ -118,10 +118,15 @@ export function GroupProfileOverlay({ chat, onClose, onSaved }: { chat: Chat; on
           <div className="mt-5 border-t border-border pt-4"><h3 className="font-semibold">Участники и права</h3>
             <div className="mt-3 space-y-3">{(data.members || []).map((m: any) => <div key={m.user_id} className="rounded-2xl border border-border/70 p-3">
               <div className="flex items-center justify-between gap-2"><span className="font-medium">{m.name}</span><span className="text-xs text-muted-foreground">{m.role === 'owner' ? 'Владелец' : m.role === 'admin' ? 'Администратор' : 'Участник'}</span></div>
-              {isOwner && m.role !== 'owner' ? <div className="mt-2 flex flex-wrap gap-3 text-xs">
+              {(isOwner || (data.chat.role === 'admin' && data.chat.can_manage_members)) && m.role !== 'owner' ? <div className="mt-2 flex flex-wrap gap-3 text-xs">
                 <label className="flex items-center gap-2">Роль<select value={m.role} onChange={e=>void setRole(m.user_id,e.target.value as 'admin'|'member')} className="rounded-lg border border-border bg-background px-2 py-1"><option value="member">Участник</option><option value="admin">Администратор</option></select></label>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={!!m.can_change_info} onChange={e => void setPermission(m.user_id, 'canChangeInfo', e.target.checked)} />Может менять настройки группы</label>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={!!m.can_invite} onChange={e => void setPermission(m.user_id, 'canInvite', e.target.checked)} />Может приглашать участников</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={!!m.can_delete_messages} onChange={e=>void setPermission(m.user_id,'canDeleteMessages',e.target.checked)}/>Может удалять сообщения</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={!!m.can_pin_messages} onChange={e=>void setPermission(m.user_id,'canPinMessages',e.target.checked)}/>Может закреплять сообщения</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={!!m.can_manage_members} onChange={e=>void setPermission(m.user_id,'canManageMembers',e.target.checked)}/>Может управлять участниками</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={!!m.can_post} onChange={e=>void setPermission(m.user_id,'canPost',e.target.checked)}/>Может писать сообщения</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={!!m.can_announce} onChange={e=>void setPermission(m.user_id,'canAnnounce',e.target.checked)}/>Может публиковать объявления</label>
               </div> : null}
             </div>)}</div>
           </div>
