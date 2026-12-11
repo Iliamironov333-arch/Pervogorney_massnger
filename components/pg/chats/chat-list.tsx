@@ -127,7 +127,8 @@ export function ChatList() {
           ) : (
             <>
               <h1 className="flex-1">
-                <BrandMark className="md:hidden" />
+                <BrandMark className="md:hidden [&>span:last-child]:hidden" />
+                <span className="font-display text-lg font-bold md:hidden">Чаты</span>
                 <span className="font-display hidden text-lg font-bold md:inline">Чаты</span>
               </h1>
               <IconButton label="Поиск" onClick={() => setSearching(true)}>
@@ -183,7 +184,7 @@ export function ChatList() {
         ) : null}
       </header>
 
-      <div className="no-scrollbar flex-1 overflow-y-auto px-3 pb-32 md:pb-6">
+      <div className="no-scrollbar flex-1 overflow-y-auto px-3 pb-32 lg:pb-6">
         
 
         <div className="glass glass-sheen overflow-hidden rounded-3xl">
