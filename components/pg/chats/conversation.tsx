@@ -49,7 +49,7 @@ function subtitle(chat: Chat) {
 }
 
 export function Conversation({ chat }: { chat: Chat }) {
-  const { chats, messages, openChat, sendMessage, sendAttachment, replaceAttachment, deleteMessages, editMessage, togglePin, toggleReaction, updateChat, appearance } = useApp()
+  const { chats, messages, openChat, loadMessages, sendMessage, sendAttachment, replaceAttachment, deleteMessages, editMessage, togglePin, toggleReaction, updateChat, appearance } = useApp()
   const list = useMemo(() => messages[chat.id] ?? [], [messages, chat.id])
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const [selected, setSelected] = useState<string[]>([])
@@ -147,6 +147,10 @@ export function Conversation({ chat }: { chat: Chat }) {
   const isChannel = chat.kind === 'channel'
 
   useEffect(() => {
+    void loadMessages(chat.id, topicId).catch(() => undefined)
+  }, [chat.id, topicId, loadMessages])
+
+  useEffect(() => {
     if (chat.kind !== 'group' && chat.kind !== 'channel') { setTopics([]); setTopicId(null); return }
     setTopics([]); setTopicId(null)
     let alive = true
@@ -174,13 +178,13 @@ export function Conversation({ chat }: { chat: Chat }) {
     if (searchQuery.trim().length < 2) { setSearchMatches(null); return }
     let alive = true
     const timer = window.setTimeout(() => {
-      fetch(`/api/chats/${encodeURIComponent(chat.id)}/features?action=search&q=${encodeURIComponent(searchQuery.trim())}`, { cache: 'no-store' })
+      fetch(`/api/chats/${encodeURIComponent(chat.id)}/features?action=search&q=${encodeURIComponent(searchQuery.trim())}&topicId=${encodeURIComponent(topicId ?? '')}`, { cache: 'no-store' })
         .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Поиск недоступен'); return data.messages as Array<{id:string}> })
         .then((rows) => { if (alive) setSearchMatches(rows.map((row) => row.id)) })
         .catch(() => { if (alive) setSearchMatches([]) })
     }, 220)
     return () => { alive = false; clearTimeout(timer) }
-  }, [chat.id, searchQuery])
+  }, [chat.id, searchQuery, topicId])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })
@@ -265,7 +269,7 @@ export function Conversation({ chat }: { chat: Chat }) {
 
   const createScheduled = async () => {
     try {
-      const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'schedule',text:scheduleText,sendAt:new Date(scheduleAt).toISOString(),silent:scheduleSilent}) })
+      const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'schedule',text:scheduleText,sendAt:new Date(scheduleAt).toISOString(),silent:scheduleSilent,topicId}) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Не удалось запланировать отправку')
       setScheduleOpen(false); setScheduleText(''); setScheduleAt(''); setToast('Сообщение добавлено в отложенные')
