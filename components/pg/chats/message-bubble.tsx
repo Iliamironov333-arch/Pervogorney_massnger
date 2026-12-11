@@ -258,11 +258,11 @@ function MessageBody({ message, mine, onReupload, onPollVote }: { message: Messa
       <span className="block max-w-[min(70vw,420px)] py-1">
         <img
           src={message.attachment.url}
-          alt={message.attachment.name}
+          alt="Фото"
           loading="lazy"
           className="max-h-80 w-full rounded-2xl object-cover"
         />
-        <span className="mt-1 block truncate text-xs opacity-75">{message.attachment.name}</span>
+        {message.text ? <span className="mt-1 block text-sm">{renderMessageText(message.text)}</span> : null}
       </span>
     )
   }
@@ -279,7 +279,7 @@ function MessageBody({ message, mine, onReupload, onPollVote }: { message: Messa
           onKeyDown={(e) => e.stopPropagation()}
           className="max-h-80 w-full rounded-2xl bg-black"
         />
-        <span className="mt-1 block truncate text-xs opacity-75">{message.attachment.name}</span>
+        {message.text ? <span className="mt-1 block text-sm">{renderMessageText(message.text)}</span> : null}
       </span>
     )
   }
@@ -295,7 +295,7 @@ function MessageBody({ message, mine, onReupload, onPollVote }: { message: Messa
           onKeyDown={(e) => e.stopPropagation()}
           className="max-w-full"
         />
-        <span className="mt-1 block truncate text-xs opacity-75">{message.attachment.name}</span>
+        {message.text ? <span className="mt-1 block text-sm">{renderMessageText(message.text)}</span> : null}
       </span>
     )
   }
