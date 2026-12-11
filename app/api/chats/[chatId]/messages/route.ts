@@ -91,7 +91,7 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
         to_char(m.created_at AT TIME ZONE 'UTC', 'HH24:MI') AS time,
         m.reply_to_id::text AS "replyToId", (m.edited_at IS NOT NULL) AS edited,
         EXISTS(SELECT 1 FROM messenger.message_pins mp WHERE mp.message_id=m.id) AS pinned,
-        m.forwarded_from AS "forwardedFrom",
+        m.forwarded_from AS "forwardedFrom", m.is_announcement AS announcement,
         (SELECT jsonb_build_object('id',pl.id::text,'question',pl.question,'multipleAnswers',pl.multiple_answers,'isQuiz',pl.is_quiz,'anonymous',pl.anonymous,'correctOptionIndex',pl.correct_option_index,
           'options',(SELECT jsonb_agg(jsonb_build_object('id',op.id::text,'label',op.label,'votes',(SELECT count(*)::int FROM messenger.poll_votes pv WHERE pv.option_id=op.id),
             'mine',EXISTS(SELECT 1 FROM messenger.poll_votes pv WHERE pv.option_id=op.id AND pv.user_id=${session.user.id}),'correct',op.option_index=pl.correct_option_index) ORDER BY op.option_index)
@@ -132,6 +132,8 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
       JOIN messenger.user_blocks b ON (b.blocker_id=${session.user.id} AND b.blocked_id=other.user_id) OR (b.blocker_id=other.user_id AND b.blocked_id=${session.user.id})
       WHERE c.id=${chatId}::uuid AND c.kind='personal' LIMIT 1`
     if (blocked.length) return Response.json({ error: 'Отправка недоступна: один из участников ограничил общение' }, { status: 403 })
+    const permission = await database()`SELECT c.kind,cm.role,cm.can_post FROM messenger.chats c JOIN messenger.chat_members cm ON cm.chat_id=c.id AND cm.user_id=${session.user.id} WHERE c.id=${chatId}::uuid LIMIT 1`
+    if (['group','channel'].includes(String(permission[0]?.kind)) && !['owner','admin'].includes(String(permission[0]?.role)) && permission[0]?.can_post === false) return Response.json({error:'Вам запрещено отправлять сообщения в этой группе'},{status:403})
     const body = await request.json() as { text?: unknown; replyToId?: unknown; attachment?: unknown; silent?: unknown }
     const text = typeof body.text === 'string' ? body.text.trim() : ''
     const replyToId = typeof body.replyToId === 'string' ? body.replyToId : null
@@ -224,13 +226,15 @@ export async function DELETE(request: Request, context: { params: Promise<{ chat
     if (!ids.length || ids.length > 100) return Response.json({ error: 'Выберите сообщения для удаления' }, { status: 400 })
     const sql = database()
     if (body.deleteForEveryone === true) {
+      const permissions = await sql`SELECT c.kind,cm.role,cm.can_delete_messages FROM messenger.chats c JOIN messenger.chat_members cm ON cm.chat_id=c.id AND cm.user_id=${session.user.id} WHERE c.id=${chatId}::uuid LIMIT 1`
+      const canModerate = ['group','channel'].includes(String(permissions[0]?.kind)) && (['owner','admin'].includes(String(permissions[0]?.role)) || permissions[0]?.can_delete_messages === true)
       const deleted = await sql`
         UPDATE messenger.messages SET deleted_at = now()
         WHERE chat_id = ${chatId}::uuid AND id = ANY(${ids}::uuid[])
-          AND author_id = ${session.user.id} AND deleted_at IS NULL
+          AND (${canModerate} OR author_id = ${session.user.id}) AND deleted_at IS NULL
         RETURNING id
       `
-      if (!deleted.length) return Response.json({ error: 'Удалить для всех можно только собственные сообщения' }, { status: 403 })
+      if (!deleted.length) return Response.json({ error: 'Недостаточно прав для удаления выбранных сообщений' }, { status: 403 })
       return Response.json({ ok: true, deletedCount: deleted.length, deleteForEveryone: true })
     }
     await sql`
