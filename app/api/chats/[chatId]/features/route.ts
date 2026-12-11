@@ -90,6 +90,12 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
     const body = await request.json() as Record<string, unknown>
     const action = body.action
     const sql = db()
+    const topicId = body.topicId == null ? null : (validId(body.topicId) ? body.topicId : '')
+    if (topicId === '') return Response.json({ error: 'Некорректная тема' }, { status: 400 })
+    if (topicId) {
+      const topic = await sql`SELECT 1 FROM messenger.chat_topics WHERE id=${topicId}::uuid AND chat_id=${chatId}::uuid LIMIT 1`
+      if (!topic.length) return Response.json({ error: 'Тема не найдена в этой группе' }, { status: 400 })
+    }
 
     if (action === 'pin' || action === 'unpin') {
       if (!validId(body.messageId)) return Response.json({ error: 'Некорректное сообщение' }, { status: 400 })
@@ -146,7 +152,7 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
       if (!['owner','admin'].includes(role) && access[0].can_announce !== true) return Response.json({error:'Недостаточно прав для объявления'},{status:403})
       const text = typeof body.text === 'string' ? body.text.trim().slice(0,4000) : ''
       if (text.length < 2) return Response.json({error:'Текст объявления слишком короткий'},{status:400})
-      const rows = await sql`INSERT INTO messenger.messages(chat_id,author_id,body,is_announcement) VALUES(${chatId}::uuid,${data.user.id},${text},true) RETURNING id::text AS id,body AS text,created_at AS "createdAt"`
+      const rows = await sql`INSERT INTO messenger.messages(chat_id,author_id,body,is_announcement,topic_id) VALUES(${chatId}::uuid,${data.user.id},${text},true,${topicId}::uuid) RETURNING id::text AS id,body AS text,created_at AS "createdAt"`
       return Response.json({ok:true,message:rows[0]},{status:201})
     }
 
@@ -156,7 +162,7 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
       if (question.length < 2 || options.length < 2) return Response.json({ error: 'Укажите вопрос и минимум два варианта' }, { status: 400 })
       const correctOptionIndex = Number.isInteger(body.correctOptionIndex) ? Number(body.correctOptionIndex) : null
       if (body.isQuiz === true && (correctOptionIndex === null || correctOptionIndex < 0 || correctOptionIndex >= options.length)) return Response.json({ error: 'Для викторины выберите правильный ответ' }, { status: 400 })
-      const rows = await sql`INSERT INTO messenger.messages(chat_id,author_id,body) VALUES (${chatId}::uuid,${data.user.id},${question}) RETURNING id::text AS id`
+      const rows = await sql`INSERT INTO messenger.messages(chat_id,author_id,body,topic_id) VALUES (${chatId}::uuid,${data.user.id},${question},${topicId}::uuid) RETURNING id::text AS id`
       const poll = await sql`INSERT INTO messenger.polls(message_id,question,multiple_answers,is_quiz,correct_option_index,anonymous)
         VALUES (${rows[0].id}::uuid,${question},${body.multipleAnswers === true},${body.isQuiz === true},${correctOptionIndex},${body.anonymous !== false}) RETURNING id::text AS id`
       for (let i=0;i<options.length;i++) await sql`INSERT INTO messenger.poll_options(poll_id,option_index,label) VALUES (${poll[0].id}::uuid,${i},${options[i]})`
