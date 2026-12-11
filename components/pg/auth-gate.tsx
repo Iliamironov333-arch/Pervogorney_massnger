@@ -66,10 +66,16 @@ export function AuthGate({ children }: { children: ReactNode }) {
           password,
         })
       } else {
-        await authClient.signIn.email({
-          email: email.trim(),
-          password,
+        const response = await fetch('/api/auth/name-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: name.trim(), password }),
+          cache: 'no-store',
         })
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || 'Не удалось войти')
+        window.location.reload()
+        return
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Не удалось связаться с сервером')
@@ -157,7 +163,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               {method === null
                 ? 'Выберите удобный способ входа в мессенджер «Первогорный»'
                 : method === 'password'
-                  ? 'Вход по электронной почте и паролю.'
+                  ? 'Вход по имени аккаунта и паролю.'
                   : codeSent
                     ? `Введите код, отправленный на ${email.trim()}`
                     : 'Получите одноразовый код на электронную почту'}
@@ -173,7 +179,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold">Войти по паролю</span>
-                <span className="mt-1 block text-xs text-muted-foreground">Электронная почта и пароль</span>
+                <span className="mt-1 block text-xs text-muted-foreground">Имя аккаунта и пароль</span>
               </span>
               <ArrowRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-primary" />
             </button>
@@ -207,16 +213,18 @@ export function AuthGate({ children }: { children: ReactNode }) {
                 </div>
 
                 <form onSubmit={submitPassword} className="flex flex-col gap-3">
-                  {passwordMode === 'sign-up' && (
+                  {(passwordMode === 'sign-up' || passwordMode === 'sign-in') && (
                     <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
                       <UserRound className="size-4.5 text-muted-foreground" />
-                      <input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ваше имя" autoComplete="name" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                      <input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder={passwordMode === 'sign-up' ? 'Ваше имя' : 'Имя аккаунта'} autoComplete="username" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
                     </label>
                   )}
-                  <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
-                    <Mail className="size-4.5 text-muted-foreground" />
-                    <input type="email" required={passwordMode === 'sign-in'} value={email} onChange={(e) => setEmail(e.target.value)} placeholder={passwordMode === 'sign-up' ? 'Электронная почта (необязательно)' : 'Электронная почта'} autoComplete="email" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
-                  </label>
+                  {passwordMode === 'sign-up' && (
+                    <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
+                      <Mail className="size-4.5 text-muted-foreground" />
+                      <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Электронная почта (необязательно)" autoComplete="email" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                    </label>
+                  )}
                   <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
                     <LockKeyhole className="size-4.5 text-muted-foreground" />
                     <input required minLength={8} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Пароль (не менее 8 символов)" autoComplete={passwordMode === 'sign-in' ? 'current-password' : 'new-password'} className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
