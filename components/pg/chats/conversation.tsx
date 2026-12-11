@@ -59,6 +59,11 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [searchMatches, setSearchMatches] = useState<string[] | null>(null)
   const [forwardMessageId, setForwardMessageId] = useState<string | null>(null)
   const [pollOpen, setPollOpen] = useState(false)
+  const [scheduleOpen, setScheduleOpen] = useState(false)
+  const [scheduleText, setScheduleText] = useState('')
+  const [scheduleAt, setScheduleAt] = useState('')
+  const [scheduleSilent, setScheduleSilent] = useState(false)
+  const [silentNext, setSilentNext] = useState(false)
   const [pollQuestion, setPollQuestion] = useState('')
   const [pollOptionsText, setPollOptionsText] = useState('Да\nНет')
   const [autoDeleteOpen, setAutoDeleteOpen] = useState(false)
@@ -216,6 +221,15 @@ export function Conversation({ chat }: { chat: Chat }) {
     }
   }
 
+  const createScheduled = async () => {
+    try {
+      const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'schedule',text:scheduleText,sendAt:new Date(scheduleAt).toISOString(),silent:scheduleSilent}) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось запланировать отправку')
+      setScheduleOpen(false); setScheduleText(''); setScheduleAt(''); setToast('Сообщение добавлено в отложенные')
+    } catch (error) { setToast(error instanceof Error ? error.message : 'Не удалось запланировать отправку') }
+  }
+
   const createPoll = async () => {
     const options = pollOptionsText.split(/\n/).map((value) => value.trim()).filter(Boolean)
     try {
@@ -348,6 +362,8 @@ export function Conversation({ chat }: { chat: Chat }) {
                   <div role="menu" className="glass-strong animate-in fade-in zoom-in-95 absolute top-12 right-0 z-20 flex w-56 flex-col overflow-hidden rounded-3xl py-1 duration-200">
                     {[
                       { icon: Sparkles, label: 'Создать опрос', run: () => setPollOpen(true) },
+                      { icon: BellOff, label: silentNext ? 'Обычная отправка' : 'Следующее сообщение без звука', run: () => setSilentNext((value) => !value) },
+                      { icon: Bell, label: 'Отложенная отправка', run: () => setScheduleOpen(true) },
                       { icon: Trash2, label: 'Автоудаление сообщений', run: () => {
                         void fetch(`/api/chats/${encodeURIComponent(chat.id)}/features?action=settings`, { cache: 'no-store' }).then((response) => response.json()).then((data) => setAutoDeleteSeconds(Number(data.settings?.autoDeleteSeconds || 0))).catch(() => undefined)
                         setAutoDeleteOpen(true)
@@ -559,6 +575,7 @@ export function Conversation({ chat }: { chat: Chat }) {
                 </IconButton>
               </div>
             ) : null}
+            {silentNext ? <button type="button" onClick={() => setSilentNext(false)} className="mb-2 flex w-full items-center justify-between rounded-xl bg-primary/10 px-3 py-2 text-xs font-semibold text-primary">Следующее сообщение будет отправлено без уведомления <X className="size-3.5" /></button> : null}
             <Composer
               key={`${chat.id}:${editingMessage?.id ?? 'new'}`}
               initialDraft={editingMessage?.text ?? chat.draft ?? ''}
@@ -571,7 +588,8 @@ export function Conversation({ chat }: { chat: Chat }) {
                     .then(() => { setEditingMessage(null); setToast('Сообщение изменено') })
                     .catch((error) => setToast(error instanceof Error ? error.message : 'Не удалось изменить сообщение'))
                 } else {
-                  sendMessage(chat.id, text, replyTo?.id)
+                  sendMessage(chat.id, text, replyTo?.id, silentNext)
+                  setSilentNext(false)
                   setReplyTo(null)
                 }
               }}
@@ -627,6 +645,17 @@ export function Conversation({ chat }: { chat: Chat }) {
             </div>
             {reportError ? <p role="alert" className="mt-3 text-sm text-destructive">{reportError}</p> : null}
             <button type="button" disabled={reportBusy || reportDescription.trim().length < 10} onClick={() => void submitComplaint()} className="mt-4 h-12 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-45">{reportBusy ? 'Отправляем…' : 'Отправить жалобу владельцу'}</button>
+          </section>
+        </div>
+      ) : null}
+      {scheduleOpen ? (
+        <div className="pg-backdrop-enter fixed inset-0 z-[136] flex items-end justify-center bg-black/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setScheduleOpen(false)}>
+          <section role="dialog" aria-modal="true" aria-label="Отложенная отправка" className="pg-dialog-enter glass-strong glass-sheen w-full max-w-md rounded-t-3xl p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-2xl sm:rounded-3xl" onClick={(event)=>event.stopPropagation()}>
+            <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-lg font-bold">Отложенная отправка</h2><button type="button" onClick={()=>setScheduleOpen(false)} className="rounded-full p-2 hover:bg-foreground/8"><X className="size-4"/></button></div>
+            <label className="block text-sm font-semibold">Текст сообщения<textarea value={scheduleText} onChange={e=>setScheduleText(e.target.value)} maxLength={4000} rows={4} placeholder="Что отправить позже?" className="mt-2 w-full rounded-xl border border-border bg-background/60 p-3 text-sm"/></label>
+            <label className="mt-3 block text-sm font-semibold">Дата и время<input type="datetime-local" value={scheduleAt} onChange={e=>setScheduleAt(e.target.value)} className="mt-2 h-11 w-full rounded-xl border border-border bg-background/60 px-3 text-sm"/></label>
+            <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={scheduleSilent} onChange={e=>setScheduleSilent(e.target.checked)} className="size-4 accent-primary"/>Отправить без звука</label>
+            <button type="button" disabled={!scheduleText.trim()||!scheduleAt} onClick={()=>void createScheduled()} className="mt-4 h-11 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-45">Запланировать</button>
           </section>
         </div>
       ) : null}
