@@ -14,7 +14,7 @@ export async function GET(_request: Request, context: { params: Promise<{ chatId
       FROM messenger.chats c JOIN messenger.chat_members cm ON cm.chat_id=c.id AND cm.user_id=${data.user.id}
       WHERE c.id=${chatId}::uuid AND c.kind IN ('group','channel') LIMIT 1`
     if (!access.length) return Response.json({ error: 'Группа или канал не найдены' }, { status: 404 })
-    const members = await sql`SELECT cm.user_id,cm.role,cm.can_change_info,cm.can_invite,
+    const members = await sql`SELECT cm.user_id,cm.role,cm.can_change_info,cm.can_invite,cm.can_delete_messages,cm.can_pin_messages,cm.can_manage_members,cm.can_post,
       COALESCE(p.display_name,u.name,'Участник') AS name,p.avatar_url
       FROM messenger.chat_members cm JOIN neon_auth."user" u ON u.id::text=cm.user_id
       LEFT JOIN messenger.profiles p ON p.user_id=cm.user_id
@@ -43,9 +43,16 @@ export async function PATCH(request: Request, context: { params: Promise<{ chatI
         await sql`UPDATE messenger.chat_members SET role=${body.role} WHERE chat_id=${chatId}::uuid AND user_id=${body.memberId}`
         return Response.json({ ok: true, role: body.role })
       }
-      const canChange = body.canChangeInfo === true
-      const canInvite = body.canInvite === true
-      await sql`UPDATE messenger.chat_members SET can_change_info=${canChange},can_invite=${canInvite} WHERE chat_id=${chatId}::uuid AND user_id=${body.memberId}`
+      const canChange = typeof body.canChangeInfo === 'boolean' ? body.canChangeInfo : null
+      const canInvite = typeof body.canInvite === 'boolean' ? body.canInvite : null
+      const canDelete = typeof body.canDeleteMessages === 'boolean' ? body.canDeleteMessages : null
+      const canPin = typeof body.canPinMessages === 'boolean' ? body.canPinMessages : null
+      const canManage = typeof body.canManageMembers === 'boolean' ? body.canManageMembers : null
+      const canPost = typeof body.canPost === 'boolean' ? body.canPost : null
+      await sql`UPDATE messenger.chat_members SET can_change_info=COALESCE(${canChange},can_change_info),can_invite=COALESCE(${canInvite},can_invite),
+        can_delete_messages=COALESCE(${canDelete},can_delete_messages),can_pin_messages=COALESCE(${canPin},can_pin_messages),
+        can_manage_members=COALESCE(${canManage},can_manage_members),can_post=COALESCE(${canPost},can_post)
+        WHERE chat_id=${chatId}::uuid AND user_id=${body.memberId}`
       return Response.json({ ok: true })
     }
     if (member[0].role !== 'owner' && member[0].can_change_info !== true) return Response.json({ error: 'Недостаточно прав для изменения информации' }, { status: 403 })
@@ -67,5 +74,28 @@ export async function PATCH(request: Request, context: { params: Promise<{ chatI
   } catch (error) {
     console.error('PATCH /api/chats/[chatId] failed', error)
     return Response.json({ error: 'Не удалось сохранить профиль группы' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: Request, context: { params: Promise<{ chatId: string }> }) {
+  const { data } = await auth.getSession()
+  if (!data?.user) return Response.json({ error: 'Необходима авторизация' }, { status: 401 })
+  const { chatId } = await context.params
+  try {
+    const body = await request.json() as { userId?: unknown }
+    const targetId = typeof body.userId === 'string' ? body.userId : ''
+    if (!targetId || targetId === data.user.id) return Response.json({ error: 'Выберите другого участника' }, { status: 400 })
+    const sql = db()
+    const actor = await sql`SELECT role,can_manage_members FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${data.user.id} LIMIT 1`
+    if (!actor.length) return Response.json({ error: 'Нет доступа к группе' }, { status: 403 })
+    const target = await sql`SELECT role FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${targetId} LIMIT 1`
+    if (!target.length || target[0].role === 'owner') return Response.json({ error: 'Нельзя удалить владельца или неизвестного участника' }, { status: 400 })
+    const canManage = actor[0].role === 'owner' || (actor[0].role === 'admin' && actor[0].can_manage_members === true)
+    if (!canManage || (actor[0].role === 'admin' && target[0].role === 'admin')) return Response.json({ error: 'Недостаточно прав для удаления участника' }, { status: 403 })
+    await sql`DELETE FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${targetId}`
+    return Response.json({ ok: true })
+  } catch (error) {
+    console.error('DELETE group member failed', error)
+    return Response.json({ error: 'Не удалось удалить участника' }, { status: 500 })
   }
 }
