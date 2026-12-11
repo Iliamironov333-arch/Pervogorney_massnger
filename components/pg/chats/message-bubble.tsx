@@ -34,6 +34,7 @@ export interface BubbleActions {
   onPin: () => void
   onSave: () => void
   onForward: () => void
+  onVote: (pollId: string, optionId: string) => void
   onDelete: () => void
   onReact: (emoji: string) => void
 }
@@ -152,7 +153,7 @@ export function MessageBubble({
             </span>
           ) : null}
 
-          <MessageBody message={message} mine={mine} onReupload={onReupload} />
+          <MessageBody message={message} mine={mine} onReupload={onReupload} onPollVote={actions.onVote} />
 
           <span className={cn('float-right mt-1.5 ml-3 flex items-center gap-1 text-[11px] tabular-nums', mine ? 'opacity-80' : 'text-muted-foreground')}>
             {channel && message.views ? (
@@ -194,7 +195,7 @@ export function MessageBubble({
   )
 }
 
-function MessageBody({ message, mine, onReupload }: { message: Message; mine: boolean; onReupload?: (file: File) => Promise<void> }) {
+function MessageBody({ message, mine, onReupload, onPollVote }: { message: Message; mine: boolean; onReupload?: (file: File) => Promise<void>; onPollVote: (pollId: string, optionId: string) => void }) {
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [voted, setVoted] = useState<number | null>(null)
@@ -370,14 +371,14 @@ function MessageBody({ message, mine, onReupload }: { message: Message; mine: bo
   }
 
   if (message.kind === 'poll' && message.poll) {
-    const options = message.poll.options.map((o, i) => ({ ...o, votes: o.votes + (voted === i ? 1 : 0) }))
+    const options = message.poll.options
     const total = options.reduce((n, o) => n + o.votes, 0)
     return (
       <span className="flex min-w-64 flex-col gap-2 py-1">
         <span className="font-semibold">{message.poll.question}</span>
         <span className="text-xs text-muted-foreground">Анонимный опрос · {total} голосов</span>
         {options.map((o, i) => {
-          const pct = Math.round((o.votes / total) * 100)
+          const pct = total ? Math.round((o.votes / total) * 100) : 0
           return (
             <span
               key={o.label}
@@ -387,6 +388,7 @@ function MessageBody({ message, mine, onReupload }: { message: Message; mine: bo
               onClick={(e) => {
                 e.stopPropagation()
                 setVoted(i)
+                if (message.poll?.id && o.id) onPollVote(message.poll.id, o.id)
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
