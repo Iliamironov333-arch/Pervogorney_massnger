@@ -6,7 +6,7 @@ const db = () => neon(process.env.DATABASE_URL!)
 const validId = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
 
 async function member(chatId: string, userId: string) {
-  return db()`SELECT role,can_invite,can_pin_messages,can_delete_messages,can_manage_members,can_post FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${userId} LIMIT 1`
+  return db()`SELECT role,can_invite,can_pin_messages,can_delete_messages,can_manage_members,can_post,can_announce FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${userId} LIMIT 1`
 }
 
 export async function GET(request: Request, context: { params: Promise<{ chatId: string }> }) {
@@ -143,7 +143,7 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
 
     if (action === 'announcement') {
       const role = String(access[0].role)
-      if (!['owner','admin'].includes(role) && access[0].can_post !== true) return Response.json({error:'Недостаточно прав для объявления'},{status:403})
+      if (!['owner','admin'].includes(role) && access[0].can_announce !== true) return Response.json({error:'Недостаточно прав для объявления'},{status:403})
       const text = typeof body.text === 'string' ? body.text.trim().slice(0,4000) : ''
       if (text.length < 2) return Response.json({error:'Текст объявления слишком короткий'},{status:400})
       const rows = await sql`INSERT INTO messenger.messages(chat_id,author_id,body,is_announcement) VALUES(${chatId}::uuid,${data.user.id},${text},true) RETURNING id::text AS id,body AS text,created_at AS "createdAt"`
