@@ -58,6 +58,7 @@ export async function PATCH(request: Request) {
     if (username !== undefined && username && !/^[a-z0-9_]{4,32}$/.test(username)) return Response.json({ error: 'Ссылка профиля: 4–32 символа, латиница, цифры и _' }, { status: 400 })
     if (profileVideoUrl !== undefined && profileVideoUrl && (!profileVideoUrl.startsWith('https://res.cloudinary.com/') || profileVideoUrl.length > 2000)) return Response.json({ error: 'Недопустимая ссылка на видео профиля' }, { status: 400 })
     if (contactWebsite !== undefined && contactWebsite.length > 300) return Response.json({ error: 'Ссылка на сайт слишком длинная' }, { status: 400 })
+    if (contactWebsite) { try { const website = new URL(contactWebsite); if (!['https:','http:'].includes(website.protocol)) throw new Error('protocol') } catch { return Response.json({ error: 'Ссылка на сайт должна начинаться с https:// или http://' }, { status: 400 }) } }
     if (contactLocation !== undefined && contactLocation.length > 120) return Response.json({ error: 'Местоположение слишком длинное' }, { status: 400 })
     if (displayName === undefined && statusText === undefined && avatarUrl === undefined && contactEmail === undefined && phone === undefined && username === undefined && profileVideoUrl === undefined && publicProfile === undefined && contactWebsite === undefined && contactLocation === undefined && incoming === undefined) return Response.json({ error: 'Нет изменений для сохранения' }, { status: 400 })
     const sql = database()
