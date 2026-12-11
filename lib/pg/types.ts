@@ -68,6 +68,7 @@ export interface Message {
   status?: MessageStatus
   reactions?: Reaction[]
   replyToId?: string
+  topicId?: string | null
   edited?: boolean
   pinned?: boolean
   views?: number
