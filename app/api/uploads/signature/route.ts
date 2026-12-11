@@ -23,6 +23,8 @@ export async function POST(request: Request) {
     if (!resourceType) return Response.json({ error: 'Неподдерживаемый тип медиа' }, { status: 400 })
 
     const isAvatar = body.purpose === 'avatar' && resourceType === 'image'
+    const isProfileGallery = body.purpose === 'profile-gallery' && resourceType === 'image'
+    const isProfileVideo = body.purpose === 'profile-video' && resourceType === 'video'
     const isEvent = body.purpose === 'event' && resourceType === 'image'
     const isCompanyNews = body.purpose === 'company-news' && resourceType === 'image'
     if (isEvent) {
@@ -33,8 +35,8 @@ export async function POST(request: Request) {
       }
     }
     const timestamp = Math.floor(Date.now() / 1000)
-    const folder = isAvatar ? `pervogorny-messenger/${session.user.id}/avatars` : isEvent ? 'pervogorny-messenger/company-events' : isCompanyNews ? 'pervogorny-messenger/company-news' : `pervogorny-messenger/${session.user.id}`
-    const tags = isAvatar ? 'pervogorny_messenger_avatar' : isEvent ? 'pervogorny_messenger_event' : isCompanyNews ? 'pervogorny_messenger_company_news' : 'pervogorny_messenger_ttl30'
+    const folder = isAvatar ? `pervogorny-messenger/${session.user.id}/avatars` : (isProfileGallery || isProfileVideo) ? `pervogorny-messenger/${session.user.id}/profile` : isEvent ? 'pervogorny-messenger/company-events' : isCompanyNews ? 'pervogorny-messenger/company-news' : `pervogorny-messenger/${session.user.id}`
+    const tags = isAvatar ? 'pervogorny_messenger_avatar' : isProfileGallery || isProfileVideo ? 'pervogorny_messenger_profile' : isEvent ? 'pervogorny_messenger_event' : isCompanyNews ? 'pervogorny_messenger_company_news' : 'pervogorny_messenger_ttl30'
     const params = `backup=false&folder=${folder}&tags=${tags}&timestamp=${timestamp}`
     const digest = await crypto.subtle.digest(
       'SHA-1',
