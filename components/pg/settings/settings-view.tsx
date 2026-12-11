@@ -458,19 +458,23 @@ function NotificationSettings() {
   const [dnd, setDnd] = useState(false)
   const [ready, setReady] = useState(false)
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('pervogorny:notifications')
-      if (saved) {
-        const value = JSON.parse(saved)
-        setOn({ ...defaults, ...(value.on || {}) })
-        setDnd(!!value.dnd)
+    let alive = true
+    fetch('/api/account-settings',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
+      if(!alive)return
+      if(data?.settings?.notifications) {
+        const saved=data.settings.notifications as Record<string,boolean>
+        setOn(prev=>({...prev,...saved}))
+        setDnd(!!saved.dnd)
+      } else {
+        try { const saved=localStorage.getItem('pervogorny:notifications'); if(saved){const value=JSON.parse(saved);setOn({...defaults,...(value.on||{})});setDnd(!!value.dnd)} } catch {}
       }
-    } catch {}
-    setReady(true)
+    }).catch(()=>undefined).finally(()=>{if(alive)setReady(true)})
+    return ()=>{alive=false}
   }, [])
   useEffect(() => {
     if (!ready) return
     try { localStorage.setItem('pervogorny:notifications', JSON.stringify({ on, dnd })) } catch {}
+    void fetch('/api/account-settings',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({notifications:{...on,dnd}})}).catch(()=>undefined)
   }, [on, dnd, ready])
   const toggle = (k: string) => (v: boolean) => setOn((p) => ({ ...p, [k]: v }))
   return <>
@@ -594,8 +598,21 @@ function PrivacySettings() {
       {audienceRules.slice(profilePrivacyFields.length).map(([key, label]) => renderRule(key, label))}
     </Group>
     {(loading || saving || message) ? <p role="status" className="px-1 text-xs text-muted-foreground">{loading ? 'Загружаем настройки…' : saving ? 'Сохраняем…' : message}</p> : null}
-    <Group><NavRow label="Заблокированные пользователи" value="0" /></Group>
+    <BlockedUsers />
   </>
+}
+function BlockedUsers() {
+  const [users,setUsers]=useState<Array<{userId:string;name:string;avatarUrl?:string|null}>>([])
+  const [loading,setLoading]=useState(true)
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState<string|null>(null)
+  async function load(){try{const r=await fetch('/api/blocked-users',{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Не удалось загрузить список');setUsers(d.users||[])}catch(e){setError(e instanceof Error?e.message:'Ошибка загрузки')}finally{setLoading(false)}}
+  useEffect(()=>{void load()},[])
+  async function unblock(userId:string){setBusy(userId);setError('');try{const r=await fetch('/api/blocked-users',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Не удалось разблокировать');setUsers(prev=>prev.filter(x=>x.userId!==userId))}catch(e){setError(e instanceof Error?e.message:'Ошибка')}finally{setBusy(null)}}
+  return <Group label="Чёрный список пользователей">
+    {loading?<li className="px-4 py-4 text-sm text-muted-foreground">Загружаем список…</li>:users.length?users.map(user=><li key={user.userId} className="flex items-center gap-3 px-4 py-3"><Avatar initials={(user.name||'П').slice(0,1).toUpperCase()} tone={people.me.tone} size={38} src={user.avatarUrl}/><span className="min-w-0 flex-1 truncate text-sm font-medium">{user.name}</span><button type="button" disabled={busy===user.userId} onClick={()=>void unblock(user.userId)} className="rounded-full border border-border px-3 py-2 text-xs font-semibold disabled:opacity-50">{busy===user.userId?'…':'Разблокировать'}</button></li>):<li className="px-4 py-4 text-sm text-muted-foreground">Чёрный список пуст. Заблокированные пользователи не смогут отправлять вам сообщения.</li>}
+    {error?<li role="alert" className="px-4 py-3 text-xs text-destructive">{error}</li>:null}
+  </Group>
 }
 function DataSettings() {
   const [cache, setCache] = useState(0)
@@ -604,15 +621,18 @@ function DataSettings() {
   const [message, setMessage] = useState('')
   useEffect(() => {
     if ('caches' in window) caches.keys().then((keys) => setCache(keys.length)).catch(() => undefined)
-    try {
-      const saved = localStorage.getItem('pervogorny:autodownload')
-      if (saved) setAuto({ photo: true, video: false, docs: true, ...JSON.parse(saved) })
-    } catch {}
+    let alive=true
+    fetch('/api/account-settings',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
+      if(alive&&data?.settings?.storage)setAuto({photo:true,video:false,docs:true,...data.settings.storage})
+      else {try {const saved=localStorage.getItem('pervogorny:autodownload');if(saved)setAuto({photo:true,video:false,docs:true,...JSON.parse(saved)})}catch{}}
+    }).catch(()=>undefined)
+    return ()=>{alive=false}
   }, [])
   function updateAuto(key: 'photo' | 'video' | 'docs', value: boolean) {
     setAuto((prev) => {
       const next = { ...prev, [key]: value }
       try { localStorage.setItem('pervogorny:autodownload', JSON.stringify(next)) } catch {}
+      void fetch('/api/account-settings',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({storage:next})}).catch(()=>undefined)
       return next
     })
   }
