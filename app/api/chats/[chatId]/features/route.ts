@@ -6,7 +6,7 @@ const db = () => neon(process.env.DATABASE_URL!)
 const validId = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
 
 async function member(chatId: string, userId: string) {
-  return db()`SELECT role,can_invite FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${userId} LIMIT 1`
+  return db()`SELECT role,can_invite,can_pin_messages,can_delete_messages,can_manage_members,can_post FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${userId} LIMIT 1`
 }
 
 export async function GET(request: Request, context: { params: Promise<{ chatId: string }> }) {
@@ -94,7 +94,7 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
     if (action === 'pin' || action === 'unpin') {
       if (!validId(body.messageId)) return Response.json({ error: 'Некорректное сообщение' }, { status: 400 })
       const chat = await sql`SELECT kind FROM messenger.chats WHERE id=${chatId}::uuid LIMIT 1`
-      if (['group','channel'].includes(String(chat[0]?.kind)) && !['owner','admin'].includes(String(access[0].role))) return Response.json({ error: 'Закреплять сообщения могут только администраторы' }, { status: 403 })
+      if (['group','channel'].includes(String(chat[0]?.kind)) && !['owner','admin'].includes(String(access[0].role)) && access[0].can_pin_messages !== true) return Response.json({ error: 'Закреплять сообщения могут только администраторы' }, { status: 403 })
       const exists = await sql`SELECT 1 FROM messenger.messages WHERE id=${body.messageId}::uuid AND chat_id=${chatId}::uuid AND deleted_at IS NULL LIMIT 1`
       if (!exists.length) return Response.json({ error: 'Сообщение не найдено' }, { status: 404 })
       if (action === 'pin') await sql`INSERT INTO messenger.message_pins(message_id,chat_id,pinned_by) VALUES (${body.messageId}::uuid,${chatId}::uuid,${data.user.id}) ON CONFLICT(message_id) DO UPDATE SET pinned_by=EXCLUDED.pinned_by,pinned_at=now()`
@@ -139,6 +139,15 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
       await sql`INSERT INTO messenger.chat_settings(chat_id,user_id,auto_delete_seconds) VALUES (${chatId}::uuid,${data.user.id},${seconds})
         ON CONFLICT(chat_id,user_id) DO UPDATE SET auto_delete_seconds=EXCLUDED.auto_delete_seconds,updated_at=now()`
       return Response.json({ ok: true, seconds })
+    }
+
+    if (action === 'announcement') {
+      const role = String(access[0].role)
+      if (!['owner','admin'].includes(role) && access[0].can_post !== true) return Response.json({error:'Недостаточно прав для объявления'},{status:403})
+      const text = typeof body.text === 'string' ? body.text.trim().slice(0,4000) : ''
+      if (text.length < 2) return Response.json({error:'Текст объявления слишком короткий'},{status:400})
+      const rows = await sql`INSERT INTO messenger.messages(chat_id,author_id,body,is_announcement) VALUES(${chatId}::uuid,${data.user.id},${text},true) RETURNING id::text AS id,body AS text,created_at AS "createdAt"`
+      return Response.json({ok:true,message:rows[0]},{status:201})
     }
 
     if (action === 'poll') {
