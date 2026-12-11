@@ -145,11 +145,14 @@ function SectionBody({ id }: { id: SectionId }) {
 function LanguageSettings() {
   const [language, setLanguage] = useState('ru')
   useEffect(() => {
-    try { setLanguage(localStorage.getItem('pervogorny:language') || 'ru') } catch {}
+    let alive=true
+    fetch('/api/account-settings',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{if(alive&&data?.settings?.language)setLanguage(data.settings.language)}).catch(()=>{try{setLanguage(localStorage.getItem('pervogorny:language')||'ru')}catch{}})
+    return ()=>{alive=false}
   }, [])
   function choose(value: string) {
     setLanguage(value)
     try { localStorage.setItem('pervogorny:language', value) } catch {}
+    void fetch('/api/account-settings',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({language:value})}).catch(()=>undefined)
   }
   return <Group label="Язык интерфейса">
     <li><button type="button" onClick={() => choose('ru')} className="flex w-full items-center justify-between px-4 py-4 text-left"><span><b>Русский</b><span className="block text-xs text-muted-foreground">Основной язык</span></span>{language === 'ru' ? <Check className="size-5 text-primary"/> : null}</button></li>
@@ -160,16 +163,23 @@ function LanguageSettings() {
 
 function DevicesSettings() {
   const { data: session } = authClient.useSession()
+  const [devices,setDevices]=useState<Array<{id:string;createdAt:string;updatedAt:string;expiresAt:string;userAgent?:string|null;current:boolean}>>([])
+  const [loading,setLoading]=useState(true)
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState<string|null>(null)
+  async function load(){try{const r=await fetch('/api/devices',{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Не удалось загрузить сеансы');setDevices(d.devices||[])}catch(e){setError(e instanceof Error?e.message:'Ошибка загрузки')}finally{setLoading(false)}}
+  useEffect(()=>{void load()},[])
+  async function revoke(id:string){setBusy(id);setError('');try{const r=await fetch('/api/devices',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:id})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Не удалось завершить сеанс');setDevices(prev=>prev.filter(x=>x.id!==id))}catch(e){setError(e instanceof Error?e.message:'Ошибка завершения сеанса')}finally{setBusy(null)}}
   return <>
-    <Group label="Активный сеанс">
-      <li className="flex items-center gap-3 px-4 py-4">
-        <Smartphone className="size-5 text-primary" />
-        <span className="min-w-0 flex-1"><span className="block font-medium">Это устройство</span><span className="block truncate text-xs text-muted-foreground">{session?.user?.email || 'Текущий аккаунт'} · текущий сеанс</span></span>
-        <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">Активен</span>
-      </li>
+    <Group label="Активные устройства и сеансы">
+      {loading?<li className="px-4 py-4 text-sm text-muted-foreground">Загружаем устройства…</li>:devices.length?devices.map(device=><li key={device.id} className="flex items-center gap-3 px-4 py-3">
+        <Smartphone className="size-5 shrink-0 text-primary"/>
+        <span className="min-w-0 flex-1"><span className="block font-medium">{device.current?'Это устройство':device.userAgent?.slice(0,90)||'Другой сеанс'}</span><span className="block text-xs text-muted-foreground">Создан: {new Date(device.createdAt).toLocaleString('ru-RU')} · до {new Date(device.expiresAt).toLocaleDateString('ru-RU')}</span></span>
+        {device.current?<span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">Текущий</span>:<button type="button" disabled={busy===device.id} onClick={()=>void revoke(device.id)} className="rounded-full bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-50">{busy===device.id?'…':'Завершить'}</button>}
+      </li>):<li className="px-4 py-4 text-sm text-muted-foreground">Активных сеансов не найдено.</li>}
+      {error?<li role="alert" className="px-4 py-3 text-xs text-destructive">{error}</li>:null}
     </Group>
     <Group><li className="flex items-center justify-between gap-3 px-4 py-3"><span className="font-medium">Завершить текущий сеанс</span><button type="button" onClick={() => authClient.signOut()} className="rounded-full bg-destructive/10 px-3 py-2 text-sm text-destructive">Выйти</button></li></Group>
-    <GlassCard className="p-4 text-sm leading-relaxed text-muted-foreground">Смена пароля в разделе «Аккаунт» завершает остальные сеансы.</GlassCard>
   </>
 }
 
@@ -301,7 +311,7 @@ function AccountSettings() {
       {gallery.length?<div className="grid grid-cols-3 gap-2">{gallery.map(item=><div key={item.id} className="relative overflow-hidden rounded-xl bg-foreground/5">{item.mediaType==='video'?<video src={item.mediaUrl} controls playsInline className="aspect-square w-full object-cover"/>:<img src={item.mediaUrl} alt="Материал профиля" className="aspect-square w-full object-cover"/>}<button type="button" aria-label="Удалить из галереи" onClick={async()=>{const r=await fetch('/api/profile/gallery',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id})});if(r.ok)setGallery(prev=>prev.filter(x=>x.id!==item.id));else setStatus('Не удалось удалить материал')} } className="absolute top-1 right-1 flex size-7 items-center justify-center rounded-full bg-black/65 text-white"><Trash2 className="size-3.5"/></button></div>)}</div>:<p className="rounded-xl bg-foreground/5 p-4 text-sm text-muted-foreground">Галерея пока пуста. Добавьте первые фотографии или видео.</p>}
     </li></Group>
     <Group label="QR-код профиля"><li className="flex flex-col items-center gap-3 p-5 text-center">
-      <div className="rounded-2xl bg-background p-3"><QRCodeSVG value={`https://pervogorny.app/u/${username}`} size={164} /></div>
+      <div className="rounded-2xl bg-background p-3"><QRCodeSVG value={`${typeof window !== 'undefined' ? window.location.origin : 'https://pervogorny.app'}/u/${username}`} size={164} /></div>
       <div><p className="font-semibold">Ваш QR-код</p><p className="text-xs text-muted-foreground">Его можно показать, чтобы другие сотрудники открыли ваш профиль</p></div>
     </li></Group>
     <Group label="Изменить пароль"><li className="p-4"><form onSubmit={changePassword} className="flex flex-col gap-3">
