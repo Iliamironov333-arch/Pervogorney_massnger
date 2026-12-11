@@ -66,6 +66,10 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [silentNext, setSilentNext] = useState(false)
   const [pollQuestion, setPollQuestion] = useState('')
   const [pollOptionsText, setPollOptionsText] = useState('Да\nНет')
+  const [pollMultiple, setPollMultiple] = useState(false)
+  const [pollQuiz, setPollQuiz] = useState(false)
+  const [pollAnonymous, setPollAnonymous] = useState(true)
+  const [pollCorrectIndex, setPollCorrectIndex] = useState(0)
   const [autoDeleteOpen, setAutoDeleteOpen] = useState(false)
   const [autoDeleteSeconds, setAutoDeleteSeconds] = useState(0)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -233,10 +237,10 @@ export function Conversation({ chat }: { chat: Chat }) {
   const createPoll = async () => {
     const options = pollOptionsText.split(/\n/).map((value) => value.trim()).filter(Boolean)
     try {
-      const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'poll', question: pollQuestion, options }) })
+      const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'poll', question: pollQuestion, options, multipleAnswers: pollMultiple, isQuiz: pollQuiz, anonymous: pollAnonymous, correctOptionIndex: pollQuiz ? pollCorrectIndex : null }) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Не удалось создать опрос')
-      setPollOpen(false); setPollQuestion(''); setToast('Опрос опубликован'); openChat(chat.id)
+      setPollOpen(false); setPollQuestion(''); setPollMultiple(false); setPollQuiz(false); setPollAnonymous(true); setPollCorrectIndex(0); setToast('Опрос опубликован'); openChat(chat.id)
     } catch (error) { setToast(error instanceof Error ? error.message : 'Не удалось создать опрос') }
   }
 
@@ -666,6 +670,10 @@ export function Conversation({ chat }: { chat: Chat }) {
             <label className="block text-sm font-semibold">Вопрос<input value={pollQuestion} onChange={(event) => setPollQuestion(event.target.value)} maxLength={300} placeholder="Задайте вопрос…" className="mt-2 h-11 w-full rounded-xl border border-border bg-background/60 px-3 outline-none focus:border-primary" /></label>
             <label className="mt-4 block text-sm font-semibold">Варианты ответа<textarea value={pollOptionsText} onChange={(event) => setPollOptionsText(event.target.value)} rows={5} maxLength={1000} placeholder={'Каждый вариант — с новой строки'} className="mt-2 w-full rounded-xl border border-border bg-background/60 p-3 text-sm outline-none focus:border-primary" /></label>
             <p className="mt-2 text-xs text-muted-foreground">Добавь минимум два варианта, каждый с новой строки.</p>
+            <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={pollMultiple} onChange={e=>setPollMultiple(e.target.checked)} className="size-4 accent-primary"/>Разрешить несколько ответов</label>
+            <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={pollQuiz} onChange={e=>{setPollQuiz(e.target.checked);if(e.target.checked)setPollMultiple(false)}} className="size-4 accent-primary"/>Режим викторины</label>
+            <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={pollAnonymous} onChange={e=>setPollAnonymous(e.target.checked)} className="size-4 accent-primary"/>Анонимное голосование</label>
+            {pollQuiz ? <label className="mt-3 block text-sm font-semibold">Правильный ответ<select value={pollCorrectIndex} onChange={e=>setPollCorrectIndex(Number(e.target.value))} className="mt-2 h-11 w-full rounded-xl border border-border bg-background/60 px-3">{pollOptionsText.split(/\n/).map((value,index)=>value.trim()?<option key={index} value={index}>{value.trim()}</option>:null)}</select></label> : null}
             <button type="button" disabled={pollQuestion.trim().length<2 || pollOptionsText.split(/\n/).filter((value)=>value.trim()).length<2} onClick={() => void createPoll()} className="mt-4 h-11 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-45">Опубликовать опрос</button>
           </section>
         </div>
