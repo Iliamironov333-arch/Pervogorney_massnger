@@ -26,6 +26,14 @@ export function StoriesBar() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [active, setActive] = useState<number | null>(null)
+  const [highlights,setHighlights]=useState<Array<{id:string;title:string;stories:Array<{id:string;text:string;caption?:string;createdAt:string}>}>>([])
+  const [highlightOpen,setHighlightOpen]=useState<string|null>(null)
+  const [highlightCreateOpen,setHighlightCreateOpen]=useState(false)
+  const [highlightTitle,setHighlightTitle]=useState('')
+  const [selectedStoryIds,setSelectedStoryIds]=useState<string[]>([])
+  const [highlightBusy,setHighlightBusy]=useState(false)
+  const [highlightError,setHighlightError]=useState('')
+  const [highlightStory,setHighlightStory]=useState<StoryItem|null>(null)
 
   async function loadStories() {
     try {
@@ -33,6 +41,14 @@ export function StoriesBar() {
       const data = await response.json()
       if (response.ok) setStories(data.stories || [])
     } catch { /* история остаётся доступной для повторной загрузки */ }
+  }
+
+  async function loadHighlights() {
+    try {
+      const response=await fetch('/api/story-highlights',{cache:'no-store'})
+      const data=await response.json()
+      if(response.ok)setHighlights(data.highlights||[])
+    } catch { /* Повторим при следующей загрузке. */ }
   }
 
   async function loadProfile() {
@@ -48,10 +64,28 @@ export function StoriesBar() {
 
   useEffect(() => {
     void loadStories()
+    void loadHighlights()
     void loadProfile()
     const timer = window.setInterval(() => void loadStories(), 5 * 60_000)
     return () => window.clearInterval(timer)
   }, [session?.user?.id])
+
+  async function createHighlight() {
+    setHighlightBusy(true);setHighlightError('')
+    try {
+      const response=await fetch('/api/story-highlights',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:highlightTitle,storyIds:selectedStoryIds})})
+      const data=await response.json()
+      if(!response.ok)throw new Error(data.error||'Не удалось создать подборку')
+      setHighlightCreateOpen(false);setHighlightTitle('');setSelectedStoryIds([])
+      await loadHighlights()
+    } catch(e) {setHighlightError(e instanceof Error?e.message:'Не удалось создать подборку')}
+    finally {setHighlightBusy(false)}
+  }
+
+  async function deleteHighlight(id:string) {
+    const response=await fetch('/api/story-highlights',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})})
+    if(response.ok){setHighlights(prev=>prev.filter(item=>item.id!==id));setHighlightOpen(null)}
+  }
 
   async function publish() {
     setBusy(true); setError('')
@@ -64,6 +98,7 @@ export function StoriesBar() {
       if (!response.ok) throw new Error(data.error || 'Не удалось опубликовать историю')
       setCreateOpen(false); setText(''); setCaption('')
       await loadStories()
+      await loadHighlights()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Ошибка публикации')
     } finally { setBusy(false) }
@@ -93,6 +128,13 @@ export function StoriesBar() {
           </button>
         ) : null}
       </div>
+
+      {highlights.length || stories.some(item=>item.userId===currentUserId) ? <section className="mt-2"><div className="mb-2 flex items-center justify-between"><p className="px-1 text-xs font-semibold text-muted-foreground">ПОДБОРКИ</p><button type="button" onClick={()=>{setHighlightError('');setHighlightCreateOpen(true)}} className="rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">Создать подборку</button></div><div className="no-scrollbar flex gap-2 overflow-x-auto pb-2">{highlights.map(item=><button key={item.id} type="button" onClick={()=>setHighlightOpen(item.id)} className="flex min-w-24 flex-col items-center gap-1 rounded-2xl border border-border/70 bg-background/40 p-3 text-center"><span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-lg text-primary">✦</span><span className="max-w-24 truncate text-xs font-semibold">{item.title}</span><span className="text-[10px] text-muted-foreground">{item.stories.length} историй</span></button>)}</div></section>:null}
+
+      {highlightCreateOpen ? <div className="fixed inset-0 z-[112] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Создать подборку"><div className="glass-strong glass-sheen w-full max-w-md rounded-3xl p-5 shadow-2xl"><div className="flex items-center justify-between"><h2 className="text-xl font-bold">Новая подборка</h2><IconButton label="Закрыть" onClick={()=>setHighlightCreateOpen(false)}><X className="size-5"/></IconButton></div><label className="mt-4 block text-sm font-medium">Название<input value={highlightTitle} onChange={e=>setHighlightTitle(e.target.value)} maxLength={40} placeholder="Например, важные моменты" className="mt-2 h-11 w-full rounded-xl border border-border bg-background/60 px-3"/></label><p className="mt-4 text-sm font-semibold">Мои истории</p><div className="mt-2 max-h-56 space-y-2 overflow-y-auto rounded-xl bg-foreground/5 p-3">{stories.filter(item=>item.userId===currentUserId).length?stories.filter(item=>item.userId===currentUserId).map(item=><label key={item.id} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={selectedStoryIds.includes(item.id)} onChange={e=>setSelectedStoryIds(prev=>e.target.checked?[...prev,item.id]:prev.filter(id=>id!==item.id))} className="mt-1 size-4 accent-primary"/><span className="min-w-0 flex-1"><span className="block line-clamp-2">{item.text}</span><span className="text-xs text-muted-foreground">{new Date(item.createdAt).toLocaleDateString('ru-RU')}</span></span></label>):<p className="text-xs text-muted-foreground">Сначала опубликуйте историю — затем её можно добавить в подборку.</p>}</div>{highlightError?<p role="alert" className="mt-3 text-sm text-destructive">{highlightError}</p>:null}<button type="button" disabled={highlightBusy||highlightTitle.trim().length<2||selectedStoryIds.length===0} onClick={()=>void createHighlight()} className="mt-4 h-11 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-40">{highlightBusy?'Сохраняем…':'Создать подборку'}</button></div></div>:null}
+
+      {highlightOpen ? <div className="fixed inset-0 z-[111] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Подборка историй"><div className="glass-strong glass-sheen max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-3xl p-5 shadow-2xl"><div className="flex items-center justify-between"><h2 className="text-xl font-bold">{highlights.find(item=>item.id===highlightOpen)?.title||'Подборка'}</h2><IconButton label="Закрыть" onClick={()=>setHighlightOpen(null)}><X className="size-5"/></IconButton></div><div className="mt-4 space-y-2">{(highlights.find(item=>item.id===highlightOpen)?.stories||[]).map(item=><button key={item.id} type="button" onClick={()=>setHighlightStory({id:item.id,userId:currentUserId||'',authorName:myName,avatarUrl:myAvatar,text:item.text,caption:item.caption,createdAt:item.createdAt})} className="w-full rounded-2xl bg-foreground/5 p-3 text-left"><p className="line-clamp-3 text-sm">{item.text}</p>{item.caption?<p className="mt-1 text-xs text-muted-foreground">{item.caption}</p>:null}<p className="mt-1 text-[10px] text-muted-foreground">{new Date(item.createdAt).toLocaleDateString('ru-RU')}</p></button>)}</div><button type="button" onClick={()=>void deleteHighlight(highlightOpen)} className="mt-4 rounded-full bg-destructive/10 px-4 py-2 text-xs font-semibold text-destructive">Удалить подборку</button></div></div>:null}
+      {highlightStory ? <StoryViewer story={highlightStory} onClose={()=>setHighlightStory(null)} onPrevious={()=>setHighlightStory(null)} onNext={()=>setHighlightStory(null)}/> : null}
 
       {createOpen ? <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Создать историю">
         <div className="glass-strong glass-sheen w-full max-w-md rounded-3xl p-5 shadow-2xl">
