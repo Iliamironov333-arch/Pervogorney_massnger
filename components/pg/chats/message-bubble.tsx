@@ -198,7 +198,7 @@ export function MessageBubble({
 function MessageBody({ message, mine, onReupload, onPollVote }: { message: Message; mine: boolean; onReupload?: (file: File) => Promise<void>; onPollVote: (pollId: string, optionId: string) => void }) {
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
-  const [voted, setVoted] = useState<number | null>(() => message.poll?.options.findIndex((option) => option.mine) ?? null)
+  const [voted, setVoted] = useState<number[]>(() => message.poll?.options.map((option,index)=>option.mine?index:-1).filter(index=>index>=0) ?? [])
   const reuploadInputRef = useRef<HTMLInputElement>(null)
   const [reuploading, setReuploading] = useState(false)
   const [reuploadError, setReuploadError] = useState<string | null>(null)
@@ -376,7 +376,7 @@ function MessageBody({ message, mine, onReupload, onPollVote }: { message: Messa
     return (
       <span className="flex min-w-64 flex-col gap-2 py-1">
         <span className="font-semibold">{message.poll.question}</span>
-        <span className="text-xs text-muted-foreground">Анонимный опрос · {total} голосов</span>
+        <span className="text-xs text-muted-foreground">{message.poll.isQuiz?'Викторина':message.poll.multipleAnswers?'Можно выбрать несколько вариантов':message.poll.anonymous===false?'Публичный опрос':'Анонимный опрос'} · {total} голосов</span>
         {options.map((o, i) => {
           const pct = total ? Math.round((o.votes / total) * 100) : 0
           return (
@@ -384,16 +384,16 @@ function MessageBody({ message, mine, onReupload, onPollVote }: { message: Messa
               key={o.label}
               role="button"
               tabIndex={0}
-              aria-pressed={voted === i}
+              aria-pressed={voted.includes(i)}
               onClick={(e) => {
                 e.stopPropagation()
-                setVoted(i)
+                setVoted(prev=>message.poll?.multipleAnswers?(prev.includes(i)?prev.filter(x=>x!==i):[...prev,i]):[i])
                 if (message.poll?.id && o.id) onPollVote(message.poll.id, o.id)
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.stopPropagation()
-                  setVoted(i)
+                  setVoted(prev=>message.poll?.multipleAnswers?(prev.includes(i)?prev.filter(x=>x!==i):[...prev,i]):[i])
                   if (message.poll?.id && o.id) onPollVote(message.poll.id, o.id)
                 }
               }}
@@ -403,8 +403,8 @@ function MessageBody({ message, mine, onReupload, onPollVote }: { message: Messa
                 <span className="absolute inset-y-0 left-0 bg-primary/15 transition-all duration-500" style={{ width: `${pct}%` }} />
               ) : null}
               <span className="relative flex justify-between gap-3">
-                <span className={cn(voted === i && 'font-semibold text-primary')}>{o.label}</span>
-                {voted !== null ? <span className="font-semibold tabular-nums">{pct}%</span> : null}
+                <span className={cn(voted.includes(i) && 'font-semibold text-primary',message.poll?.isQuiz && voted.length>0 && o.correct && 'text-emerald-600 dark:text-emerald-400')}>{o.label}{message.poll?.isQuiz && voted.length>0 && o.correct ? ' · Верно' : ''}</span>
+                {voted.length > 0 ? <span className="font-semibold tabular-nums">{pct}%</span> : null}
               </span>
             </span>
           )
