@@ -54,7 +54,7 @@ export function SettingsView() {
     <div className="flex h-full">
       <aside
         className={cn(
-          'no-scrollbar h-full w-full shrink-0 overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),1.25rem)] pb-32 lg:block lg:w-80 lg:border-r lg:border-glass-border lg:w-96 lg:pb-10',
+          'no-scrollbar h-full w-full shrink-0 overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),1.25rem)] pb-32 lg:block lg:w-80 lg:border-r lg:border-glass-border xl:w-96 lg:pb-10',
           active ? 'hidden' : 'block',
         )}
       >
