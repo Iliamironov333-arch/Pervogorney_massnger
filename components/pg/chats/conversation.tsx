@@ -61,6 +61,8 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [searchMatches, setSearchMatches] = useState<string[] | null>(null)
   const [forwardMessageId, setForwardMessageId] = useState<string | null>(null)
   const [pollOpen, setPollOpen] = useState(false)
+  const [announcementOpen,setAnnouncementOpen]=useState(false)
+  const [announcementText,setAnnouncementText]=useState('')
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [scheduleText, setScheduleText] = useState('')
   const [scheduleAt, setScheduleAt] = useState('')
@@ -241,6 +243,15 @@ export function Conversation({ chat }: { chat: Chat }) {
     } catch (error) { setToast(error instanceof Error ? error.message : 'Не удалось запланировать отправку') }
   }
 
+  const createAnnouncement = async () => {
+    try {
+      const response=await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'announcement',text:announcementText})})
+      const data=await response.json()
+      if(!response.ok)throw new Error(data.error||'Не удалось опубликовать объявление')
+      setAnnouncementOpen(false);setAnnouncementText('');setToast('Объявление опубликовано');openChat(chat.id)
+    } catch(error) {setToast(error instanceof Error?error.message:'Не удалось опубликовать объявление')}
+  }
+
   const createPoll = async () => {
     const options = pollOptionsText.split(/\n/).map((value) => value.trim()).filter(Boolean)
     try {
@@ -386,6 +397,7 @@ export function Conversation({ chat }: { chat: Chat }) {
                   <div role="menu" className="glass-strong animate-in fade-in zoom-in-95 absolute top-12 right-0 z-20 flex w-56 flex-col overflow-hidden rounded-3xl py-1 duration-200">
                     {[
                       { icon: Sparkles, label: 'Создать опрос', run: () => setPollOpen(true) },
+                      ...(chat.kind === 'group' || chat.kind === 'channel' ? [{ icon: Flag, label: 'Новое объявление', run: () => setAnnouncementOpen(true) }] : []),
                       { icon: Images, label: 'Общие материалы и избранное', run: () => void loadShared('media') },
                       { icon: BellOff, label: silentNext ? 'Обычная отправка' : 'Следующее сообщение без звука', run: () => setSilentNext((value) => !value) },
                       { icon: Bell, label: 'Отложенная отправка', run: () => setScheduleOpen(true) },
@@ -681,6 +693,16 @@ export function Conversation({ chat }: { chat: Chat }) {
             <label className="mt-3 block text-sm font-semibold">Дата и время<input type="datetime-local" value={scheduleAt} onChange={e=>setScheduleAt(e.target.value)} className="mt-2 h-11 w-full rounded-xl border border-border bg-background/60 px-3 text-sm"/></label>
             <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={scheduleSilent} onChange={e=>setScheduleSilent(e.target.checked)} className="size-4 accent-primary"/>Отправить без звука</label>
             <button type="button" disabled={!scheduleText.trim()||!scheduleAt} onClick={()=>void createScheduled()} className="mt-4 h-11 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-45">Запланировать</button>
+          </section>
+        </div>
+      ) : null}
+      {announcementOpen ? (
+        <div className="pg-backdrop-enter fixed inset-0 z-[136] flex items-end justify-center bg-black/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={()=>setAnnouncementOpen(false)}>
+          <section role="dialog" aria-modal="true" aria-label="Новое объявление" className="pg-dialog-enter glass-strong glass-sheen w-full max-w-md rounded-t-3xl p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-2xl sm:rounded-3xl" onClick={e=>e.stopPropagation()}>
+            <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-lg font-bold">Новое объявление</h2><button type="button" onClick={()=>setAnnouncementOpen(false)} className="rounded-full p-2 hover:bg-foreground/8"><X className="size-4"/></button></div>
+            <p className="mb-3 text-sm text-muted-foreground">Объявление будет отмечено отдельно в ленте переписки. Доступно владельцу, администраторам и сотрудникам с соответствующим разрешением.</p>
+            <textarea value={announcementText} onChange={e=>setAnnouncementText(e.target.value)} maxLength={4000} rows={5} placeholder="Текст объявления…" className="w-full rounded-xl border border-border bg-background/60 p-3 text-sm"/>
+            <button type="button" disabled={announcementText.trim().length<2} onClick={()=>void createAnnouncement()} className="mt-4 h-11 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-45">Опубликовать объявление</button>
           </section>
         </div>
       ) : null}
