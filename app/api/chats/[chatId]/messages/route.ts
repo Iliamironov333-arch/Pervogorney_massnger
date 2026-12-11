@@ -75,11 +75,15 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
         m.attachment AS attachment, m.created_at AS "createdAt",
         to_char(m.created_at AT TIME ZONE 'UTC', 'HH24:MI') AS time,
         m.reply_to_id::text AS "replyToId", (m.edited_at IS NOT NULL) AS edited,
-        COALESCE(p.display_name, u.name, 'Пользователь') AS "authorName"
+        COALESCE(p.display_name, u.name, 'Пользователь') AS "authorName",
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('emoji', x.emoji, 'count', x.reaction_count, 'mine', x.mine))
+          FROM (SELECT mr.emoji, count(*)::int AS reaction_count, bool_or(mr.user_id = \${session.user.id}) AS mine
+            FROM messenger.message_reactions mr WHERE mr.message_id = m.id GROUP BY mr.emoji) x), '[]'::jsonb) AS reactions
       FROM messenger.messages m
       LEFT JOIN neon_auth."user" u ON u.id::text = m.author_id
       LEFT JOIN messenger.profiles p ON p.user_id = m.author_id
-      WHERE m.chat_id = ${chatId}::uuid AND m.deleted_at IS NULL
+      WHERE m.chat_id = \${chatId}::uuid AND m.deleted_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM messenger.message_user_deletions mud WHERE mud.message_id=m.id AND mud.user_id=\${session.user.id})
       ORDER BY m.created_at DESC LIMIT ${limit}
     `
     await sql`UPDATE messenger.chat_members SET last_read_at = now() WHERE chat_id = ${chatId}::uuid AND user_id = ${session.user.id}`
@@ -169,11 +173,27 @@ export async function DELETE(request: Request, context: { params: Promise<{ chat
   const { chatId } = await context.params
   try {
     if (!(await authorizedMember(chatId, session.user.id))) return Response.json({ error: 'Chat not found' }, { status: 404 })
-    const body = await request.json() as { ids?: unknown }
-    const ids = Array.isArray(body.ids) ? body.ids.filter((id): id is string => typeof id === 'string') : []
+    const body = await request.json() as { ids?: unknown; deleteForEveryone?: unknown }
+    const ids = Array.isArray(body.ids) ? body.ids.filter((id): id is string => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) : []
     if (!ids.length || ids.length > 100) return Response.json({ error: 'Выберите сообщения для удаления' }, { status: 400 })
-    await database()`UPDATE messenger.messages SET deleted_at = now() WHERE chat_id = ${chatId}::uuid AND id = ANY(${ids}::uuid[]) AND author_id = ${session.user.id} AND deleted_at IS NULL`
-    return Response.json({ ok: true })
+    const sql = database()
+    if (body.deleteForEveryone === true) {
+      const deleted = await sql\`
+        UPDATE messenger.messages SET deleted_at = now()
+        WHERE chat_id = \${chatId}::uuid AND id = ANY(\${ids}::uuid[])
+          AND author_id = \${session.user.id} AND deleted_at IS NULL
+        RETURNING id
+      \`
+      if (!deleted.length) return Response.json({ error: 'Удалить для всех можно только собственные сообщения' }, { status: 403 })
+      return Response.json({ ok: true, deletedCount: deleted.length, deleteForEveryone: true })
+    }
+    await sql\`
+      INSERT INTO messenger.message_user_deletions(message_id,user_id)
+      SELECT m.id,\${session.user.id} FROM messenger.messages m
+      WHERE m.chat_id=\${chatId}::uuid AND m.id=ANY(\${ids}::uuid[]) AND m.deleted_at IS NULL
+      ON CONFLICT (message_id,user_id) DO NOTHING
+    \`
+    return Response.json({ ok: true, deleteForEveryone: false })
   } catch (error) {
     console.error('DELETE chat messages failed', error)
     return Response.json({ error: 'Не удалось удалить сообщения' }, { status: 500 })
