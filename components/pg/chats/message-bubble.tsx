@@ -119,7 +119,7 @@ export function MessageBubble({
           }}
           onContextMenu={(e) => {
             e.preventDefault()
-            actions.onToggleMenu()
+            if (!menuOpen) actions.onToggleMenu()
           }}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
