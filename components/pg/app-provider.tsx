@@ -23,6 +23,7 @@ interface AppState {
   activeChatId: string | null
   chatsLoading: boolean
   openChat: (id: string | null) => void
+  loadMessages: (chatId: string, topicId?: string | null) => Promise<void>
   createChat: (userId: string) => Promise<void>
   sendMessage: (chatId: string, text: string, replyToId?: string, silent?: boolean, topicId?: string | null) => void
   sendAttachment: (chatId: string, attachment: MessageAttachment, replyToId?: string, caption?: string, topicId?: string | null) => void
@@ -50,6 +51,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [messages, setMessages] = useState<Record<string, Message[]>>(initialMessages)
   const [activeChatId, setActiveChatId] = useState<string | null>(null)
   const activeChatRef = useRef<string | null>(null)
+  const activeTopicRef = useRef<string | null | undefined>(undefined)
   useEffect(() => { activeChatRef.current = activeChatId }, [activeChatId])
   const [chatsLoading, setChatsLoading] = useState(true)
   const [appearance, setAppearanceState] = useState<Appearance>({
@@ -88,8 +90,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setActiveChatId((current) => current === chatId ? null : current)
   }, [])
 
-  const fetchMessages = useCallback(async (chatId: string) => {
-    const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}/messages?limit=100`, { cache: 'no-store' })
+  const fetchMessages = useCallback(async (chatId: string, topicId?: string | null) => {
+    const topicQuery = topicId === undefined ? '' : `&topicId=${encodeURIComponent(topicId ?? '')}`
+    const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}/messages?limit=100${topicQuery}`, { cache: 'no-store' })
     if (!response.ok) throw new Error('Не удалось загрузить сообщения')
     const data = await response.json() as { messages: (Message & { authorName?: string })[] }
     const normalized = data.messages.map((message) => {
@@ -156,17 +159,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!userId) return
     const timer = window.setInterval(() => {
       void refreshChats()
-      if (activeChatId) void fetchMessages(activeChatId).catch(() => undefined)
+      if (activeChatId) void fetchMessages(activeChatId, activeTopicRef.current).catch(() => undefined)
     }, 2500)
     return () => window.clearInterval(timer)
   }, [userId, activeChatId, refreshChats, fetchMessages])
 
   const openChat = useCallback((id: string | null) => {
     setActiveChatId(id)
+    activeTopicRef.current = undefined
     if (!id) return
     updateChat(id, { unread: 0 })
     void fetchMessages(id).catch((error) => console.error(error))
   }, [fetchMessages, updateChat])
+
+  const loadMessages = useCallback(async (chatId: string, topicId?: string | null) => {
+    if (activeChatRef.current === chatId) activeTopicRef.current = topicId
+    await fetchMessages(chatId, topicId)
+  }, [fetchMessages])
 
   const createChat = useCallback(async (peerId: string) => {
     const response = await fetch('/api/chats', {
@@ -313,7 +322,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const totalUnread = useMemo(() => chats.filter((chat) => !chat.archived && !chat.muted).reduce((sum, chat) => sum + chat.unread, 0), [chats])
   const value: AppState = {
-    tab, setTab, chats, messages, activeChatId, chatsLoading, openChat, createChat,
+    tab, setTab, chats, messages, activeChatId, chatsLoading, openChat, loadMessages, createChat,
     sendMessage, sendAttachment, replaceAttachment, deleteMessages, editMessage, togglePin, toggleReaction, updateChat, removeChat,
     appearance, setAppearance, totalUnread,
   }
