@@ -413,7 +413,18 @@ function MessageBody({ message, mine, onReupload, onPollVote }: { message: Messa
     )
   }
 
-  return <span className="text-pretty whitespace-pre-wrap">{message.text}</span>
+  return <span className="text-pretty whitespace-pre-wrap">{renderMessageText(message.text)}</span>
+}
+
+function renderMessageText(text: string) {
+  const tokens = text.split(/(https?:\/\/[^\s]+|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g)
+  return tokens.map((part,index)=>{
+    if(/^https?:\/\//i.test(part)) return <a key={index} href={part} target="_blank" rel="noreferrer" className="break-all text-primary underline underline-offset-2">{part}</a>
+    if(part.startsWith('**')&&part.endsWith('**')) return <strong key={index}>{part.slice(2,-2)}</strong>
+    if(part.startsWith('`')&&part.endsWith('`')) return <code key={index} className="rounded bg-foreground/10 px-1 py-0.5 text-[0.92em]">{part.slice(1,-1)}</code>
+    if(part.startsWith('*')&&part.endsWith('*')) return <em key={index}>{part.slice(1,-1)}</em>
+    return part
+  })
 }
 
 function MessageMenu({ message, actions, mine }: { message: Message; actions: BubbleActions; mine: boolean }) {
