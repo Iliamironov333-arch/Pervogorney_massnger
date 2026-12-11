@@ -34,6 +34,14 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
       AND created_at < now() - (${ttl} * interval '1 second') ON CONFLICT DO NOTHING`
     const url = new URL(request.url)
     const action = url.searchParams.get('action') || 'search'
+    if (action === 'scheduled') {
+      const rows = await sql`SELECT id::text AS id,body AS text,send_at AS "sendAt",silent,topic_id::text AS "topicId",
+        (SELECT title FROM messenger.chat_topics t WHERE t.id=messenger.scheduled_messages.topic_id) AS "topicTitle"
+        FROM messenger.scheduled_messages
+        WHERE chat_id=${chatId}::uuid AND author_id=${data.user.id} AND sent_message_id IS NULL
+        ORDER BY send_at ASC LIMIT 100`
+      return Response.json({ scheduled: rows })
+    }
     if (action === 'search') {
       const q = (url.searchParams.get('q') || '').trim().slice(0, 120)
       const topicParam = url.searchParams.has('topicId') ? url.searchParams.get('topicId') || null : undefined
@@ -130,6 +138,16 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
         VALUES (${body.targetChatId}::uuid,${data.user.id},${original[0].body},${original[0].attachment ? JSON.stringify(original[0].attachment) : null}::jsonb,${original[0].author_id},${body.silent === true})
         RETURNING id::text AS id,body AS text,created_at AS "createdAt"`
       return Response.json({ ok: true, message: rows[0] }, { status: 201 })
+    }
+
+    if (action === 'cancelSchedule') {
+      if (!validId(body.scheduledId)) return Response.json({ error: 'Некорректное отложенное сообщение' }, { status: 400 })
+      const removed = await sql`DELETE FROM messenger.scheduled_messages
+        WHERE id=${body.scheduledId}::uuid AND chat_id=${chatId}::uuid
+          AND author_id=${data.user.id} AND sent_message_id IS NULL
+        RETURNING id::text AS id`
+      if (!removed.length) return Response.json({ error: 'Сообщение уже отправлено или не найдено' }, { status: 404 })
+      return Response.json({ ok: true, id: removed[0].id })
     }
 
     if (action === 'schedule') {
