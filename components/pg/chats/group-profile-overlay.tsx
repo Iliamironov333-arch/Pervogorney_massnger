@@ -14,12 +14,16 @@ export function GroupProfileOverlay({ chat, onClose, onSaved }: { chat: Chat; on
   const [avatarUrl, setAvatarUrl] = useState(chat.avatarUrl || '')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [inviteUrl, setInviteUrl] = useState('')
+  const [topicTitle, setTopicTitle] = useState('')
+  const [topics, setTopics] = useState<Array<{id:string;title:string}>>([])
   useEffect(() => {
     fetch('/api/chats/' + encodeURIComponent(chat.id), { cache: 'no-store' })
       .then(async (r) => {
         const d = await r.json()
         if (!r.ok) throw new Error(d.error || 'Не удалось загрузить профиль')
         setData(d)
+        fetch('/api/chats/' + encodeURIComponent(chat.id) + '/features?action=topics').then(r=>r.ok?r.json():null).then(v=>setTopics(Array.isArray(v?.topics)?v.topics:[])).catch(()=>undefined)
         setTitle(d.chat.title || '')
         setDescription(d.chat.description || '')
         setUsername(d.chat.username || '')
@@ -42,6 +46,31 @@ export function GroupProfileOverlay({ chat, onClose, onSaved }: { chat: Chat; on
       setNotice('Изменения сохранены')
     } catch (e) { setNotice(e instanceof Error ? e.message : 'Ошибка сохранения') }
     finally { setBusy(false) }
+  }
+  async function setRole(memberId: string, role: 'admin' | 'member') {
+    const r = await fetch('/api/chats/' + encodeURIComponent(chat.id), { method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({memberId,role}) })
+    const d = await r.json()
+    if (!r.ok) { setNotice(d.error || 'Не удалось изменить роль'); return }
+    setData((prev:any)=>({...prev,members:prev.members.map((m:any)=>m.user_id===memberId?{...m,role}:m)}))
+    setNotice('Роль участника обновлена')
+  }
+  async function createInvite() {
+    try {
+      const r=await fetch('/api/chats/'+encodeURIComponent(chat.id)+'/features',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'invite',maxUses:20,expiresInSeconds:604800})})
+      const d=await r.json()
+      if(!r.ok) throw new Error(d.error || 'Не удалось создать ссылку')
+      setInviteUrl(window.location.origin+'/invite/'+d.invite.token)
+    } catch(e) { setNotice(e instanceof Error?e.message:'Ошибка создания ссылки') }
+  }
+  async function createTopic() {
+    try {
+      const r=await fetch('/api/chats/'+encodeURIComponent(chat.id)+'/features',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'topic',title:topicTitle})})
+      const d=await r.json()
+      if(!r.ok) throw new Error(d.error || 'Не удалось создать тему')
+      setTopics(prev=>prev.some(x=>x.title===d.topic.title)?prev:[...prev,d.topic])
+      setTopicTitle('')
+      setNotice('Тема добавлена')
+    } catch(e) { setNotice(e instanceof Error?e.message:'Ошибка создания темы') }
   }
   async function setPermission(memberId: string, key: 'canChangeInfo' | 'canInvite', value: boolean) {
     const body = { memberId, [key]: value }
@@ -78,10 +107,19 @@ export function GroupProfileOverlay({ chat, onClose, onSaved }: { chat: Chat; on
             }} /></label>
             <button type="button" disabled={busy} onClick={() => void save()} className="mt-4 h-11 w-full rounded-full bg-primary font-semibold text-primary-foreground disabled:opacity-50">{busy ? 'Сохраняем…' : 'Сохранить профиль'}</button>
           </> : <p className="mt-4 text-sm text-muted-foreground">Изменять информацию могут владелец и участники с соответствующим разрешением.</p>}
+          <div className="mt-5 border-t border-border pt-4"><h3 className="font-semibold">Пригласительная ссылка</h3>
+            {(isOwner || data.chat.can_invite) ? <div className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={()=>void createInvite()} className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Создать ссылку на 20 входов · 7 дней</button>{inviteUrl?<button type="button" onClick={()=>{void navigator.clipboard.writeText(inviteUrl);setNotice('Ссылка скопирована')}} className="rounded-full border border-border px-4 py-2 text-sm">Скопировать ссылку</button>:null}</div>:<p className="mt-1 text-xs text-muted-foreground">Нет разрешения создавать ссылки.</p>}
+            {inviteUrl?<p className="mt-2 break-all rounded-xl bg-foreground/5 p-3 text-xs">{inviteUrl}</p>:null}
+          </div>
+          <div className="mt-5 border-t border-border pt-4"><h3 className="font-semibold">Темы и обсуждения</h3>
+            <div className="mt-2 flex flex-wrap gap-2">{topics.map(t=><span key={t.id} className="rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">{t.title}</span>)}</div>
+            {isOwner?<div className="mt-3 flex gap-2"><input value={topicTitle} onChange={e=>setTopicTitle(e.target.value)} maxLength={60} placeholder="Новая тема" className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-background/60 px-3 text-sm"/><button type="button" disabled={topicTitle.trim().length<2} onClick={()=>void createTopic()} className="rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-40">Добавить</button></div>:null}
+          </div>
           <div className="mt-5 border-t border-border pt-4"><h3 className="font-semibold">Участники и права</h3>
             <div className="mt-3 space-y-3">{(data.members || []).map((m: any) => <div key={m.user_id} className="rounded-2xl border border-border/70 p-3">
               <div className="flex items-center justify-between gap-2"><span className="font-medium">{m.name}</span><span className="text-xs text-muted-foreground">{m.role === 'owner' ? 'Владелец' : m.role === 'admin' ? 'Администратор' : 'Участник'}</span></div>
-              {isOwner && m.role !== 'owner' ? <div className="mt-2 flex flex-wrap gap-4 text-xs">
+              {isOwner && m.role !== 'owner' ? <div className="mt-2 flex flex-wrap gap-3 text-xs">
+                <label className="flex items-center gap-2">Роль<select value={m.role} onChange={e=>void setRole(m.user_id,e.target.value as 'admin'|'member')} className="rounded-lg border border-border bg-background px-2 py-1"><option value="member">Участник</option><option value="admin">Администратор</option></select></label>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={!!m.can_change_info} onChange={e => void setPermission(m.user_id, 'canChangeInfo', e.target.checked)} />Может менять настройки группы</label>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={!!m.can_invite} onChange={e => void setPermission(m.user_id, 'canInvite', e.target.checked)} />Может приглашать участников</label>
               </div> : null}
