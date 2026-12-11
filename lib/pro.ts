@@ -11,8 +11,8 @@ export const PRO_FEATURES: Array<{
 }> = [
   { id: 'chat-folders', title: 'Расширенные папки чатов', description: 'Больше папок, гибкие подборки и порядок в переписках.', group: 'chat', availability: 'ready' },
   { id: 'saved-tags', title: 'Метки избранного', description: 'Теги и быстрые фильтры для сохранённых сообщений.', group: 'productivity', availability: 'in-progress' },
-  { id: 'advanced-search', title: 'Расширенный поиск', description: 'Фильтры по автору, типу вложения, датам и темам.', group: 'productivity', availability: 'in-progress' },
-  { id: 'chat-themes', title: 'Оформление каждого чата', description: 'Отдельные цвета, фон и стиль для каждой переписки.', group: 'appearance', availability: 'in-progress' },
+  { id: 'advanced-search', title: 'Расширенный поиск', description: 'Фильтры по типу сообщения, периоду и темам переписки.', group: 'productivity', availability: 'ready' },
+  { id: 'chat-themes', title: 'Оформление каждого чата', description: 'Индивидуальные темы для каждой переписки с синхронизацией между устройствами.', group: 'appearance', availability: 'ready' },
   { id: 'profile-colors', title: 'Цвет профиля и сообщений', description: 'Персональная цветовая палитра и оформление карточки профиля.', group: 'appearance', availability: 'in-progress' },
   { id: 'chat-wallpapers', title: 'Обои переписок', description: 'Свои изображения и фоны для чатов.', group: 'appearance', availability: 'in-progress' },
   { id: 'profile-badge', title: 'Значок PRO', description: 'Аккуратная отметка PRO рядом с именем.', group: 'profile', availability: 'in-progress' },
