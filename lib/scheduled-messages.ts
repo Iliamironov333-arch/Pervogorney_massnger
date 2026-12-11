@@ -1,0 +1,26 @@
+import { neon } from '@neondatabase/serverless'
+
+type ScheduledEnv = { DATABASE_URL?: string }
+
+export async function deliverScheduledMessages(env: ScheduledEnv) {
+  if (!env.DATABASE_URL) throw new Error('DATABASE_URL is not configured for scheduled message delivery')
+  const sql = neon(env.DATABASE_URL)
+  const rows = await sql`WITH due AS (
+      UPDATE messenger.scheduled_messages
+      SET sent_message_id=gen_random_uuid()
+      WHERE id IN (
+        SELECT id FROM messenger.scheduled_messages
+        WHERE sent_message_id IS NULL AND send_at<=now()
+        ORDER BY send_at
+        FOR UPDATE SKIP LOCKED
+        LIMIT 100
+      )
+      RETURNING sent_message_id,chat_id,author_id,body,attachment,reply_to_id,silent
+    ), inserted AS (
+      INSERT INTO messenger.messages(id,chat_id,author_id,body,attachment,reply_to_id,silent)
+      SELECT sent_message_id,chat_id,author_id,body,attachment,reply_to_id,silent FROM due
+      RETURNING id
+    )
+    SELECT count(*)::int AS delivered FROM inserted`
+  return Number(rows[0]?.delivered || 0)
+}
