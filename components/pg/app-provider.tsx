@@ -244,7 +244,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [refreshChats])
 
   const deleteMessages = useCallback(async (chatId: string, ids: string[], deleteForEveryone = false) => {
-    const response = await fetch(\`/api/chats/\${encodeURIComponent(chatId)}/messages\`, {
+    const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
       method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, deleteForEveryone }),
     })
     const data = await response.json()
@@ -257,7 +257,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const toggleReaction = useCallback(async (chatId: string, id: string, emoji: string) => {
-    const response = await fetch(\`/api/chats/\${encodeURIComponent(chatId)}/reactions\`, {
+    const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}/reactions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messageId: id, emoji }),
     })
     const data = await response.json()
