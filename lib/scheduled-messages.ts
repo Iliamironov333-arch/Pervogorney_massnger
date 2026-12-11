@@ -15,10 +15,10 @@ export async function deliverScheduledMessages(env: ScheduledEnv) {
         FOR UPDATE SKIP LOCKED
         LIMIT 100
       )
-      RETURNING sent_message_id,chat_id,author_id,body,attachment,reply_to_id,silent
+      RETURNING sent_message_id,chat_id,author_id,body,attachment,reply_to_id,silent,topic_id
     ), inserted AS (
-      INSERT INTO messenger.messages(id,chat_id,author_id,body,attachment,reply_to_id,silent)
-      SELECT sent_message_id,chat_id,author_id,body,attachment,reply_to_id,silent FROM due
+      INSERT INTO messenger.messages(id,chat_id,author_id,body,attachment,reply_to_id,silent,topic_id)
+      SELECT sent_message_id,chat_id,author_id,body,attachment,reply_to_id,silent,topic_id FROM due
       RETURNING id
     )
     SELECT count(*)::int AS delivered FROM inserted`
