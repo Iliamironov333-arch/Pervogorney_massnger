@@ -112,7 +112,7 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
   const { chatId } = await context.params
   try {
     if (!(await authorizedMember(chatId, session.user.id))) return Response.json({ error: 'Chat not found' }, { status: 404 })
-    const body = await request.json() as { text?: unknown; replyToId?: unknown; attachment?: unknown }
+    const body = await request.json() as { text?: unknown; replyToId?: unknown; attachment?: unknown; silent?: unknown }
     const text = typeof body.text === 'string' ? body.text.trim() : ''
     const replyToId = typeof body.replyToId === 'string' ? body.replyToId : null
     if (text.length > 4000) return Response.json({ error: 'Сообщение не должно превышать 4000 символов' }, { status: 400 })
@@ -128,8 +128,8 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
     const attachmentJson = attachment ? JSON.stringify(attachment) : null
     const sql = database()
     const rows = await sql`
-      INSERT INTO messenger.messages(chat_id, author_id, body, reply_to_id, attachment)
-      VALUES (${chatId}::uuid, ${session.user.id}, ${text}, ${replyToId}::uuid, ${attachmentJson}::jsonb)
+      INSERT INTO messenger.messages(chat_id, author_id, body, reply_to_id, attachment, silent)
+      VALUES (${chatId}::uuid, ${session.user.id}, ${text}, ${replyToId}::uuid, ${attachmentJson}::jsonb, ${body.silent === true})
       RETURNING id::text AS id, author_id AS "authorId", body AS text,
         attachment AS attachment, created_at AS "createdAt",
         to_char(created_at AT TIME ZONE 'UTC', 'HH24:MI') AS time,
