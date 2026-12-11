@@ -9,11 +9,13 @@ export function Sheet({
   onClose,
   title,
   children,
+  footer,
 }: {
   open: boolean
   onClose: () => void
   title: string
   children: ReactNode
+  footer?: ReactNode
 }) {
   const titleId = useId()
 
@@ -39,7 +41,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="glass-strong glass-sheen animate-in slide-in-from-bottom-8 fade-in relative flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-4xl duration-300 sm:rounded-4xl"
+        className="glass-strong glass-sheen animate-in slide-in-from-bottom-8 fade-in relative flex max-h-[min(88dvh,calc(100dvh-env(safe-area-inset-top)-0.5rem))] w-full max-w-lg min-h-0 flex-col overflow-hidden rounded-t-4xl duration-300 sm:rounded-4xl"
       >
         <div className="flex items-center justify-between px-5 pt-4 pb-2">
           <h2 id={titleId} className="font-display text-lg font-bold">
@@ -49,9 +51,10 @@ export function Sheet({
             <X className="size-5" />
           </IconButton>
         </div>
-        <div className="no-scrollbar overflow-y-auto px-3 pb-[max(env(safe-area-inset-bottom),1.25rem)]">
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4">
           {children}
         </div>
+        {footer ? <div className="shrink-0 border-t border-border/70 bg-background/35 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.9rem)] backdrop-blur-2xl">{footer}</div> : null}
       </div>
     </div>
   )
