@@ -28,27 +28,27 @@ export async function POST(request: Request) {
         : []
       if (!chatId || !reportedUserId) return Response.json({ error: 'Не удалось определить чат и участника жалобы' }, { status: 400 })
       const sql = db()
-      const member = await sql\`SELECT 1 FROM messenger.chat_members WHERE chat_id=\${chatId}::uuid AND user_id=\${data.user.id} LIMIT 1\`
-      const target = await sql\`SELECT 1 FROM messenger.chat_members WHERE chat_id=\${chatId}::uuid AND user_id=\${reportedUserId} LIMIT 1\`
+      const member = await sql`SELECT 1 FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${data.user.id} LIMIT 1`
+      const target = await sql`SELECT 1 FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${reportedUserId} LIMIT 1`
       if (!member.length || !target.length || reportedUserId === data.user.id) return Response.json({ error: 'Участник жалобы не найден в этом чате' }, { status: 403 })
       if (messageIds.length) {
-        const rows = await sql\`
+        const rows = await sql`
           SELECT m.id::text AS id,m.author_id AS "authorId",m.body AS text,m.created_at AS "createdAt",
             COALESCE(p.display_name,u.name,'Пользователь') AS "authorName"
           FROM messenger.messages m
           LEFT JOIN neon_auth."user" u ON u.id::text=m.author_id
           LEFT JOIN messenger.profiles p ON p.user_id=m.author_id
-          WHERE m.chat_id=\${chatId}::uuid AND m.id=ANY(\${messageIds}::uuid[]) AND m.deleted_at IS NULL
+          WHERE m.chat_id=${chatId}::uuid AND m.id=ANY(${messageIds}::uuid[]) AND m.deleted_at IS NULL
           ORDER BY m.created_at
-        \`
+        `
         snapshot = rows
       }
     }
-    const rows = await db()\`
+    const rows = await db()`
       INSERT INTO messenger.error_reports(user_id,title,description,image_url,report_type,chat_id,reported_user_id,message_ids,message_snapshot)
-      VALUES(\${data.user.id},\${title},\${description},\${imageUrl},\${reportType},\${chatId}::uuid,\${reportedUserId},\${messageIds}::uuid[],\${JSON.stringify(snapshot)}::jsonb)
+      VALUES(${data.user.id},${title},${description},${imageUrl},${reportType},${chatId}::uuid,${reportedUserId},${messageIds}::uuid[],${JSON.stringify(snapshot)}::jsonb)
       RETURNING id::text,created_at
-    \`
+    `
     return Response.json({ report: rows[0] }, { status: 201 })
   } catch (error) {
     console.error('POST /api/error-reports failed', error)
