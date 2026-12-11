@@ -46,7 +46,7 @@ function subtitle(chat: Chat) {
 }
 
 export function Conversation({ chat }: { chat: Chat }) {
-  const { messages, openChat, sendMessage, sendAttachment, replaceAttachment, deleteMessages, editMessage, togglePin, toggleReaction, updateChat, appearance } = useApp()
+  const { chats, messages, openChat, sendMessage, sendAttachment, replaceAttachment, deleteMessages, editMessage, togglePin, toggleReaction, updateChat, appearance } = useApp()
   const list = useMemo(() => messages[chat.id] ?? [], [messages, chat.id])
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const [selected, setSelected] = useState<string[]>([])
@@ -56,6 +56,8 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [chatMenu, setChatMenu] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [searchMatches, setSearchMatches] = useState<string[] | null>(null)
+  const [forwardMessageId, setForwardMessageId] = useState<string | null>(null)
   const [profileOpen, setProfileOpen] = useState(false)
   const [groupProfileOpen, setGroupProfileOpen] = useState(false)
   const [call, setCall] = useState<{ id: string; mode: 'audio' | 'video'; initiator: boolean } | null>(null)
@@ -110,9 +112,23 @@ export function Conversation({ chat }: { chat: Chat }) {
   const byId = useMemo(() => Object.fromEntries(list.map((m) => [m.id, m])), [list])
   const pinned = list.filter((m) => m.pinned).at(-1)
   const visibleBase = topic && topic !== chat.topics?.[0] ? [] : list
-  const visible = searchQuery.trim().length >= 2 ? visibleBase.filter((message) => message.text.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())) : visibleBase
+  const visible = searchQuery.trim().length >= 2
+    ? searchMatches === null ? visibleBase.filter((message) => message.text.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())) : visibleBase.filter((message) => searchMatches.includes(message.id))
+    : visibleBase
   const selectionMode = selected.length > 0
   const isChannel = chat.kind === 'channel'
+
+  useEffect(() => {
+    if (searchQuery.trim().length < 2) { setSearchMatches(null); return }
+    let alive = true
+    const timer = window.setTimeout(() => {
+      fetch(`/api/chats/${encodeURIComponent(chat.id)}/features?action=search&q=${encodeURIComponent(searchQuery.trim())}`, { cache: 'no-store' })
+        .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Поиск недоступен'); return data.messages as Array<{id:string}> })
+        .then((rows) => { if (alive) setSearchMatches(rows.map((row) => row.id)) })
+        .catch(() => { if (alive) setSearchMatches([]) })
+    }, 220)
+    return () => { alive = false; clearTimeout(timer) }
+  }, [chat.id, searchQuery])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })
@@ -336,7 +352,7 @@ export function Conversation({ chat }: { chat: Chat }) {
         <div className="relative z-10 mx-3 mt-2 flex items-center gap-2 rounded-2xl border border-border bg-background/90 p-2 shadow-lg">
           <Search className="ml-2 size-4 text-muted-foreground" />
           <input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Найти сообщение в этой переписке" className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none" />
-          <button type="button" onClick={() => { setSearchOpen(false); setSearchQuery('') }} className="rounded-full p-2 hover:bg-foreground/8"><X className="size-4" /></button>
+          <button type="button" onClick={() => { setSearchOpen(false); setSearchQuery(''); setSearchMatches(null) }} className="rounded-full p-2 hover:bg-foreground/8"><X className="size-4" /></button>
         </div>
       ) : null}
       {pinned && !selectionMode ? (
@@ -459,10 +475,7 @@ export function Conversation({ chat }: { chat: Chat }) {
                       setMenuFor(null)
                     },
                     onForward: () => {
-                      const target = window.prompt('Вставь ID чата, в который переслать сообщение')
-                      if (target) void fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'forward', messageId: m.id, targetChatId: target.trim() }) })
-                        .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Не удалось переслать'); setToast('Сообщение переслано') })
-                        .catch((error) => setToast(error instanceof Error ? error.message : 'Не удалось переслать'))
+                      setForwardMessageId(m.id)
                       setMenuFor(null)
                     },
                     onDelete: () => {
@@ -575,6 +588,27 @@ export function Conversation({ chat }: { chat: Chat }) {
             </div>
             {reportError ? <p role="alert" className="mt-3 text-sm text-destructive">{reportError}</p> : null}
             <button type="button" disabled={reportBusy || reportDescription.trim().length < 10} onClick={() => void submitComplaint()} className="mt-4 h-12 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-45">{reportBusy ? 'Отправляем…' : 'Отправить жалобу владельцу'}</button>
+          </section>
+        </div>
+      ) : null}
+      {forwardMessageId ? (
+        <div className="pg-backdrop-enter fixed inset-0 z-[135] flex items-end justify-center bg-black/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setForwardMessageId(null)}>
+          <section role="dialog" aria-modal="true" aria-label="Переслать сообщение" className="pg-dialog-enter glass-strong glass-sheen max-h-[75dvh] w-full max-w-md overflow-y-auto rounded-t-3xl p-4 pb-[max(env(safe-area-inset-bottom),1rem)] shadow-2xl sm:rounded-3xl" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-lg font-bold">Переслать в чат</h2><button type="button" onClick={() => setForwardMessageId(null)} className="rounded-full p-2 hover:bg-foreground/8"><X className="size-4" /></button></div>
+            <div className="space-y-1">
+              {chats.filter((item) => item.id !== chat.id).map((target) => (
+                <button key={target.id} type="button" onClick={() => {
+                  const messageId = forwardMessageId
+                  setForwardMessageId(null)
+                  void fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'forward', messageId, targetChatId: target.id }) })
+                    .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Не удалось переслать'); setToast(`Переслано: ${target.title}`) })
+                    .catch((error) => setToast(error instanceof Error ? error.message : 'Не удалось переслать'))
+                }} className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition hover:bg-foreground/6">
+                  <Avatar initials={target.initials} tone={target.tone} kind={target.kind} size={40} src={target.avatarUrl} />
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">{target.title}</span>
+                </button>
+              ))}
+            </div>
           </section>
         </div>
       ) : null}
