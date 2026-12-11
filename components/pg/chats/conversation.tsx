@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Archive,
   ArrowLeft,
+  Flag,
   BadgeCheck,
   Bell,
   BellOff,
@@ -54,6 +55,15 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [call, setCall] = useState<{ id: string; mode: 'audio' | 'video'; initiator: boolean } | null>(null)
   const [callError, setCallError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [deleteRequest, setDeleteRequest] = useState<{ ids: string[]; allowEveryone: boolean } | null>(null)
+  const [deleteForEveryone, setDeleteForEveryone] = useState(true)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportDescription, setReportDescription] = useState('')
+  const [reportMessageIds, setReportMessageIds] = useState<string[]>([])
+  const [reportBusy, setReportBusy] = useState(false)
+  const [reportError, setReportError] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
   const closeCall = useCallback(() => setCall(null), [])
 
@@ -130,6 +140,68 @@ export function Conversation({ chat }: { chat: Chat }) {
   const toggleSelect = (id: string) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
 
+  const requestMessageDelete = (ids: string[]) => {
+    const allowEveryone = ids.length > 0 && ids.every((id) => byId[id]?.authorId === ME_ID)
+    setDeleteForEveryone(allowEveryone)
+    setDeleteError('')
+    setDeleteRequest({ ids, allowEveryone })
+  }
+
+  const confirmMessageDelete = async () => {
+    if (!deleteRequest) return
+    setDeleteBusy(true)
+    setDeleteError('')
+    try {
+      await deleteMessages(chat.id, deleteRequest.ids, deleteRequest.allowEveryone && deleteForEveryone)
+      setSelected((prev) => prev.filter((id) => !deleteRequest.ids.includes(id)))
+      setDeleteRequest(null)
+      setMenuFor(null)
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'Не удалось удалить сообщение')
+    } finally {
+      setDeleteBusy(false)
+    }
+  }
+
+  const submitComplaint = async () => {
+    if (!chat.personId || reportDescription.trim().length < 10) return
+    setReportBusy(true)
+    setReportError('')
+    try {
+      const response = await fetch('/api/error-reports', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reportType: 'complaint', title: 'Жалоба на пользователя', description: reportDescription,
+          chatId: chat.id, reportedUserId: chat.personId, messageIds: reportMessageIds,
+        }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось отправить жалобу')
+      setReportOpen(false)
+      setReportDescription('')
+      setReportMessageIds([])
+      setToast('Жалоба отправлена владельцу компании')
+    } catch (error) {
+      setReportError(error instanceof Error ? error.message : 'Не удалось отправить жалобу')
+    } finally {
+      setReportBusy(false)
+    }
+  }
+
+  const saveChatPreference = async (patch: { pinned?: boolean; muted?: boolean; archived?: boolean }) => {
+    try {
+      const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/preferences`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось сохранить')
+      updateChat(chat.id, patch)
+      if (patch.archived) openChat(null)
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'Не удалось сохранить действие')
+    }
+  }
+
   return (
     <div className="relative flex h-full w-full flex-col">
       <div
@@ -161,8 +233,7 @@ export function Conversation({ chat }: { chat: Chat }) {
               label="Удалить выбранные"
               className="text-destructive hover:text-destructive"
               onClick={() => {
-                deleteMessages(chat.id, selected)
-                setSelected([])
+                requestMessageDelete(selected)
               }}
             >
               <Trash2 className="size-5" />
@@ -218,15 +289,15 @@ export function Conversation({ chat }: { chat: Chat }) {
                   <div role="menu" className="glass-strong animate-in fade-in zoom-in-95 absolute top-12 right-0 z-20 flex w-56 flex-col overflow-hidden rounded-3xl py-1 duration-200">
                     {[
                       { icon: Pin, label: chat.pinned ? 'Открепить чат' : 'Закрепить чат', run: () => updateChat(chat.id, { pinned: !chat.pinned }) },
-                      { icon: chat.muted ? Bell : BellOff, label: chat.muted ? 'Включить звук' : 'Без звука', run: () => updateChat(chat.id, { muted: !chat.muted }) },
+                      { icon: chat.muted ? Bell : BellOff, label: chat.muted ? 'Включить звук' : 'Без звука', run: () => void saveChatPreference({ muted: !chat.muted }) },
                       {
                         icon: Archive,
                         label: chat.archived ? 'Вернуть из архива' : 'В архив',
                         run: () => {
-                          updateChat(chat.id, { archived: !chat.archived })
-                          openChat(null)
+                          void saveChatPreference({ archived: !chat.archived })
                         },
                       },
+                      ...(chat.kind === 'personal' ? [{ icon: Flag, label: 'Пожаловаться', run: () => { setReportOpen(true); setChatMenu(false) } }] : []),
                     ].map(({ icon: Icon, label, run }) => (
                       <button
                         key={label}
@@ -358,11 +429,11 @@ export function Conversation({ chat }: { chat: Chat }) {
                       setMenuFor(null)
                     },
                     onDelete: () => {
-                      deleteMessages(chat.id, [m.id])
+                      requestMessageDelete([m.id])
                       setMenuFor(null)
                     },
                     onReact: (emoji) => {
-                      toggleReaction(chat.id, m.id, emoji)
+                      void toggleReaction(chat.id, m.id, emoji).catch((error) => setToast(error instanceof Error ? error.message : 'Не удалось поставить реакцию'))
                       setMenuFor(null)
                     },
                   }}
@@ -412,6 +483,44 @@ export function Conversation({ chat }: { chat: Chat }) {
         </div>
       ) : null}
 
+      {deleteRequest ? (
+        <div className="pg-backdrop-enter fixed inset-0 z-[130] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={() => !deleteBusy && setDeleteRequest(null)}>
+          <section role="dialog" aria-modal="true" aria-label="Подтверждение удаления сообщения" className="pg-dialog-enter glass-strong glass-sheen w-full max-w-md rounded-3xl p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <h2 className="font-display text-lg font-bold">Удалить сообщение?</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Выбранных сообщений: {deleteRequest.ids.length}. Это действие нельзя отменить.</p>
+            {deleteRequest.allowEveryone ? (
+              <label className="mt-4 flex items-start gap-3 rounded-2xl bg-foreground/5 p-3 text-sm">
+                <input type="checkbox" checked={deleteForEveryone} onChange={(event) => setDeleteForEveryone(event.target.checked)} className="mt-0.5 size-4 accent-primary" />
+                <span><b className="block">Удалить также для собеседника</b><span className="text-xs text-muted-foreground">Сообщение исчезнет у всех участников переписки.</span></span>
+              </label>
+            ) : (
+              <p className="mt-4 rounded-2xl bg-foreground/5 p-3 text-sm">Это сообщение будет удалено только из твоей истории. У отправителя оно останется.</p>
+            )}
+            {deleteError ? <p role="alert" className="mt-3 text-sm text-destructive">{deleteError}</p> : null}
+            <div className="mt-5 flex gap-2"><button type="button" disabled={deleteBusy} onClick={() => setDeleteRequest(null)} className="h-11 flex-1 rounded-full bg-foreground/8 text-sm font-semibold">Отмена</button><button type="button" disabled={deleteBusy} onClick={() => void confirmMessageDelete()} className="h-11 flex-1 rounded-full bg-destructive text-sm font-semibold text-white disabled:opacity-50">{deleteBusy ? 'Удаляем…' : 'Удалить'}</button></div>
+          </section>
+        </div>
+      ) : null}
+      {reportOpen && chat.personId ? (
+        <div className="pg-backdrop-enter fixed inset-0 z-[125] flex items-end justify-center bg-black/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => !reportBusy && setReportOpen(false)}>
+          <section role="dialog" aria-modal="true" aria-label="Пожаловаться на пользователя" className="pg-dialog-enter glass-strong glass-sheen max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-2xl sm:rounded-3xl" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-center justify-between"><div><h2 className="font-display text-lg font-bold">Пожаловаться</h2><p className="text-xs text-muted-foreground">Жалоба на {chat.title}</p></div><button type="button" aria-label="Закрыть" onClick={() => setReportOpen(false)} className="rounded-full p-2 hover:bg-foreground/8"><X className="size-4" /></button></div>
+            <label className="mt-4 block text-sm font-semibold">Опиши ситуацию<textarea value={reportDescription} onChange={(event) => setReportDescription(event.target.value)} rows={4} maxLength={4000} placeholder="Что произошло? Почему ты считаешь, что это нарушение?" className="mt-2 w-full resize-y rounded-2xl border border-border bg-background/60 p-3 text-sm outline-none focus:border-primary" /></label>
+            <div className="mt-4"><p className="text-sm font-semibold">Выбери сообщения для жалобы</p><p className="mt-1 text-xs text-muted-foreground">Отметь сообщения собеседника, которые помогут разобраться. Можно не выбирать.</p>
+              <div className="mt-2 max-h-52 space-y-1 overflow-y-auto rounded-2xl border border-border/70 p-2">
+                {list.filter((message) => message.authorId !== ME_ID && message.kind !== 'service').slice(-30).reverse().map((message) => (
+                  <label key={message.id} className="flex cursor-pointer items-start gap-2 rounded-xl p-2 text-xs transition hover:bg-foreground/5">
+                    <input type="checkbox" checked={reportMessageIds.includes(message.id)} onChange={(event) => setReportMessageIds((prev) => event.target.checked ? [...prev, message.id] : prev.filter((id) => id !== message.id))} className="mt-0.5 accent-primary" />
+                    <span className="min-w-0 flex-1"><span className="block text-[10px] text-muted-foreground">{message.time}</span><span className="line-clamp-2">{message.text || message.attachment?.name || 'Вложение'}</span></span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            {reportError ? <p role="alert" className="mt-3 text-sm text-destructive">{reportError}</p> : null}
+            <button type="button" disabled={reportBusy || reportDescription.trim().length < 10} onClick={() => void submitComplaint()} className="mt-4 h-12 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-45">{reportBusy ? 'Отправляем…' : 'Отправить жалобу владельцу'}</button>
+          </section>
+        </div>
+      ) : null}
       {profileOpen && chat.personId ? <ProfileOverlay userId={chat.personId} onClose={() => setProfileOpen(false)} /> : null}
       {groupProfileOpen && (chat.kind === 'group' || chat.kind === 'channel') ? <GroupProfileOverlay chat={chat} onClose={() => setGroupProfileOpen(false)} onSaved={(patch) => updateChat(chat.id, patch)} /> : null}
       {call ? <CallOverlay chat={chat} callId={call.id} video={call.mode === 'video'} initiator={call.initiator} onEnd={closeCall} /> : null}
