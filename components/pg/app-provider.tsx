@@ -27,9 +27,9 @@ interface AppState {
   sendMessage: (chatId: string, text: string, replyToId?: string) => void
   sendAttachment: (chatId: string, attachment: MessageAttachment, replyToId?: string) => void
   replaceAttachment: (chatId: string, messageId: string, attachment: MessageAttachment) => Promise<void>
-  deleteMessages: (chatId: string, ids: string[]) => void
+  deleteMessages: (chatId: string, ids: string[], deleteForEveryone?: boolean) => Promise<void>
   togglePin: (chatId: string, id: string) => void
-  toggleReaction: (chatId: string, id: string, emoji: string) => void
+  toggleReaction: (chatId: string, id: string, emoji: string) => Promise<void>
   updateChat: (chatId: string, patch: Partial<Chat>) => void
   removeChat: (chatId: string) => void
   appearance: Appearance
@@ -243,36 +243,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void refreshChats()
   }, [refreshChats])
 
-  const deleteMessages = useCallback((chatId: string, ids: string[]) => {
-    void fetch(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
-      method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }),
-    }).then((response) => {
-      if (!response.ok) throw new Error('Не удалось удалить сообщения')
-      setMessages((prev) => ({ ...prev, [chatId]: (prev[chatId] ?? []).filter((message) => !ids.includes(message.id)) }))
-    }).catch((error) => console.error(error))
+  const deleteMessages = useCallback(async (chatId: string, ids: string[], deleteForEveryone = false) => {
+    const response = await fetch(\`/api/chats/\${encodeURIComponent(chatId)}/messages\`, {
+      method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, deleteForEveryone }),
+    })
+    const data = await response.json()
+    if (!response.ok) throw new Error(data.error || 'Не удалось удалить сообщения')
+    setMessages((prev) => ({ ...prev, [chatId]: (prev[chatId] ?? []).filter((message) => !ids.includes(message.id)) }))
   }, [])
 
   const togglePin = useCallback((chatId: string, id: string) => {
     setMessages((prev) => ({ ...prev, [chatId]: (prev[chatId] ?? []).map((m) => m.id === id ? { ...m, pinned: !m.pinned } : m) }))
   }, [])
 
-  const toggleReaction = useCallback((chatId: string, id: string, emoji: string) => {
-    setMessages((prev) => ({
-      ...prev,
-      [chatId]: (prev[chatId] ?? []).map((m) => {
-        if (m.id !== id) return m
-        const reactions = [...(m.reactions ?? [])]
-        const index = reactions.findIndex((r) => r.emoji === emoji)
-        if (index < 0) reactions.push({ emoji, count: 1, mine: true })
-        else {
-          const reaction = reactions[index]
-          const count = reaction.mine ? reaction.count - 1 : reaction.count + 1
-          if (count <= 0) reactions.splice(index, 1)
-          else reactions[index] = { ...reaction, count, mine: !reaction.mine }
-        }
-        return { ...m, reactions }
-      }),
-    }))
+  const toggleReaction = useCallback(async (chatId: string, id: string, emoji: string) => {
+    const response = await fetch(\`/api/chats/\${encodeURIComponent(chatId)}/reactions\`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messageId: id, emoji }),
+    })
+    const data = await response.json()
+    if (!response.ok) throw new Error(data.error || 'Не удалось сохранить реакцию')
+    setMessages((prev) => ({ ...prev, [chatId]: (prev[chatId] ?? []).map((message) => message.id === id ? { ...message, reactions: data.reactions } : message) }))
   }, [])
 
   useEffect(() => {
