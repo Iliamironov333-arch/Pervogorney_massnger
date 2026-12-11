@@ -198,7 +198,7 @@ export function MessageBubble({
 function MessageBody({ message, mine, onReupload, onPollVote }: { message: Message; mine: boolean; onReupload?: (file: File) => Promise<void>; onPollVote: (pollId: string, optionId: string) => void }) {
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
-  const [voted, setVoted] = useState<number | null>(null)
+  const [voted, setVoted] = useState<number | null>(() => message.poll?.options.findIndex((option) => option.mine) ?? null)
   const reuploadInputRef = useRef<HTMLInputElement>(null)
   const [reuploading, setReuploading] = useState(false)
   const [reuploadError, setReuploadError] = useState<string | null>(null)
@@ -394,6 +394,7 @@ function MessageBody({ message, mine, onReupload, onPollVote }: { message: Messa
                 if (e.key === 'Enter') {
                   e.stopPropagation()
                   setVoted(i)
+                  if (message.poll?.id && o.id) onPollVote(message.poll.id, o.id)
                 }
               }}
               className="relative overflow-hidden rounded-xl border border-border px-3 py-2 text-sm"
