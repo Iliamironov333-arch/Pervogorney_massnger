@@ -58,6 +58,11 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [searchQuery, setSearchQuery] = useState('')
   const [searchMatches, setSearchMatches] = useState<string[] | null>(null)
   const [forwardMessageId, setForwardMessageId] = useState<string | null>(null)
+  const [pollOpen, setPollOpen] = useState(false)
+  const [pollQuestion, setPollQuestion] = useState('')
+  const [pollOptionsText, setPollOptionsText] = useState('Да\nНет')
+  const [autoDeleteOpen, setAutoDeleteOpen] = useState(false)
+  const [autoDeleteSeconds, setAutoDeleteSeconds] = useState(0)
   const [profileOpen, setProfileOpen] = useState(false)
   const [groupProfileOpen, setGroupProfileOpen] = useState(false)
   const [call, setCall] = useState<{ id: string; mode: 'audio' | 'video'; initiator: boolean } | null>(null)
@@ -211,6 +216,34 @@ export function Conversation({ chat }: { chat: Chat }) {
     }
   }
 
+  const createPoll = async () => {
+    const options = pollOptionsText.split(/\n/).map((value) => value.trim()).filter(Boolean)
+    try {
+      const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'poll', question: pollQuestion, options }) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось создать опрос')
+      setPollOpen(false); setPollQuestion(''); setToast('Опрос опубликован'); openChat(chat.id)
+    } catch (error) { setToast(error instanceof Error ? error.message : 'Не удалось создать опрос') }
+  }
+
+  const votePoll = async (pollId: string, optionId: string) => {
+    try {
+      const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'vote', pollId, optionId }) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось записать голос')
+      openChat(chat.id)
+    } catch (error) { setToast(error instanceof Error ? error.message : 'Не удалось проголосовать') }
+  }
+
+  const setAutoDelete = async (seconds: number) => {
+    try {
+      const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'autoDelete', seconds }) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось изменить таймер')
+      setAutoDeleteSeconds(seconds); setAutoDeleteOpen(false); setToast(seconds ? 'Таймер автоудаления включён' : 'Автоудаление выключено')
+    } catch (error) { setToast(error instanceof Error ? error.message : 'Не удалось изменить таймер') }
+  }
+
   const saveChatPreference = async (patch: { pinned?: boolean; muted?: boolean; archived?: boolean }) => {
     try {
       const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/preferences`, {
@@ -314,6 +347,11 @@ export function Conversation({ chat }: { chat: Chat }) {
                   <button type="button" tabIndex={-1} aria-label="Закрыть меню" className="fixed inset-0 z-10 cursor-default" onClick={() => setChatMenu(false)} />
                   <div role="menu" className="glass-strong animate-in fade-in zoom-in-95 absolute top-12 right-0 z-20 flex w-56 flex-col overflow-hidden rounded-3xl py-1 duration-200">
                     {[
+                      { icon: Sparkles, label: 'Создать опрос', run: () => setPollOpen(true) },
+                      { icon: Trash2, label: 'Автоудаление сообщений', run: () => {
+                        void fetch(`/api/chats/${encodeURIComponent(chat.id)}/features?action=settings`, { cache: 'no-store' }).then((response) => response.json()).then((data) => setAutoDeleteSeconds(Number(data.settings?.autoDeleteSeconds || 0))).catch(() => undefined)
+                        setAutoDeleteOpen(true)
+                      } },
                       ...(chat.kind === 'personal' ? [{ icon: UserRound, label: 'Открыть профиль', run: () => setProfileOpen(true) }] : [{ icon: Users, label: 'Профиль группы', run: () => setGroupProfileOpen(true) }]),
                       { icon: Pin, label: chat.pinned ? 'Открепить чат' : 'Закрепить чат', run: () => void saveChatPreference({ pinned: !chat.pinned }) },
                       { icon: chat.muted ? Bell : BellOff, label: chat.muted ? 'Включить звук' : 'Без звука', run: () => void saveChatPreference({ muted: !chat.muted }) },
@@ -486,6 +524,7 @@ export function Conversation({ chat }: { chat: Chat }) {
                       void toggleReaction(chat.id, m.id, emoji).catch((error) => setToast(error instanceof Error ? error.message : 'Не удалось поставить реакцию'))
                       setMenuFor(null)
                     },
+                    onVote: (pollId, optionId) => { void votePoll(pollId, optionId) },
                   }}
                 />
                 </div>
@@ -588,6 +627,26 @@ export function Conversation({ chat }: { chat: Chat }) {
             </div>
             {reportError ? <p role="alert" className="mt-3 text-sm text-destructive">{reportError}</p> : null}
             <button type="button" disabled={reportBusy || reportDescription.trim().length < 10} onClick={() => void submitComplaint()} className="mt-4 h-12 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-45">{reportBusy ? 'Отправляем…' : 'Отправить жалобу владельцу'}</button>
+          </section>
+        </div>
+      ) : null}
+      {pollOpen ? (
+        <div className="pg-backdrop-enter fixed inset-0 z-[136] flex items-end justify-center bg-black/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setPollOpen(false)}>
+          <section role="dialog" aria-modal="true" aria-label="Создать опрос" className="pg-dialog-enter glass-strong glass-sheen w-full max-w-md rounded-t-3xl p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-2xl sm:rounded-3xl" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-lg font-bold">Новый опрос</h2><button type="button" onClick={() => setPollOpen(false)} className="rounded-full p-2 hover:bg-foreground/8"><X className="size-4" /></button></div>
+            <label className="block text-sm font-semibold">Вопрос<input value={pollQuestion} onChange={(event) => setPollQuestion(event.target.value)} maxLength={300} placeholder="Задайте вопрос…" className="mt-2 h-11 w-full rounded-xl border border-border bg-background/60 px-3 outline-none focus:border-primary" /></label>
+            <label className="mt-4 block text-sm font-semibold">Варианты ответа<textarea value={pollOptionsText} onChange={(event) => setPollOptionsText(event.target.value)} rows={5} maxLength={1000} placeholder={'Каждый вариант — с новой строки'} className="mt-2 w-full rounded-xl border border-border bg-background/60 p-3 text-sm outline-none focus:border-primary" /></label>
+            <p className="mt-2 text-xs text-muted-foreground">Добавь минимум два варианта, каждый с новой строки.</p>
+            <button type="button" disabled={pollQuestion.trim().length<2 || pollOptionsText.split(/\n/).filter((value)=>value.trim()).length<2} onClick={() => void createPoll()} className="mt-4 h-11 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-45">Опубликовать опрос</button>
+          </section>
+        </div>
+      ) : null}
+      {autoDeleteOpen ? (
+        <div className="pg-backdrop-enter fixed inset-0 z-[136] flex items-end justify-center bg-black/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setAutoDeleteOpen(false)}>
+          <section role="dialog" aria-modal="true" aria-label="Автоудаление сообщений" className="pg-dialog-enter glass-strong glass-sheen w-full max-w-md rounded-t-3xl p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-2xl sm:rounded-3xl" onClick={(event) => event.stopPropagation()}>
+            <h2 className="font-display text-lg font-bold">Автоудаление сообщений</h2><p className="mt-1 text-sm text-muted-foreground">Сообщения будут скрываться из вашей истории после выбранного срока.</p>
+            <div className="mt-4 space-y-2">{[{value:0,label:'Выключено'},{value:86400,label:'Через 1 день'},{value:604800,label:'Через 7 дней'},{value:2592000,label:'Через 30 дней'}].map((item)=><button key={item.value} type="button" onClick={()=>void setAutoDelete(item.value)} className={cn('flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm transition',autoDeleteSeconds===item.value?'bg-primary/12 text-primary':'hover:bg-foreground/5')}><span>{item.label}</span>{autoDeleteSeconds===item.value?<span className="font-bold">✓</span>:null}</button>)}</div>
+            <button type="button" onClick={() => setAutoDeleteOpen(false)} className="mt-4 h-10 w-full rounded-full bg-foreground/8 text-sm font-semibold">Закрыть</button>
           </section>
         </div>
       ) : null}
