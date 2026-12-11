@@ -16,7 +16,6 @@ import {
   Phone,
   Pencil,
   Pin,
-  Sparkles,
   Trash2,
   Users,
   UserRound,
@@ -74,7 +73,6 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [scheduledItems, setScheduledItems] = useState<Array<{id:string;text:string;sendAt:string;silent:boolean;topicId?:string|null;topicTitle?:string|null}>>([])
   const [scheduleLoading, setScheduleLoading] = useState(false)
   const [cancelScheduleBusy, setCancelScheduleBusy] = useState<string | null>(null)
-  const [silentNext, setSilentNext] = useState(false)
   const [pollQuestion, setPollQuestion] = useState('')
   const [pollOptionsText, setPollOptionsText] = useState('Да\nНет')
   const [pollMultiple, setPollMultiple] = useState(false)
@@ -468,11 +466,8 @@ export function Conversation({ chat }: { chat: Chat }) {
                   <button type="button" tabIndex={-1} aria-label="Закрыть меню" className="fixed inset-0 z-10 cursor-default" onClick={() => setChatMenu(false)} />
                   <div role="menu" className="glass-strong animate-in fade-in zoom-in-95 absolute top-12 right-0 z-20 flex w-56 flex-col overflow-hidden rounded-3xl py-1 duration-200">
                     {[
-                      { icon: Sparkles, label: 'Создать опрос', run: () => setPollOpen(true) },
                       ...(chat.kind === 'group' || chat.kind === 'channel' ? [{ icon: Flag, label: 'Новое объявление', run: () => setAnnouncementOpen(true) }] : []),
                       { icon: Images, label: 'Общие материалы и избранное', run: () => void loadShared('media') },
-                      { icon: BellOff, label: silentNext ? 'Обычная отправка' : 'Следующее сообщение без звука', run: () => setSilentNext((value) => !value) },
-                      { icon: Bell, label: 'Отложенная отправка', run: () => setScheduleOpen(true) },
                       { icon: Trash2, label: 'Автоудаление сообщений', run: () => {
                         void fetch(`/api/chats/${encodeURIComponent(chat.id)}/features?action=settings`, { cache: 'no-store' }).then((response) => response.json()).then((data) => setAutoDeleteSeconds(Number(data.settings?.autoDeleteSeconds || 0))).catch(() => undefined)
                         setAutoDeleteOpen(true)
@@ -672,7 +667,6 @@ export function Conversation({ chat }: { chat: Chat }) {
                 </IconButton>
               </div>
             ) : null}
-            {silentNext ? <button type="button" onClick={() => setSilentNext(false)} className="mb-2 flex w-full items-center justify-between rounded-xl bg-primary/10 px-3 py-2 text-xs font-semibold text-primary">Следующее сообщение будет отправлено без уведомления <X className="size-3.5" /></button> : null}
             <Composer
               key={`${chat.id}:${editingMessage?.id ?? 'new'}`}
               initialDraft={editingMessage?.text ?? chat.draft ?? ''}
@@ -685,15 +679,21 @@ export function Conversation({ chat }: { chat: Chat }) {
                     .then(() => { setEditingMessage(null); setToast('Сообщение изменено') })
                     .catch((error) => setToast(error instanceof Error ? error.message : 'Не удалось изменить сообщение'))
                 } else {
-                  sendMessage(chat.id, text, replyTo?.id, silentNext, topicId)
-                  setSilentNext(false)
+                  sendMessage(chat.id, text, replyTo?.id, false, topicId)
                   setReplyTo(null)
                 }
               }}
-              onSendAttachment={(attachment, caption) => {
-                sendAttachment(chat.id, attachment, replyTo?.id, caption, topicId)
+              onSendAttachment={(attachment, caption, silent = false) => {
+                sendAttachment(chat.id, attachment, replyTo?.id, caption, topicId, silent)
                 setReplyTo(null)
               }}
+              onSendSilent={(text, attachment) => {
+                if (attachment) sendAttachment(chat.id, attachment, replyTo?.id, text, topicId, true)
+                else sendMessage(chat.id, text, replyTo?.id, true, topicId)
+                setReplyTo(null)
+              }}
+              onSchedule={(draft) => { setScheduleText(draft); setScheduleAt(''); setScheduleOpen(true) }}
+              onPoll={() => setPollOpen(true)}
             />
           </>
         )}
