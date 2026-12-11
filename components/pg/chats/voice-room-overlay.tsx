@@ -65,8 +65,6 @@ export function VoiceRoomOverlay({chat,onClose}:{chat:Chat;onClose:()=>void}){
 
  useEffect(()=>{
   alive.current=true
-  let pollTimer:number|undefined
-  let heartbeatBusy=false
   const start=async()=>{
    try{
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('Браузер не поддерживает доступ к микрофону')
@@ -88,7 +86,6 @@ export function VoiceRoomOverlay({chat,onClose}:{chat:Chat;onClose:()=>void}){
   void start()
   return ()=>{
    alive.current=false
-   if(pollTimer)window.clearInterval(pollTimer)
    peers.current.forEach(entry=>entry.pc.close());peers.current.clear()
    local.current?.getTracks().forEach(track=>track.stop());local.current=null
   }
