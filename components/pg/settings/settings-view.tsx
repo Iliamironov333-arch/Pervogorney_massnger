@@ -18,6 +18,7 @@ import {
   Video,
   Trash2,
   Smartphone,
+  Sparkles,
   UserRound,
   type LucideIcon,
 } from 'lucide-react'
@@ -27,11 +28,13 @@ import { people } from '@/lib/pg/data'
 import { authClient } from '@/lib/auth/client'
 import { useApp } from '../app-provider'
 import { SettingsSupport } from './settings-support'
+import { ProSettings } from './pro-settings'
 import { Avatar, GlassCard, IconButton, SectionLabel, Switch } from '../ui'
 
-type SectionId = 'appearance' | 'account' | 'notifications' | 'privacy' | 'devices' | 'data' | 'language' | 'about'
+type SectionId = 'pro' | 'appearance' | 'account' | 'notifications' | 'privacy' | 'devices' | 'data' | 'language' | 'about'
 
 const sections: { id: SectionId; title: string; icon: LucideIcon; hint: string }[] = [
+  { id: 'pro', title: 'Первогорный PRO', icon: Sparkles, hint: 'Расширенные возможности и новые функции' },
   { id: 'account', title: 'Аккаунт', icon: UserRound, hint: 'Имя, аватар, контакты, пароль' },
   { id: 'appearance', title: 'Оформление', icon: Palette, hint: 'Темы, цвета, анимации' },
   { id: 'notifications', title: 'Уведомления', icon: Bell, hint: 'Звук, вибрация, «Не беспокоить»' },
@@ -121,6 +124,7 @@ export function SettingsView() {
 
 function SectionBody({ id }: { id: SectionId }) {
   switch (id) {
+    case 'pro': return <ProSettings />
     case 'appearance': return <AppearanceSettings />
     case 'account': return <AccountSettings />
     case 'notifications': return <NotificationSettings />
