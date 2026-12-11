@@ -18,6 +18,10 @@ on:
       - ".github/workflows/cloudflare-setup.yml"
   workflow_dispatch:
 
+concurrency:
+  group: cloudflare-worker-main
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
