@@ -20,6 +20,16 @@ export async function GET() {
   try {
     const sql = database()
     await ensureSystemChats(session.user.id)
+    await sql`WITH due AS (
+        UPDATE messenger.scheduled_messages
+        SET sent_message_id=gen_random_uuid()
+        WHERE id IN (SELECT id FROM messenger.scheduled_messages WHERE sent_message_id IS NULL AND send_at<=now() ORDER BY send_at FOR UPDATE SKIP LOCKED LIMIT 50)
+        RETURNING sent_message_id,chat_id,author_id,body,attachment,reply_to_id,silent
+      ), inserted AS (
+        INSERT INTO messenger.messages(id,chat_id,author_id,body,attachment,reply_to_id,silent)
+        SELECT sent_message_id,chat_id,author_id,body,attachment,reply_to_id,silent FROM due
+        RETURNING id,chat_id
+      ) SELECT count(*)::int AS delivered FROM inserted`
     const rows = await sql`
       SELECT c.id::text AS id,c.kind,c.description,CASE WHEN c.kind='personal' THEN op.avatar_url ELSE c.avatar_url END AS avatar_url,c.username,cm.pinned,cm.muted,cm.archived,
         (SELECT count(*)::int FROM messenger.chat_members x WHERE x.chat_id=c.id) AS members,
