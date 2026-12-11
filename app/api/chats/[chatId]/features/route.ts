@@ -44,6 +44,10 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
         ORDER BY created_at DESC LIMIT 50`
       return Response.json({ messages: rows })
     }
+    if (action === 'topics') {
+      const rows = await sql`SELECT id::text AS id,title,created_at AS "createdAt" FROM messenger.chat_topics WHERE chat_id=${chatId}::uuid ORDER BY created_at ASC`
+      return Response.json({ topics: rows })
+    }
     if (action === 'pins') {
       const rows = await sql`SELECT m.id::text AS id,m.body AS text,m.author_id AS "authorId",m.created_at AS "createdAt"
         FROM messenger.message_pins p JOIN messenger.messages m ON m.id=p.message_id
