@@ -1,7 +1,7 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { Archive, ArrowLeft, Bell, BellOff, Check, Pin, Search, SquarePen, Trash2, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Archive, ArrowLeft, Bell, BellOff, Check, FolderPlus, Pin, Search, SquarePen, Trash2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { people } from '@/lib/pg/data'
 import type { Chat } from '@/lib/pg/types'
@@ -20,6 +20,8 @@ const folders: { id: string; label: string; match: (c: Chat) => boolean }[] = [
   { id: 'unread', label: 'Непрочитанные', match: (c) => c.unread > 0 },
 ]
 
+type CustomChatFolder = { id: string; title: string; chatIds: string[] }
+
 export function ChatList() {
   const { chats, messages, activeChatId, openChat, chatsLoading, updateChat, removeChat } = useApp()
   const [folder, setFolder] = useState('all')
@@ -31,6 +33,20 @@ export function ChatList() {
   const [actionPosition, setActionPosition] = useState({ top: 100, left: 12 })
   const [deleteStep, setDeleteStep] = useState(0)
   const [actionError, setActionError] = useState('')
+  const [customFolders, setCustomFolders] = useState<CustomChatFolder[]>([])
+  const [folderDialogOpen, setFolderDialogOpen] = useState(false)
+  const [newFolderTitle, setNewFolderTitle] = useState('')
+  const [newFolderChatIds, setNewFolderChatIds] = useState<string[]>([])
+  const [folderBusy, setFolderBusy] = useState(false)
+  const [folderError, setFolderError] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    fetch('/api/account-settings', { cache: 'no-store' }).then((response) => response.ok ? response.json() : null).then((data) => {
+      if (alive && Array.isArray(data?.settings?.chat_folders)) setCustomFolders(data.settings.chat_folders)
+    }).catch(() => undefined)
+    return () => { alive = false }
+  }, [])
 
   const savePreference = async (patch: { pinned?: boolean; muted?: boolean; archived?: boolean; unread?: boolean }) => {
     if (!actionChat) return
@@ -80,14 +96,43 @@ export function ChatList() {
           (messages[c.id] ?? []).some((m) => m.text.toLowerCase().includes(q)),
       )
     }
-    const match = folders.find((f) => f.id === folder)?.match ?? (() => true)
+    const custom = customFolders.find((item) => item.id === folder)
+    const match = custom ? (chat: Chat) => custom.chatIds.includes(chat.id) : (folders.find((f) => f.id === folder)?.match ?? (() => true))
     const base = chats.filter((c) => (showArchive ? c.archived : !c.archived) && match(c))
     return [...base.filter((c) => c.pinned), ...base.filter((c) => !c.pinned)]
-  }, [chats, messages, folder, query, showArchive])
+  }, [chats, messages, folder, query, showArchive, customFolders])
 
   const unreadIn = (id: string) => {
-    const match = folders.find((f) => f.id === id)?.match ?? (() => true)
+    const custom = customFolders.find((item) => item.id === id)
+    const match = custom ? (chat: Chat) => custom.chatIds.includes(chat.id) : (folders.find((f) => f.id === id)?.match ?? (() => true))
     return chats.filter((c) => !c.archived && match(c)).reduce((n, c) => n + c.unread, 0)
+  }
+
+  const persistCustomFolders = async (next: CustomChatFolder[]) => {
+    setFolderBusy(true); setFolderError('')
+    try {
+      const response = await fetch('/api/account-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatFolders: next }) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось сохранить папки')
+      setCustomFolders(data.settings?.chat_folders || next)
+      return true
+    } catch (error) {
+      setFolderError(error instanceof Error ? error.message : 'Не удалось сохранить папки')
+      return false
+    } finally { setFolderBusy(false) }
+  }
+
+  const createCustomFolder = async () => {
+    const title = newFolderTitle.trim()
+    if (title.length < 2 || !newFolderChatIds.length || customFolders.length >= 10) return
+    const id = crypto.randomUUID()
+    const saved = await persistCustomFolders([...customFolders, { id, title, chatIds: newFolderChatIds }])
+    if (saved) { setFolder(id); setFolderDialogOpen(false); setNewFolderTitle(''); setNewFolderChatIds([]) }
+  }
+
+  const removeCustomFolder = async (id: string) => {
+    const saved = await persistCustomFolders(customFolders.filter((item) => item.id !== id))
+    if (saved && folder === id) setFolder('all')
   }
 
   return (
@@ -180,9 +225,27 @@ export function ChatList() {
                 </button>
               )
             })}
+            {customFolders.map((item) => {
+              const active = folder === item.id
+              const count = unreadIn(item.id)
+              return <button key={item.id} role="tab" type="button" aria-selected={active} onClick={() => setFolder(item.id)} className={cn('flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-all duration-300', active ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25' : 'glass text-foreground/80 hover:text-foreground')}>{item.title}{count > 0 ? <span className={cn('rounded-full px-1.5 text-[11px] font-bold tabular-nums',active?'bg-primary-foreground/25':'bg-foreground/10')}>{count}</span>:null}</button>
+            })}
+            <button type="button" onClick={() => { setFolderError(''); setFolderDialogOpen(true) }} aria-label="Создать папку чатов" className="flex size-9 shrink-0 items-center justify-center rounded-full glass text-primary transition hover:bg-primary/10"><FolderPlus className="size-4.5"/></button>
           </div>
         ) : null}
       </header>
+      {folderDialogOpen ? <div className="fixed inset-0 z-[145] flex items-end justify-center bg-black/45 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setFolderDialogOpen(false)}>
+        <section role="dialog" aria-modal="true" aria-label="Создать папку чатов" className="glass-strong glass-sheen w-full max-w-md rounded-t-3xl p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-2xl sm:rounded-3xl" onClick={(event) => event.stopPropagation()}>
+          <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-lg font-bold">Папки чатов</h2><IconButton label="Закрыть" onClick={() => setFolderDialogOpen(false)}><X className="size-4"/></IconButton></div>
+          {customFolders.length ? <div className="mb-4 space-y-2">{customFolders.map((item) => <div key={item.id} className="flex items-center gap-2 rounded-xl bg-foreground/5 px-3 py-2"><span className="min-w-0 flex-1 truncate text-sm font-medium">{item.title}</span><span className="text-xs text-muted-foreground">{item.chatIds.length} чатов</span><button type="button" disabled={folderBusy} onClick={() => void removeCustomFolder(item.id)} aria-label={'Удалить папку '+item.title} className="rounded-full p-2 text-destructive hover:bg-destructive/10 disabled:opacity-40"><Trash2 className="size-4"/></button></div>)}</div> : null}
+          <label className="block text-sm font-semibold">Название новой папки<input value={newFolderTitle} onChange={(event) => setNewFolderTitle(event.target.value)} maxLength={24} placeholder="Например, Компания" className="mt-2 h-11 w-full rounded-xl border border-border bg-background/60 px-3 text-sm"/></label>
+          <p className="mt-4 text-sm font-semibold">Выбери переписки</p>
+          <div className="mt-2 max-h-56 space-y-1 overflow-y-auto rounded-xl bg-foreground/5 p-2">{chats.filter((item) => !item.archived).map((item) => <label key={item.id} className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-foreground/5"><input type="checkbox" checked={newFolderChatIds.includes(item.id)} onChange={(event) => setNewFolderChatIds((prev) => event.target.checked ? [...prev,item.id] : prev.filter((id) => id !== item.id))} className="size-4 accent-primary"/><span className="min-w-0 flex-1 truncate">{item.title}</span><span className="text-[10px] text-muted-foreground">{item.kind==='group'?'Группа':item.kind==='channel'?'Канал':item.kind==='personal'?'Личный':'Другое'}</span></label>)}</div>
+          {folderError ? <p role="alert" className="mt-3 text-xs text-destructive">{folderError}</p> : null}
+          <button type="button" disabled={folderBusy || newFolderTitle.trim().length<2 || !newFolderChatIds.length || customFolders.length>=10} onClick={() => void createCustomFolder()} className="mt-4 h-11 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-45">{folderBusy?'Сохраняем…':'Создать папку'}</button>
+          <p className="mt-2 text-center text-[11px] text-muted-foreground">До 10 папок. Они синхронизируются между устройствами.</p>
+        </section>
+      </div> : null}
 
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-2.5 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:px-3 lg:pb-6">
         
