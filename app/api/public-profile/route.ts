@@ -10,14 +10,19 @@ const defaults = { name:true, avatar:true, description:true, position:true, rank
 export async function GET(request: Request) {
   const { data } = await auth.getSession()
   if (!data?.user) return Response.json({ error: 'Необходима авторизация' }, { status: 401 })
-  const targetId = new URL(request.url).searchParams.get('userId') || data.user.id
+  const params = new URL(request.url).searchParams
+  const username = params.get('username')?.replace(/^@/,'').toLowerCase()
   const sql = db()
   try {
+    const usernameRow = username ? await sql`SELECT user_id FROM messenger.profiles WHERE username=${username} LIMIT 1` : []
+    const targetId = params.get('userId') || usernameRow[0]?.user_id || data.user.id
+    if (username && !usernameRow.length) return Response.json({ error: 'Публичный профиль не найден' }, { status: 404 })
     const access = targetId === data.user.id ? [{ allowed: true }] : await sql`
       SELECT (
         EXISTS (SELECT 1 FROM messenger.company_employees a JOIN messenger.company_employees b ON b.user_id = ${targetId} WHERE a.user_id = ${data.user.id})
         OR EXISTS (SELECT 1 FROM messenger.chat_members a JOIN messenger.chat_members b ON b.chat_id = a.chat_id WHERE a.user_id = ${data.user.id} AND b.user_id = ${targetId})
         OR EXISTS (SELECT 1 FROM neon_auth."user" viewer WHERE viewer.id::text = ${data.user.id} AND viewer.role IN ('owner','admin'))
+        OR EXISTS (SELECT 1 FROM messenger.profiles public_profile WHERE public_profile.user_id = ${targetId} AND public_profile.public_profile = true)
       ) AS allowed
     `
     if (!access[0]?.allowed) return Response.json({ error: 'Профиль недоступен' }, { status: 403 })
