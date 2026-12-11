@@ -477,3 +477,126 @@ function AdminTasksView(){
  <div className="mt-4 rounded-2xl border border-border/70 p-3"><h3 className="font-semibold">Дополнительные результаты на рассмотрении <span className="text-xs text-muted-foreground">({(data.extraResults||[]).length})</span></h3>{data.extraResults?.length?data.extraResults.map((x:any)=><article key={x.id} className="mt-3 rounded-xl bg-foreground/5 p-3"><b className="text-sm">{x.title}</b><p className="mt-1 text-xs text-muted-foreground">{x.employee_name} · {new Date(x.created_at).toLocaleString('ru-RU')}</p>{x.description?<p className="mt-2 text-sm">{x.description}</p>:null}{x.image_url?<a href={x.image_url} target="_blank" rel="noreferrer" className="mt-2 block"><img src={x.image_url} alt="Фото дополнительного результата" className="max-h-64 w-full rounded-xl object-cover"/></a>:null}<div className="mt-3 grid grid-cols-2 gap-2"><button onClick={()=>void reviewExtra(x.id,'approve')} className="rounded-xl bg-primary py-2.5 text-xs font-semibold text-primary-foreground">Одобрить</button><button onClick={()=>void reviewExtra(x.id,'reject')} className="rounded-xl border py-2.5 text-xs font-semibold">Не одобрять</button></div></article>):<p className="mt-2 text-sm text-muted-foreground">Новых результатов пока нет.</p>}</div>{notice?<p className="mt-3 rounded-xl bg-primary/10 p-3 text-sm text-primary">{notice}</p>:null}</section>
 }
 
+
+function GamesShopView() {
+  const [storeId, setStoreId] = useState(gamesStores[0]?.id || 'tolan')
+  const [balance, setBalance] = useState<number | null>(null)
+  const [isOwner, setIsOwner] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [busyProduct, setBusyProduct] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null)
+
+  const store = gamesStores.find((item) => item.id === storeId) || gamesStores[0]
+  const catalog = store?.sharedCatalog ? gamesStores.find((item) => item.id === store.sharedCatalog) : store
+  const products = catalog?.products || []
+
+  async function loadBalance() {
+    try {
+      const response = await fetch('/api/company-salary', { cache: 'no-store' })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось загрузить баланс')
+      setIsOwner(!!data.employee?.isOwner)
+      setBalance(data.employee?.isOwner ? null : Number(data.employee?.emeralds || 0))
+    } catch (error) {
+      setNotice({ text: error instanceof Error ? error.message : 'Не удалось загрузить баланс', error: true })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { void loadBalance() }, [])
+
+  async function buy(productId: string) {
+    setBusyProduct(productId)
+    setNotice(null)
+    try {
+      const response = await fetch('/api/games/purchases', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ storeId, productId }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось оформить покупку')
+      if (typeof data.emeralds === 'number') setBalance(data.emeralds)
+      else if (typeof data.charged === 'number' && balance !== null) setBalance(Math.max(0, balance - data.charged))
+      setNotice({ text: data.unlimited ? 'Покупка оформлена. Для владельца списание не требуется.' : 'Покупка оформлена! Товар активен 7 дней.' })
+      await loadBalance()
+    } catch (error) {
+      setNotice({ text: error instanceof Error ? error.message : 'Не удалось оформить покупку', error: true })
+    } finally {
+      setBusyProduct(null)
+    }
+  }
+
+  return (
+    <section className="flex min-w-0 flex-col gap-4 pb-6">
+      <div className="glass glass-sheen overflow-hidden rounded-3xl border border-primary/20 p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Внутренняя игровая система</p>
+            <h2 className="mt-1 font-display text-xl font-bold sm:text-2xl">Магазины Games</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Выбирайте магазин, изучайте товары и оплачивайте покупки изумрудами.</p>
+          </div>
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Gift className="size-6" /></span>
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-foreground/5 px-4 py-3">
+          <span className="flex items-center gap-2 text-sm text-muted-foreground"><Gem className="size-4 text-teal-500" />Мой баланс</span>
+          <strong className="font-display text-lg tabular-nums">{loading ? '…' : isOwner ? '∞' : (balance ?? 0).toLocaleString('ru-RU')} <span className="font-sans text-xs font-semibold text-muted-foreground">{isOwner ? '' : 'изум.'}</span></strong>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {gamesStores.map((item) => {
+          const active = item.id === storeId
+          return (
+            <button key={item.id} type="button" onClick={() => { setStoreId(item.id); setNotice(null) }} aria-pressed={active} className={cn('glass glass-sheen flex min-h-20 min-w-0 flex-col items-start justify-center gap-1 rounded-2xl p-3 text-left transition', active && 'border-primary/50 bg-primary/10 ring-1 ring-primary/20')}>
+              <span className="truncate text-sm font-bold">{item.name}</span>
+              <span className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">{item.sharedCatalog ? 'Общий каталог Tolan' : item.description}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="flex items-center justify-between gap-2 px-1">
+        <div className="min-w-0">
+          <h3 className="font-display text-lg font-bold">{store?.name || 'Магазин'}</h3>
+          <p className="text-xs text-muted-foreground">{store?.sharedCatalog ? 'Каталог общий с Tolan' : store?.description}</p>
+        </div>
+        <span className="shrink-0 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary">{products.length} товаров</span>
+      </div>
+
+      {products.length ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {products.map((product) => {
+            const insufficient = !isOwner && balance !== null && balance < product.price
+            return (
+              <article key={product.id} className="glass glass-sheen flex min-w-0 flex-col rounded-3xl p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{product.category}</span>
+                    <h4 className="mt-1 font-semibold leading-snug">{product.name}</h4>
+                  </div>
+                  <span className="shrink-0 rounded-xl bg-primary/10 px-2.5 py-1.5 text-xs font-bold tabular-nums text-primary">{product.price} <Gem className="ml-0.5 inline size-3.5" /></span>
+                </div>
+                <div className="mt-auto pt-4">
+                  <button type="button" disabled={!!busyProduct || loading || insufficient} onClick={() => void buy(product.id)} className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/15 disabled:cursor-not-allowed disabled:opacity-40">
+                    {busyProduct === product.id ? 'Оформляем…' : insufficient ? 'Недостаточно изумрудов' : 'Купить'}
+                  </button>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      ) : (
+        <div className="glass glass-sheen rounded-3xl p-6 text-center">
+          <Package className="mx-auto size-8 text-muted-foreground" />
+          <p className="mt-2 font-semibold">Каталог пока пуст</p>
+          <p className="mt-1 text-sm text-muted-foreground">В этом магазине пока нет отдельных товаров.</p>
+        </div>
+      )}
+
+      {notice ? <p role="status" className={cn('rounded-2xl px-4 py-3 text-sm', notice.error ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary')}>{notice.text}</p> : null}
+      <p className="px-1 text-xs leading-relaxed text-muted-foreground">Покупки действуют 7 дней. Tolan и «Беседка» используют один каталог, но покупки учитываются в выбранном магазине.</p>
+    </section>
+  )
+}
