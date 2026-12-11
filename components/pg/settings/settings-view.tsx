@@ -13,6 +13,10 @@ import {
   Lock,
   Monitor,
   Palette,
+  Globe,
+  Image as ImageIcon,
+  Video,
+  Trash2,
   Smartphone,
   UserRound,
   type LucideIcon,
@@ -169,12 +173,13 @@ function DevicesSettings() {
   </>
 }
 
-async function uploadProfileAvatar(file: File): Promise<string> {
-  if (!file.type.startsWith('image/')) throw new Error('Выберите файл изображения')
-  if (file.size > 5 * 1024 * 1024) throw new Error('Размер аватара не должен превышать 5 МБ')
+async function uploadProfileAsset(file: File, mediaType: 'image' | 'video', purpose: 'avatar' | 'profile-gallery' | 'profile-video'): Promise<string> {
+  if (mediaType === 'image' && !file.type.startsWith('image/')) throw new Error('Выберите файл изображения')
+  if (mediaType === 'video' && !file.type.startsWith('video/')) throw new Error('Выберите видеофайл')
+  if (file.size > (mediaType === 'video' ? 50 : 10) * 1024 * 1024) throw new Error('Файл слишком большой для загрузки')
   const signatureResponse = await fetch('/api/uploads/signature', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ resourceType: 'image', purpose: 'avatar' }), cache: 'no-store',
+    body: JSON.stringify({ resourceType: mediaType, purpose }), cache: 'no-store',
   })
   const signature = await signatureResponse.json()
   if (!signatureResponse.ok) throw new Error(signature.error || 'Не удалось подготовить загрузку')
@@ -186,10 +191,13 @@ async function uploadProfileAvatar(file: File): Promise<string> {
   form.append('folder', signature.folder)
   form.append('tags', signature.tags)
   form.append('signature', signature.signature)
-  const response = await fetch(`https://api.cloudinary.com/v1_1/${signature.cloudName}/image/upload`, { method: 'POST', body: form })
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${signature.cloudName}/${mediaType}/upload`, { method: 'POST', body: form })
   const uploaded = await response.json()
   if (!response.ok || !uploaded.secure_url) throw new Error(uploaded.error?.message || 'Не удалось загрузить аватар')
   return uploaded.secure_url as string
+}
+async function uploadProfileAvatar(file: File): Promise<string> {
+  return uploadProfileAsset(file, 'image', 'avatar')
 }
 
 function AccountSettings() {
@@ -200,6 +208,12 @@ function AccountSettings() {
   const [contactEmail, setContactEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [username, setUsername] = useState('user')
+  const [profileVideoUrl, setProfileVideoUrl] = useState('')
+  const [publicProfile, setPublicProfile] = useState(true)
+  const [contactWebsite, setContactWebsite] = useState('')
+  const [contactLocation, setContactLocation] = useState('')
+  const [gallery, setGallery] = useState<Array<{id:string;mediaUrl:string;mediaType:'image'|'video';caption:string}>>([])
+  const [galleryBusy, setGalleryBusy] = useState(false)
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [repeatPassword, setRepeatPassword] = useState('')
@@ -214,15 +228,20 @@ function AccountSettings() {
         setAvatarUrl(data.profile.avatar_url || null)
         setContactEmail(data.profile.contact_email || '')
         setPhone(data.profile.phone || '')
-        setUsername(String(data.profile.username || 'user').replace(/^@/, ''))
+        setUsername(String(data.profile.username || '').replace(/^@/, ''))
+        setProfileVideoUrl(data.profile.profile_video_url || '')
+        setPublicProfile(data.profile.public_profile !== false)
+        setContactWebsite(data.profile.contact_website || '')
+        setContactLocation(data.profile.contact_location || '')
       }
     }).catch(() => undefined)
+    fetch('/api/profile/gallery').then(r=>r.ok?r.json():null).then(data=>setGallery(Array.isArray(data?.items)?data.items:[])).catch(()=>undefined)
   }, [session?.user?.id])
 
   async function saveProfile(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setStatus('')
     try {
-      const r = await fetch('/api/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: name, statusText: description, avatarUrl, contactEmail, phone }) })
+      const r = await fetch('/api/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: name, statusText: description, avatarUrl, contactEmail, phone, username, profileVideoUrl, publicProfile, contactWebsite, contactLocation }) })
       const data = await r.json()
       if (!r.ok) throw new Error(data.error || 'Не удалось сохранить')
       try { await authClient.updateUser({ name: name.trim() }) } catch {}
@@ -266,8 +285,21 @@ function AccountSettings() {
       <p className="text-xs text-muted-foreground">Почта для входа: {session?.user?.email || 'Не указана'} · изменение адреса входа пока не поддерживается текущей интеграцией Neon Auth.</p>
       <label className="flex flex-col gap-1.5 text-sm font-medium">Почта для связи<input type="email" maxLength={254} value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="name@example.com" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
       <label className="flex flex-col gap-1.5 text-sm font-medium">Телефон для связи<input type="tel" maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7…" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">Имя пользователя для публичной ссылки<input value={username} onChange={e=>setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,''))} minLength={4} maxLength={32} placeholder="например ilya_01" className="h-11 rounded-xl border border-border bg-background/60 px-3" /><span className="text-xs text-muted-foreground">Ссылка: /u/{username || 'username'} · 4–32 символа, латиница, цифры и _</span></label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">Сайт<input type="url" maxLength={300} value={contactWebsite} onChange={e=>setContactWebsite(e.target.value)} placeholder="https://example.com" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">Местоположение<input maxLength={120} value={contactLocation} onChange={e=>setContactLocation(e.target.value)} placeholder="Город или подразделение" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
+      <ToggleRow label="Публичный профиль" checked={publicProfile} onChange={setPublicProfile} />
+      <label className="flex flex-col gap-1.5 text-sm font-medium">Видео профиля
+        <input type="file" accept="video/*" className="block w-full text-sm" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;setBusy(true);setStatus('');try{setProfileVideoUrl(await uploadProfileAsset(file,'video','profile-video'));setStatus('Видео загружено. Сохраните профиль, чтобы применить.')}catch(err){setStatus(err instanceof Error?err.message:'Не удалось загрузить видео')}finally{setBusy(false);e.target.value=''}}}/>
+        {profileVideoUrl?<video src={profileVideoUrl} controls playsInline className="mt-2 max-h-48 w-full rounded-xl bg-black"/>:null}
+      </label>
       <button disabled={busy} className="h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-60">{busy ? 'Сохраняем…' : 'Сохранить профиль'}</button>
     </form></li></Group>
+    <Group label="Галерея профиля"><li className="p-4">
+      <div className="mb-3 flex items-center justify-between"><p className="text-sm text-muted-foreground">До 30 фотографий и видео</p><label className="cursor-pointer rounded-full bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">Добавить медиа<input type="file" accept="image/*,video/*" multiple className="sr-only" onChange={async e=>{const files=Array.from(e.target.files||[]);if(!files.length)return;setGalleryBusy(true);setStatus('');try{for(const file of files.slice(0,30-gallery.length)){const type=file.type.startsWith('video/')?'video':'image';const url=await uploadProfileAsset(file,type,'profile-gallery');const response=await fetch('/api/profile/gallery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mediaUrl:url,mediaType:type})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Не удалось добавить медиа');setGallery(prev=>[data.item,...prev])}setStatus('Материалы добавлены в галерею')}catch(err){setStatus(err instanceof Error?err.message:'Ошибка загрузки галереи')}finally{setGalleryBusy(false);e.target.value=''}}}/></label></div>
+      {galleryBusy?<p className="mb-3 text-xs text-muted-foreground">Загружаем материалы…</p>:null}
+      {gallery.length?<div className="grid grid-cols-3 gap-2">{gallery.map(item=><div key={item.id} className="relative overflow-hidden rounded-xl bg-foreground/5">{item.mediaType==='video'?<video src={item.mediaUrl} controls playsInline className="aspect-square w-full object-cover"/>:<img src={item.mediaUrl} alt="Материал профиля" className="aspect-square w-full object-cover"/>}<button type="button" aria-label="Удалить из галереи" onClick={async()=>{const r=await fetch('/api/profile/gallery',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id})});if(r.ok)setGallery(prev=>prev.filter(x=>x.id!==item.id));else setStatus('Не удалось удалить материал')} } className="absolute top-1 right-1 flex size-7 items-center justify-center rounded-full bg-black/65 text-white"><Trash2 className="size-3.5"/></button></div>)}</div>:<p className="rounded-xl bg-foreground/5 p-4 text-sm text-muted-foreground">Галерея пока пуста. Добавьте первые фотографии или видео.</p>}
+    </li></Group>
     <Group label="QR-код профиля"><li className="flex flex-col items-center gap-3 p-5 text-center">
       <div className="rounded-2xl bg-background p-3"><QRCodeSVG value={`https://pervogorny.app/u/${username}`} size={164} /></div>
       <div><p className="font-semibold">Ваш QR-код</p><p className="text-xs text-muted-foreground">Его можно показать, чтобы другие сотрудники открыли ваш профиль</p></div>
