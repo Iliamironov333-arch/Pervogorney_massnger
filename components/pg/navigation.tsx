@@ -22,7 +22,7 @@ export function BottomBar({ hidden }: { hidden?: boolean }) {
     <nav
       aria-label="Основная навигация"
       className={cn(
-        'pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(env(safe-area-inset-bottom),0.5rem)] transition-all duration-300 md:hidden',
+        'pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(env(safe-area-inset-bottom),0.5rem)] transition-all duration-300 lg:hidden',
         hidden && 'translate-y-full opacity-0',
       )}
     >
@@ -85,7 +85,7 @@ export function SideRail() {
   return (
     <nav
       aria-label="Основная навигация"
-      className="glass-strong z-30 hidden h-full shrink-0 flex-col items-center gap-2 border-y-0 border-l-0 py-5 md:flex md:w-20 xl:w-64 xl:items-stretch xl:px-4"
+      className="glass-strong z-30 hidden h-full shrink-0 flex-col items-center gap-2 border-y-0 border-l-0 py-5 lg:flex lg:w-20 xl:w-64 xl:items-stretch xl:px-4"
     >
       <div className="mb-4 flex justify-center xl:justify-start xl:px-2">
         <BrandMark className="[&>span:last-child]:hidden xl:[&>span:last-child]:inline" />
