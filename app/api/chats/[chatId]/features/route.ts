@@ -137,6 +137,8 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
       const question = typeof body.question === 'string' ? body.question.trim().slice(0,300) : ''
       const options = Array.isArray(body.options) ? body.options.map(x => String(x).trim().slice(0,100)).filter(Boolean).slice(0,10) : []
       if (question.length < 2 || options.length < 2) return Response.json({ error: 'Укажите вопрос и минимум два варианта' }, { status: 400 })
+      const correctOptionIndex = Number.isInteger(body.correctOptionIndex) ? Number(body.correctOptionIndex) : null
+      if (body.isQuiz === true && (correctOptionIndex === null || correctOptionIndex < 0 || correctOptionIndex >= options.length)) return Response.json({ error: 'Для викторины выберите правильный ответ' }, { status: 400 })
       const rows = await sql`INSERT INTO messenger.messages(chat_id,author_id,body) VALUES (${chatId}::uuid,${data.user.id},${question}) RETURNING id::text AS id`
       const poll = await sql`INSERT INTO messenger.polls(message_id,question,multiple_answers,is_quiz,correct_option_index,anonymous)
         VALUES (${rows[0].id}::uuid,${question},${body.multipleAnswers === true},${body.isQuiz === true},${Number.isInteger(body.correctOptionIndex) ? Number(body.correctOptionIndex) : null},${body.anonymous !== false}) RETURNING id::text AS id`
@@ -150,8 +152,12 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
       if (!poll.length) return Response.json({ error: 'Опрос не найден' }, { status: 404 })
       const option = await sql`SELECT 1 FROM messenger.poll_options WHERE id=${body.optionId}::uuid AND poll_id=${body.pollId}::uuid LIMIT 1`
       if (!option.length) return Response.json({ error: 'Вариант не найден' }, { status: 404 })
-      if (!poll[0].multiple_answers) await sql`DELETE FROM messenger.poll_votes WHERE poll_id=${body.pollId}::uuid AND user_id=${data.user.id}`
-      await sql`INSERT INTO messenger.poll_votes(poll_id,option_id,user_id) VALUES (${body.pollId}::uuid,${body.optionId}::uuid,${data.user.id}) ON CONFLICT DO NOTHING`
+      const alreadyVoted = await sql`SELECT 1 FROM messenger.poll_votes WHERE poll_id=${body.pollId}::uuid AND option_id=${body.optionId}::uuid AND user_id=${data.user.id} LIMIT 1`
+      if (alreadyVoted.length) await sql`DELETE FROM messenger.poll_votes WHERE poll_id=${body.pollId}::uuid AND option_id=${body.optionId}::uuid AND user_id=${data.user.id}`
+      else {
+        if (!poll[0].multiple_answers) await sql`DELETE FROM messenger.poll_votes WHERE poll_id=${body.pollId}::uuid AND user_id=${data.user.id}`
+        await sql`INSERT INTO messenger.poll_votes(poll_id,option_id,user_id) VALUES (${body.pollId}::uuid,${body.optionId}::uuid,${data.user.id}) ON CONFLICT DO NOTHING`
+      }
       return Response.json({ ok: true })
     }
 
