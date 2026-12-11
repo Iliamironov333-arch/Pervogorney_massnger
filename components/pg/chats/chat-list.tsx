@@ -124,7 +124,7 @@ export function ChatList() {
 
   const createCustomFolder = async () => {
     const title = newFolderTitle.trim()
-    if (title.length < 2 || !newFolderChatIds.length || customFolders.length >= 10) return
+    if (title.length < 2 || !newFolderChatIds.length || customFolders.length >= 100) return
     const id = crypto.randomUUID()
     const saved = await persistCustomFolders([...customFolders, { id, title, chatIds: newFolderChatIds }])
     if (saved) { setFolder(id); setFolderDialogOpen(false); setNewFolderTitle(''); setNewFolderChatIds([]) }
