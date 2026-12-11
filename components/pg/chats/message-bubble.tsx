@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import {
   CheckCircle2,
   Circle,
+  Bookmark,
   Copy,
   Eye,
   FileText,
@@ -31,6 +32,8 @@ export interface BubbleActions {
   onCopy: () => void
   onEdit: () => void
   onPin: () => void
+  onSave: () => void
+  onForward: () => void
   onDelete: () => void
   onReact: (emoji: string) => void
 }
@@ -395,6 +398,8 @@ function MessageMenu({ message, actions, mine }: { message: Message; actions: Bu
     { icon: Reply, label: 'Ответить', run: actions.onReply },
     ...(mine && !message.attachment && message.kind !== 'service' ? [{ icon: Pencil, label: 'Изменить', run: actions.onEdit }] : []),
     { icon: Copy, label: 'Скопировать', run: actions.onCopy },
+    { icon: Bookmark, label: 'В избранное', run: actions.onSave },
+    { icon: Forward, label: 'Переслать', run: actions.onForward },
     { icon: message.pinned ? PinOff : Pin, label: message.pinned ? 'Открепить' : 'Закрепить', run: actions.onPin },
     { icon: Forward, label: 'Выбрать', run: actions.onSelect },
     { icon: Trash2, label: 'Удалить', run: actions.onDelete, danger: true },
