@@ -9,6 +9,7 @@ import {
   FileText,
   Forward,
   Pause,
+  Pencil,
   Pin,
   PinOff,
   Play,
@@ -28,6 +29,7 @@ export interface BubbleActions {
   onSelect: () => void
   onReply: () => void
   onCopy: () => void
+  onEdit: () => void
   onPin: () => void
   onDelete: () => void
   onReact: (emoji: string) => void
@@ -162,7 +164,7 @@ export function MessageBubble({
           </div>
         ) : null}
 
-        {menuOpen ? <MessageMenu message={message} actions={actions} /> : null}
+        {menuOpen ? <MessageMenu message={message} actions={actions} mine={mine} /> : null}
       </div>
     </div>
   )
@@ -387,9 +389,10 @@ function MessageBody({ message, mine, onReupload }: { message: Message; mine: bo
   return <span className="text-pretty whitespace-pre-wrap">{message.text}</span>
 }
 
-function MessageMenu({ message, actions }: { message: Message; actions: BubbleActions }) {
+function MessageMenu({ message, actions, mine }: { message: Message; actions: BubbleActions; mine: boolean }) {
   const items = [
     { icon: Reply, label: 'Ответить', run: actions.onReply },
+    ...(mine && !message.attachment && message.kind !== 'service' ? [{ icon: Pencil, label: 'Изменить', run: actions.onEdit }] : []),
     { icon: Copy, label: 'Скопировать', run: actions.onCopy },
     { icon: message.pinned ? PinOff : Pin, label: message.pinned ? 'Открепить' : 'Закрепить', run: actions.onPin },
     { icon: Forward, label: 'Выбрать', run: actions.onSelect },

@@ -28,6 +28,7 @@ interface AppState {
   sendAttachment: (chatId: string, attachment: MessageAttachment, replyToId?: string) => void
   replaceAttachment: (chatId: string, messageId: string, attachment: MessageAttachment) => Promise<void>
   deleteMessages: (chatId: string, ids: string[], deleteForEveryone?: boolean) => Promise<void>
+  editMessage: (chatId: string, messageId: string, text: string) => Promise<void>
   togglePin: (chatId: string, id: string) => void
   toggleReaction: (chatId: string, id: string, emoji: string) => Promise<void>
   updateChat: (chatId: string, patch: Partial<Chat>) => void
@@ -243,6 +244,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void refreshChats()
   }, [refreshChats])
 
+  const editMessage = useCallback(async (chatId: string, messageId: string, text: string) => {
+    const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messageId, text }),
+    })
+    const data = await response.json()
+    if (!response.ok) throw new Error(data.error || 'Не удалось изменить сообщение')
+    const message = { ...data.message, authorId: ME_ID, status: 'sent' as const }
+    setMessages((prev) => ({
+      ...prev,
+      [chatId]: (prev[chatId] ?? []).map((item) => item.id === messageId ? message : item),
+    }))
+    void refreshChats()
+  }, [refreshChats])
+
   const deleteMessages = useCallback(async (chatId: string, ids: string[], deleteForEveryone = false) => {
     const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
       method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, deleteForEveryone }),
@@ -289,7 +306,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const totalUnread = useMemo(() => chats.filter((chat) => !chat.archived && !chat.muted).reduce((sum, chat) => sum + chat.unread, 0), [chats])
   const value: AppState = {
     tab, setTab, chats, messages, activeChatId, chatsLoading, openChat, createChat,
-    sendMessage, sendAttachment, replaceAttachment, deleteMessages, togglePin, toggleReaction, updateChat, removeChat,
+    sendMessage, sendAttachment, replaceAttachment, deleteMessages, editMessage, togglePin, toggleReaction, updateChat, removeChat,
     appearance, setAppearance, totalUnread,
   }
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

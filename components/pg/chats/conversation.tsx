@@ -11,6 +11,7 @@ import {
   Copy,
   MoreVertical,
   Phone,
+  Pencil,
   Pin,
   Sparkles,
   Trash2,
@@ -44,11 +45,12 @@ function subtitle(chat: Chat) {
 }
 
 export function Conversation({ chat }: { chat: Chat }) {
-  const { messages, openChat, sendMessage, sendAttachment, replaceAttachment, deleteMessages, togglePin, toggleReaction, updateChat, appearance } = useApp()
+  const { messages, openChat, sendMessage, sendAttachment, replaceAttachment, deleteMessages, editMessage, togglePin, toggleReaction, updateChat, appearance } = useApp()
   const list = useMemo(() => messages[chat.id] ?? [], [messages, chat.id])
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const [selected, setSelected] = useState<string[]>([])
   const [replyTo, setReplyTo] = useState<Message | null>(null)
+  const [editingMessage, setEditingMessage] = useState<Message | null>(null)
   const [topic, setTopic] = useState(chat.topics?.[0] ?? null)
   const [chatMenu, setChatMenu] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -427,6 +429,11 @@ export function Conversation({ chat }: { chat: Chat }) {
                       copy(m.text)
                       setMenuFor(null)
                     },
+                    onEdit: () => {
+                      setEditingMessage(m)
+                      setReplyTo(null)
+                      setMenuFor(null)
+                    },
                     onPin: () => {
                       togglePin(chat.id, m.id)
                       setMenuFor(null)
@@ -460,21 +467,41 @@ export function Conversation({ chat }: { chat: Chat }) {
             {chat.muted ? 'Включить уведомления' : 'Выключить уведомления'}
           </button>
         ) : (
-          <Composer
-            key={chat.id}
-            initialDraft={chat.draft ?? ''}
-            replyTo={replyTo}
-            onCancelReply={() => setReplyTo(null)}
-            onDraft={(draft) => updateChat(chat.id, { draft: draft || undefined })}
-            onSend={(text) => {
-              sendMessage(chat.id, text, replyTo?.id)
-              setReplyTo(null)
-            }}
-            onSendAttachment={(attachment) => {
-              sendAttachment(chat.id, attachment, replyTo?.id)
-              setReplyTo(null)
-            }}
-          />
+          <>
+            {editingMessage ? (
+              <div className="glass mb-2 flex items-center gap-3 rounded-2xl px-3 py-2">
+                <Pencil aria-hidden className="size-4 shrink-0 text-primary" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-primary">Редактирование сообщения</p>
+                  <p className="truncate text-sm text-muted-foreground">{editingMessage.text}</p>
+                </div>
+                <IconButton label="Отменить редактирование" onClick={() => setEditingMessage(null)} className="size-8">
+                  <X className="size-4" />
+                </IconButton>
+              </div>
+            ) : null}
+            <Composer
+              key={`${chat.id}:${editingMessage?.id ?? 'new'}`}
+              initialDraft={editingMessage?.text ?? chat.draft ?? ''}
+              replyTo={replyTo}
+              onCancelReply={() => setReplyTo(null)}
+              onDraft={(draft) => { if (!editingMessage) updateChat(chat.id, { draft: draft || undefined }) }}
+              onSend={(text) => {
+                if (editingMessage) {
+                  void editMessage(chat.id, editingMessage.id, text)
+                    .then(() => { setEditingMessage(null); setToast('Сообщение изменено') })
+                    .catch((error) => setToast(error instanceof Error ? error.message : 'Не удалось изменить сообщение'))
+                } else {
+                  sendMessage(chat.id, text, replyTo?.id)
+                  setReplyTo(null)
+                }
+              }}
+              onSendAttachment={(attachment) => {
+                sendAttachment(chat.id, attachment, replyTo?.id)
+                setReplyTo(null)
+              }}
+            />
+          </>
         )}
       </div>
 

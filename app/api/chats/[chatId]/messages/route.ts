@@ -143,11 +143,30 @@ export async function PATCH(request: Request, context: { params: Promise<{ chatI
   const { chatId } = await context.params
   try {
     if (!(await authorizedMember(chatId, session.user.id))) return Response.json({ error: 'Chat not found' }, { status: 404 })
-    const body = await request.json() as { messageId?: unknown; attachment?: unknown }
+    const body = await request.json() as { messageId?: unknown; attachment?: unknown; text?: unknown }
     const messageId = typeof body.messageId === 'string' ? body.messageId : ''
-    const attachment = validateAttachment(body.attachment, session.user.id)
-    if (!messageId || !attachment) return Response.json({ error: 'Недопустимое вложение' }, { status: 400 })
+    if (!messageId) return Response.json({ error: 'Не указано сообщение' }, { status: 400 })
 
+    if (typeof body.text === 'string') {
+      const text = body.text.trim()
+      if (!text || text.length > 4000) return Response.json({ error: 'Текст должен содержать от 1 до 4000 символов' }, { status: 400 })
+      const rows = await database()`
+        UPDATE messenger.messages
+        SET body = ${text}, edited_at = now()
+        WHERE id = ${messageId}::uuid AND chat_id = ${chatId}::uuid
+          AND author_id = ${session.user.id} AND deleted_at IS NULL AND attachment IS NULL
+        RETURNING id::text AS id, author_id AS "authorId", body AS text,
+          attachment AS attachment, created_at AS "createdAt",
+          to_char(created_at AT TIME ZONE 'UTC', 'HH24:MI') AS time,
+          reply_to_id::text AS "replyToId", true AS edited
+      `
+      if (!rows.length) return Response.json({ error: 'Редактировать можно только свои текстовые сообщения' }, { status: 404 })
+      await database()`UPDATE messenger.chats SET updated_at = now() WHERE id = ${chatId}::uuid`
+      return Response.json({ message: { ...rows[0], kind: 'text', status: 'sent' } })
+    }
+
+    const attachment = validateAttachment(body.attachment, session.user.id)
+    if (!attachment) return Response.json({ error: 'Недопустимое вложение' }, { status: 400 })
     const rows = await database()`
       UPDATE messenger.messages
       SET attachment = ${JSON.stringify(attachment)}::jsonb, body = ${attachment.name}
@@ -156,7 +175,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ chatI
       RETURNING id::text AS id, author_id AS "authorId", body AS text,
         attachment AS attachment, created_at AS "createdAt",
         to_char(created_at AT TIME ZONE 'UTC', 'HH24:MI') AS time,
-        reply_to_id::text AS "replyToId"
+        reply_to_id::text AS "replyToId", (edited_at IS NOT NULL) AS edited
     `
     if (!rows.length) return Response.json({ error: 'Можно повторно загрузить только своё сообщение' }, { status: 404 })
     await database()`UPDATE messenger.chats SET updated_at = now() WHERE id = ${chatId}::uuid`
