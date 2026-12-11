@@ -210,10 +210,9 @@ export function Composer({
         {text.trim() || pendingFile ? (
           <div className="relative shrink-0">
             {sendMenuOpen ? <>
-              <button type="button" aria-label="Закрыть меню отправки" className="fixed inset-0 z-20 cursor-default" onClick={() => setSendMenuOpen(false)} />
               <div role="menu" className="glass-strong glass-sheen absolute right-0 bottom-14 z-30 flex w-60 flex-col overflow-hidden rounded-3xl py-1 shadow-xl">
-                {!pendingFile ? <button type="button" role="menuitem" onClick={() => { setSendMenuOpen(false); onSchedule(text.trim()) }} className="flex items-center gap-3 px-4 py-3 text-left text-sm font-medium hover:bg-foreground/6"><SendHorizontal className="size-4.5 text-primary"/>Запланировать отправку</button> : null}
-                <button type="button" role="menuitem" disabled={uploading} onClick={() => { setSendMenuOpen(false); void submit(true) }} className="flex items-center gap-3 px-4 py-3 text-left text-sm font-medium hover:bg-foreground/6 disabled:opacity-50"><BellOff className="size-4.5 text-primary"/>Отправить без звука</button>
+                {!pendingFile ? <button type="button" role="menuitem" onClick={() => { longPressTriggered.current = false; setSendMenuOpen(false); onSchedule(text.trim()) }} className="flex items-center gap-3 px-4 py-3 text-left text-sm font-medium hover:bg-foreground/6"><SendHorizontal className="size-4.5 text-primary"/>Запланировать отправку</button> : null}
+                <button type="button" role="menuitem" disabled={uploading} onClick={() => { longPressTriggered.current = false; setSendMenuOpen(false); void submit(true) }} className="flex items-center gap-3 px-4 py-3 text-left text-sm font-medium hover:bg-foreground/6 disabled:opacity-50"><BellOff className="size-4.5 text-primary"/>Отправить без звука</button>
               </div>
             </> : null}
             <IconButton
