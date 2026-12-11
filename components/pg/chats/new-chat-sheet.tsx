@@ -43,8 +43,6 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose: () => 
   }
 
   async function createContainer() {
-    const isGroup = mode === 'group'
-    
     if (mode === 'channel' && !title.trim()) { setError('Укажите название канала'); return }
     setCreating(mode); setError('')
     try {
@@ -73,7 +71,12 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose: () => 
 
   const isPersonal = mode === 'personal'
   return (
-    <Sheet open={open} onClose={onClose} title="Новый чат">
+    <Sheet open={open} onClose={onClose} title="Новый чат" footer={mode !== 'personal' ? (
+      <button type="button" disabled={!!creating || (mode === 'channel' && !title.trim())} onClick={() => void createContainer()} className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-foreground shadow-lg shadow-primary/20 disabled:cursor-not-allowed disabled:opacity-40">
+        {mode === 'group' ? <Users className="size-4" /> : <RadioTower className="size-4" />}
+        {creating ? 'Создаём…' : mode === 'group' ? 'Создать группу · ' + selectedIds.length : 'Создать канал · ' + selectedIds.length + ' подписчиков'}
+      </button>
+    ) : null}>
       <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-foreground/5 p-1">
         <button type="button" onClick={() => changeMode('personal')} className={`rounded-xl px-2 py-2.5 text-xs font-semibold ${isPersonal ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'}`}>Личный чат</button>
         <button type="button" onClick={() => changeMode('group')} className={`rounded-xl px-2 py-2.5 text-xs font-semibold ${mode === 'group' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'}`}>Группа</button>
@@ -114,10 +117,7 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose: () => 
           })}
         </ul>
       ) : <div className="flex flex-col items-center gap-2 px-6 py-10 text-center"><UserRoundPlus className="size-8 text-muted-foreground"/><p className="text-sm font-medium">{query?'Пользователь не найден':'Пока нет других зарегистрированных пользователей'}</p><p className="text-xs text-muted-foreground">Новые участники появятся здесь после регистрации.</p></div>}
-      {mode !== 'personal' ? <button type="button" disabled={!!creating || ((mode==='group' || mode==='channel') && !title.trim())} onClick={()=>void createContainer()} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-foreground shadow-lg shadow-primary/20 disabled:opacity-40">
-        {mode==='group'?<Users className="size-4"/>:<RadioTower className="size-4"/>}
-        {creating ? 'Создаём…' : mode==='group' ? `Создать группу · ${selectedIds.length}` : `Создать канал · ${selectedIds.length} подписчиков`}
-      </button> : null}
+
     </Sheet>
   )
 }
