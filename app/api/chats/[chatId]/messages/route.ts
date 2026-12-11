@@ -127,9 +127,10 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
   const { chatId } = await context.params
   try {
     if (!(await authorizedMember(chatId, session.user.id))) return Response.json({ error: 'Chat not found' }, { status: 404 })
-    const blocked = await database()`SELECT 1 FROM messenger.chat_members other JOIN messenger.user_blocks b ON
-      (b.blocker_id=${session.user.id} AND b.blocked_id=other.user_id) OR (b.blocker_id=other.user_id AND b.blocked_id=${session.user.id})
-      WHERE other.chat_id=${chatId}::uuid AND other.user_id<>${session.user.id} LIMIT 1`
+    const blocked = await database()`SELECT 1 FROM messenger.chats c
+      JOIN messenger.chat_members other ON other.chat_id=c.id AND other.user_id<>${session.user.id}
+      JOIN messenger.user_blocks b ON (b.blocker_id=${session.user.id} AND b.blocked_id=other.user_id) OR (b.blocker_id=other.user_id AND b.blocked_id=${session.user.id})
+      WHERE c.id=${chatId}::uuid AND c.kind='personal' LIMIT 1`
     if (blocked.length) return Response.json({ error: 'Отправка недоступна: один из участников ограничил общение' }, { status: 403 })
     const body = await request.json() as { text?: unknown; replyToId?: unknown; attachment?: unknown; silent?: unknown }
     const text = typeof body.text === 'string' ? body.text.trim() : ''
