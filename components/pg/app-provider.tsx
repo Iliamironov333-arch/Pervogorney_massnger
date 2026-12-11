@@ -173,7 +173,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [fetchMessages, updateChat])
 
   const loadMessages = useCallback(async (chatId: string, topicId?: string | null) => {
-    if (activeChatRef.current === chatId) activeTopicRef.current = topicId
+    activeTopicRef.current = topicId
     await fetchMessages(chatId, topicId)
   }, [fetchMessages])
 
