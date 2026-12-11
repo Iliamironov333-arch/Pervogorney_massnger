@@ -42,11 +42,7 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
       const rows = await sql`SELECT id::text AS id, author_id AS "authorId", body AS text, created_at AS "createdAt"
         FROM messenger.messages WHERE chat_id=${chatId}::uuid AND deleted_at IS NULL
           AND (${topicParam === undefined} OR topic_id IS NOT DISTINCT FROM ${topicParam}::uuid)
-          AND body ILIKE ${'%' + q.replace(/[\\%_]/g, '\\const q = (url.searchParams.get('q') || '').trim().slice(0, 120)
-      if (q.length < 2) return Response.json({ messages: [] })
-      const rows = await sql`SELECT id::text AS id, author_id AS "authorId", body AS text, created_at AS "createdAt"
-        FROM messenger.messages WHERE chat_id=${chatId}::uuid AND deleted_at IS NULL
-          AND body ILIKE ${'%' + q.replace(/[\\%_]/g, '\\$&') + '%'}') + '%'}
+          AND body ILIKE ${'%' + q.replace(/[\\%_]/g, '\\$&') + '%'}
           AND NOT EXISTS (SELECT 1 FROM messenger.message_user_deletions d WHERE d.message_id=messenger.messages.id AND d.user_id=${data.user.id})
         ORDER BY created_at DESC LIMIT 50`
       return Response.json({ messages: rows })
