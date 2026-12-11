@@ -10,11 +10,11 @@ export async function GET(_request: Request, context: { params: Promise<{ chatId
   const { chatId } = await context.params
   try {
     const sql = db()
-    const access = await sql`SELECT c.id::text,c.kind,c.title,c.description,c.avatar_url,c.username,cm.role,cm.can_change_info,cm.can_invite
+    const access = await sql`SELECT c.id::text,c.kind,c.title,c.description,c.avatar_url,c.username,cm.role,cm.can_change_info,cm.can_invite,cm.can_manage_members
       FROM messenger.chats c JOIN messenger.chat_members cm ON cm.chat_id=c.id AND cm.user_id=${data.user.id}
       WHERE c.id=${chatId}::uuid AND c.kind IN ('group','channel') LIMIT 1`
     if (!access.length) return Response.json({ error: 'Группа или канал не найдены' }, { status: 404 })
-    const members = await sql`SELECT cm.user_id,cm.role,cm.can_change_info,cm.can_invite,cm.can_delete_messages,cm.can_pin_messages,cm.can_manage_members,cm.can_post,
+    const members = await sql`SELECT cm.user_id,cm.role,cm.can_change_info,cm.can_invite,cm.can_delete_messages,cm.can_pin_messages,cm.can_manage_members,cm.can_post,cm.can_announce,
       COALESCE(p.display_name,u.name,'Участник') AS name,p.avatar_url
       FROM messenger.chat_members cm JOIN neon_auth."user" u ON u.id::text=cm.user_id
       LEFT JOIN messenger.profiles p ON p.user_id=cm.user_id
@@ -49,9 +49,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ chatI
       const canPin = typeof body.canPinMessages === 'boolean' ? body.canPinMessages : null
       const canManage = typeof body.canManageMembers === 'boolean' ? body.canManageMembers : null
       const canPost = typeof body.canPost === 'boolean' ? body.canPost : null
+      const canAnnounce = typeof body.canAnnounce === 'boolean' ? body.canAnnounce : null
       await sql`UPDATE messenger.chat_members SET can_change_info=COALESCE(${canChange},can_change_info),can_invite=COALESCE(${canInvite},can_invite),
         can_delete_messages=COALESCE(${canDelete},can_delete_messages),can_pin_messages=COALESCE(${canPin},can_pin_messages),
-        can_manage_members=COALESCE(${canManage},can_manage_members),can_post=COALESCE(${canPost},can_post)
+        can_manage_members=COALESCE(${canManage},can_manage_members),can_post=COALESCE(${canPost},can_post),can_announce=COALESCE(${canAnnounce},can_announce)
         WHERE chat_id=${chatId}::uuid AND user_id=${body.memberId}`
       return Response.json({ ok: true })
     }
