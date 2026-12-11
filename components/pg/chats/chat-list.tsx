@@ -220,6 +220,7 @@ export function ChatList() {
                     active={chat.id === activeChatId}
                     online={chat.personId ? people[chat.personId]?.online : false}
                     onOpen={() => openChat(chat.id)}
+                    onLongPress={() => { setActionError(''); setActionChat(chat) }}
                   />
                 </li>
               ))}
