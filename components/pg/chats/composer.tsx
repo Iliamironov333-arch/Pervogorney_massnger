@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Mic, Paperclip, Reply, SendHorizontal, Square, X } from 'lucide-react'
+import { BellOff, Camera, FileUp, ImagePlus, ListPlus, Mic, Paperclip, Reply, SendHorizontal, Square, X } from 'lucide-react'
 import { people } from '@/lib/pg/data'
 import type { Message, MessageAttachment } from '@/lib/pg/types'
 import { IconButton } from '../ui'
@@ -14,13 +14,19 @@ export function Composer({
   onCancelReply,
   onSend,
   onSendAttachment,
+  onSendSilent,
+  onSchedule,
+  onPoll,
   onDraft,
 }: {
   initialDraft: string
   replyTo: Message | null
   onCancelReply: () => void
   onSend: (text: string) => void
-  onSendAttachment: (attachment: MessageAttachment, caption: string) => void
+  onSendAttachment: (attachment: MessageAttachment, caption: string, silent?: boolean) => void
+  onSendSilent: (text: string, attachment?: MessageAttachment) => void
+  onSchedule: (text: string) => void
+  onPoll: () => void
   onDraft: (text: string) => void
 }) {
   const [text, setText] = useState(initialDraft)
@@ -30,12 +36,18 @@ export function Composer({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [recording, setRecording] = useState(false)
   const [recordingSeconds, setRecordingSeconds] = useState(0)
+  const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false)
+  const [sendMenuOpen, setSendMenuOpen] = useState(false)
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const longPressTriggered = useRef(false)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const chunksRef = useRef<Blob[]>([])
   const recordingStartedAt = useRef(0)
   const ref = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const photoRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
 
   const resize = () => {
     const el = ref.current
@@ -44,20 +56,25 @@ export function Composer({
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`
   }
 
-  const submit = async () => {
+  const submit = async (silent = false) => {
     const value = text.trim()
     if (pendingFile) {
       setUploading(true); setUploadError(null)
-      try { const attachment = await uploadCloudinaryAttachment(pendingFile); onSendAttachment(attachment, value); setPendingFile(null); if (previewUrl) URL.revokeObjectURL(previewUrl); setPreviewUrl(null); setText(''); if (fileRef.current) fileRef.current.value = ''; requestAnimationFrame(resize) }
+      try { const attachment = await uploadCloudinaryAttachment(pendingFile); onSendAttachment(attachment, value, silent); setPendingFile(null); if (previewUrl) URL.revokeObjectURL(previewUrl); setPreviewUrl(null); setText(''); if (fileRef.current) fileRef.current.value = ''; requestAnimationFrame(resize) }
       catch (error) { setUploadError(error instanceof Error ? error.message : 'Не удалось загрузить файл') }
       finally { setUploading(false) }
       return
     }
     if (!value) return
-    onSend(value); setText(''); requestAnimationFrame(resize)
+    if (silent) onSendSilent(value)
+    else onSend(value)
+    setText(''); requestAnimationFrame(resize)
   }
 
+  const clearLongPress = () => { if (longPressTimer.current) clearTimeout(longPressTimer.current); longPressTimer.current = null }
+
   const chooseFile = (file: File) => {
+    setAttachmentMenuOpen(false)
     setUploadError(null)
     if (previewUrl) URL.revokeObjectURL(previewUrl)
     setPendingFile(file)
@@ -146,28 +163,28 @@ export function Composer({
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          submit()
+          void submit()
         }}
         className="flex items-end gap-1 p-1.5"
       >
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*,video/*,audio/*"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.currentTarget.files?.[0]
-            if (file) chooseFile(file)
-          }}
-        />
-        <IconButton
-          label="Прикрепить фото, аудио или видео"
-          type="button"
-          disabled={uploading}
-          onClick={() => fileRef.current?.click()}
-        >
-          <Paperclip className="size-5" />
-        </IconButton>
+        <input ref={fileRef} type="file" className="hidden" onChange={(e) => { const file=e.currentTarget.files?.[0]; if(file) chooseFile(file) }} />
+        <input ref={photoRef} type="file" accept="image/*,video/*" className="hidden" onChange={(e) => { const file=e.currentTarget.files?.[0]; if(file) chooseFile(file) }} />
+        <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const file=e.currentTarget.files?.[0]; if(file) chooseFile(file) }} />
+        <div className="relative shrink-0">
+          <IconButton label="Вложения" type="button" disabled={uploading} aria-expanded={attachmentMenuOpen} onClick={() => setAttachmentMenuOpen((open) => !open)}>
+            <Paperclip className="size-5" />
+          </IconButton>
+          {attachmentMenuOpen ? <>
+            <button type="button" aria-label="Закрыть меню вложений" className="fixed inset-0 z-20 cursor-default" onClick={() => setAttachmentMenuOpen(false)} />
+            <div role="menu" className="glass-strong glass-sheen absolute bottom-14 left-0 z-30 flex w-56 flex-col overflow-hidden rounded-3xl py-1 shadow-xl">
+              <button type="button" role="menuitem" onClick={() => photoRef.current?.click()} className="flex items-center gap-3 px-4 py-3 text-left text-sm font-medium hover:bg-foreground/6"><ImagePlus className="size-4.5 text-primary"/>Прикрепить фото или видео</button>
+              <button type="button" role="menuitem" onClick={() => cameraRef.current?.click()} className="flex items-center gap-3 px-4 py-3 text-left text-sm font-medium hover:bg-foreground/6"><Camera className="size-4.5 text-primary"/>Сфотографировать</button>
+              <button type="button" role="menuitem" onClick={() => fileRef.current?.click()} className="flex items-center gap-3 px-4 py-3 text-left text-sm font-medium hover:bg-foreground/6"><FileUp className="size-4.5 text-primary"/>Прикрепить файл</button>
+              <div className="mx-3 border-t border-border/70"/>
+              <button type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); onPoll() }} className="flex items-center gap-3 px-4 py-3 text-left text-sm font-medium hover:bg-foreground/6"><ListPlus className="size-4.5 text-primary"/>Создать опрос</button>
+            </div>
+          </> : null}
+        </div>
         <label htmlFor="composer" className="sr-only">
           Сообщение
         </label>
@@ -191,13 +208,38 @@ export function Composer({
           className="no-scrollbar max-h-40 min-h-10 flex-1 resize-none bg-transparent px-1 py-2 text-base leading-6 outline-none placeholder:text-muted-foreground"
         />
         {text.trim() || pendingFile ? (
-          <IconButton
-            type="submit"
-            label="Отправить"
-            className="animate-pop bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground hover:brightness-110"
-          >
-            <SendHorizontal className="size-5" />
-          </IconButton>
+          <div className="relative shrink-0">
+            {sendMenuOpen ? <>
+              <button type="button" aria-label="Закрыть меню отправки" className="fixed inset-0 z-20 cursor-default" onClick={() => setSendMenuOpen(false)} />
+              <div role="menu" className="glass-strong glass-sheen absolute right-0 bottom-14 z-30 flex w-60 flex-col overflow-hidden rounded-3xl py-1 shadow-xl">
+                {!pendingFile ? <button type="button" role="menuitem" onClick={() => { setSendMenuOpen(false); onSchedule(text.trim()) }} className="flex items-center gap-3 px-4 py-3 text-left text-sm font-medium hover:bg-foreground/6"><SendHorizontal className="size-4.5 text-primary"/>Запланировать отправку</button> : null}
+                <button type="button" role="menuitem" disabled={uploading} onClick={() => { setSendMenuOpen(false); void submit(true) }} className="flex items-center gap-3 px-4 py-3 text-left text-sm font-medium hover:bg-foreground/6 disabled:opacity-50"><BellOff className="size-4.5 text-primary"/>Отправить без звука</button>
+              </div>
+            </> : null}
+            <IconButton
+              type="button"
+              label="Отправить · удерживайте для дополнительных действий"
+              disabled={uploading}
+              onPointerDown={(event) => {
+                if (event.pointerType === 'mouse' && event.button !== 0) return
+                longPressTriggered.current = false
+                clearLongPress()
+                longPressTimer.current = setTimeout(() => { longPressTriggered.current = true; setSendMenuOpen(true) }, 520)
+              }}
+              onPointerUp={clearLongPress}
+              onPointerLeave={clearLongPress}
+              onPointerCancel={clearLongPress}
+              onContextMenu={(event) => { event.preventDefault(); clearLongPress(); longPressTriggered.current = true; setSendMenuOpen(true) }}
+              onClick={() => {
+                if (longPressTriggered.current) { longPressTriggered.current = false; return }
+                setSendMenuOpen(false)
+                void submit()
+              }}
+              className="animate-pop bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground hover:brightness-110"
+            >
+              <SendHorizontal className="size-5" />
+            </IconButton>
+          </div>
         ) : (
           <IconButton
             label={recording ? 'Остановить и отправить голосовое' : 'Записать голосовое сообщение'}
