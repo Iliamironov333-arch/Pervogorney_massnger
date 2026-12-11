@@ -23,7 +23,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [method, setMethod] = useState<AuthMethod | null>(null)
   const [passwordMode, setPasswordMode] = useState<PasswordMode>('sign-in')
   const [name, setName] = useState('')
-  const [login, setLogin] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [repeatPassword, setRepeatPassword] = useState('')
@@ -52,11 +51,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
     setError('')
     setNotice('')
 
-    if (passwordMode === 'sign-up' && !/^[a-zA-Z0-9._-]{3,32}$/.test(login.trim())) {
-      setError('Логин должен содержать от 3 до 32 символов: латинские буквы, цифры, точку, дефис или подчёркивание.')
-      return
-    }
-
     if (passwordMode === 'sign-up' && password !== repeatPassword) {
       setError('Пароли не совпадают. Проверьте оба поля.')
       return
@@ -65,19 +59,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
     setBusy(true)
     try {
       if (passwordMode === 'sign-up') {
-        const accountEmail = `${login.trim().toLowerCase()}@accounts.pervogorny.invalid`
+        const accountEmail = email.trim() || `${crypto.randomUUID()}@accounts.pervogorny.invalid`
         await authClient.signUp.email({
           name: name.trim(),
           email: accountEmail,
           password,
         })
       } else {
-        const identifier = email.trim()
-        const accountEmail = identifier.includes('@')
-          ? identifier
-          : `${identifier.toLowerCase()}@accounts.pervogorny.invalid`
         await authClient.signIn.email({
-          email: accountEmail,
+          email: email.trim(),
           password,
         })
       }
@@ -167,7 +157,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               {method === null
                 ? 'Выберите удобный способ входа в мессенджер «Первогорный»'
                 : method === 'password'
-                  ? 'Вход по логину и паролю. Электронная почта не нужна.'
+                  ? 'Вход по электронной почте и паролю.'
                   : codeSent
                     ? `Введите код, отправленный на ${email.trim()}`
                     : 'Получите одноразовый код на электронную почту'}
@@ -183,7 +173,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold">Войти по паролю</span>
-                <span className="mt-1 block text-xs text-muted-foreground">Логин и пароль — без электронной почты</span>
+                <span className="mt-1 block text-xs text-muted-foreground">Электронная почта и пароль</span>
               </span>
               <ArrowRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-primary" />
             </button>
@@ -223,17 +213,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
                       <input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ваше имя" autoComplete="name" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
                     </label>
                   )}
-                  {passwordMode === 'sign-up' ? (
-                    <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
-                      <UserRound className="size-4.5 text-muted-foreground" />
-                      <input required minLength={3} maxLength={32} pattern="[a-zA-Z0-9._-]{3,32}" value={login} onChange={(e) => setLogin(e.target.value)} placeholder="Логин (3–32 символа)" autoComplete="username" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
-                    </label>
-                  ) : (
-                    <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
-                      <Mail className="size-4.5 text-muted-foreground" />
-                      <input required type="text" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Логин или электронная почта" autoComplete="username" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
-                    </label>
-                  )}
+                  <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
+                    <Mail className="size-4.5 text-muted-foreground" />
+                    <input type="email" required={passwordMode === 'sign-in'} value={email} onChange={(e) => setEmail(e.target.value)} placeholder={passwordMode === 'sign-up' ? 'Электронная почта (необязательно)' : 'Электронная почта'} autoComplete="email" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                  </label>
                   <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
                     <LockKeyhole className="size-4.5 text-muted-foreground" />
                     <input required minLength={8} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Пароль (не менее 8 символов)" autoComplete={passwordMode === 'sign-in' ? 'current-password' : 'new-password'} className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
