@@ -6,7 +6,7 @@ const db = () => neon(process.env.DATABASE_URL!)
 const validId = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
 
 async function member(chatId: string, userId: string) {
-  return db()`SELECT role FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${userId} LIMIT 1`
+  return db()`SELECT role,can_invite FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${userId} LIMIT 1`
 }
 
 export async function GET(request: Request, context: { params: Promise<{ chatId: string }> }) {
@@ -156,7 +156,7 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
     }
 
     if (action === 'invite') {
-      if (!['owner','admin'].includes(String(access[0].role))) return Response.json({ error: 'Создавать ссылки приглашения могут администраторы' }, { status: 403 })
+      if (!['owner','admin'].includes(String(access[0].role)) && access[0].can_invite !== true) return Response.json({ error: 'Нет права создавать ссылки приглашения' }, { status: 403 })
       const token = crypto.randomUUID().replace(/-/g,'')
       const maxUses = Number.isInteger(body.maxUses) && Number(body.maxUses)>0 ? Math.min(500,Number(body.maxUses)) : null
       const expiresIn = Number(body.expiresInSeconds)
