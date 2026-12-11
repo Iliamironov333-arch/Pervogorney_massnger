@@ -236,7 +236,7 @@ export function ChatList() {
           <button type="button" aria-label="Закрыть меню чата" className="fixed inset-0 z-[69] cursor-default" onClick={() => setActionChat(null)} />
           <section
             role="menu"
-            aria-label={\`Действия: \${actionChat.title}\`}
+            aria-label={`Действия: ${actionChat.title}`}
             style={{ position: 'fixed', top: actionPosition.top, left: actionPosition.left, width: 264 }}
             className="pg-menu-enter glass-strong glass-sheen z-[70] flex flex-col overflow-hidden rounded-3xl border border-glass-border py-1 shadow-2xl"
           >
@@ -258,7 +258,7 @@ export function ChatList() {
         <div className="pg-backdrop-enter fixed inset-0 z-[80] flex items-center justify-center bg-black/35 p-4 backdrop-blur-sm" onClick={() => { setActionChat(null); setDeleteStep(0) }}>
           <section role="dialog" aria-modal="true" aria-label="Подтверждение удаления чата" className="pg-dialog-enter glass-strong glass-sheen w-full max-w-md rounded-3xl p-4 shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between"><div><h2 className="font-display font-bold">Удаление чата</h2><p className="text-xs text-muted-foreground">Подтверждение {deleteStep} из 3</p></div><button type="button" aria-label="Закрыть" onClick={() => { setActionChat(null); setDeleteStep(0) }} className="rounded-full p-2 hover:bg-foreground/8"><X className="size-4" /></button></div>
-            <p className="rounded-2xl bg-foreground/5 p-4 text-sm leading-relaxed">{deleteStep === 1 ? \`Вы собираетесь удалить «\${actionChat.title}» из своего списка чатов. Продолжить?\` : deleteStep === 2 ? 'Переписка исчезнет из вашего списка. У остальных участников она останется.' : 'Это последнее подтверждение. Продолжить удаление?'}</p>
+            <p className="rounded-2xl bg-foreground/5 p-4 text-sm leading-relaxed">{deleteStep === 1 ? `Вы собираетесь удалить «${actionChat.title}» из своего списка чатов. Продолжить?` : deleteStep === 2 ? 'Переписка исчезнет из вашего списка. У остальных участников она останется.' : 'Это последнее подтверждение. Продолжить удаление?'}</p>
             {actionError ? <p role="alert" className="mt-2 text-sm text-destructive">{actionError}</p> : null}
             <div className="mt-3 flex gap-2"><button type="button" onClick={() => { setDeleteStep(0); setActionError('') }} className="h-11 flex-1 rounded-full bg-foreground/8 text-sm font-semibold">Отмена</button><button type="button" onClick={() => deleteStep < 3 ? setDeleteStep((step) => step + 1) : void confirmDelete()} className="h-11 flex-1 rounded-full bg-destructive text-sm font-semibold text-white">{deleteStep < 3 ? 'Подтвердить и продолжить' : 'Да, удалить чат'}</button></div>
           </section>
