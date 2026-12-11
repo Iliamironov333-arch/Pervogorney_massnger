@@ -16,9 +16,24 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
   try {
     const access = await member(chatId, data.user.id)
     if (!access.length) return Response.json({ error: 'Чат не найден' }, { status: 404 })
+    const sql = db()
+    await sql`WITH due AS (
+        UPDATE messenger.scheduled_messages
+        SET sent_message_id=gen_random_uuid()
+        WHERE id IN (SELECT id FROM messenger.scheduled_messages WHERE chat_id=${chatId}::uuid AND sent_message_id IS NULL AND send_at<=now() ORDER BY send_at FOR UPDATE SKIP LOCKED LIMIT 20)
+        RETURNING sent_message_id,chat_id,author_id,body,attachment,reply_to_id,silent
+      ), inserted AS (
+        INSERT INTO messenger.messages(id,chat_id,author_id,body,attachment,reply_to_id,silent)
+        SELECT sent_message_id,chat_id,author_id,body,attachment,reply_to_id,silent FROM due
+        RETURNING id
+      ) SELECT count(*)::int AS delivered FROM inserted`
+    const settings = await sql`SELECT auto_delete_seconds FROM messenger.chat_settings WHERE chat_id=${chatId}::uuid AND user_id=${data.user.id} LIMIT 1`
+    const ttl = Number(settings[0]?.auto_delete_seconds || 0)
+    if (ttl > 0) await sql`INSERT INTO messenger.message_user_deletions(message_id,user_id)
+      SELECT id,${data.user.id} FROM messenger.messages WHERE chat_id=${chatId}::uuid AND deleted_at IS NULL
+      AND created_at < now() - (${ttl} * interval '1 second') ON CONFLICT DO NOTHING`
     const url = new URL(request.url)
     const action = url.searchParams.get('action') || 'search'
-    const sql = db()
     if (action === 'search') {
       const q = (url.searchParams.get('q') || '').trim().slice(0, 120)
       if (q.length < 2) return Response.json({ messages: [] })
@@ -94,6 +109,16 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
         VALUES (${body.targetChatId}::uuid,${data.user.id},${original[0].body},${original[0].attachment ? JSON.stringify(original[0].attachment) : null}::jsonb,${original[0].author_id},${body.silent === true})
         RETURNING id::text AS id,body AS text,created_at AS "createdAt"`
       return Response.json({ ok: true, message: rows[0] }, { status: 201 })
+    }
+
+    if (action === 'schedule') {
+      const text = typeof body.text === 'string' ? body.text.trim().slice(0,4000) : ''
+      const sendAt = typeof body.sendAt === 'string' ? new Date(body.sendAt) : null
+      if (!text || !sendAt || !Number.isFinite(sendAt.getTime()) || sendAt.getTime() < Date.now()+60000 || sendAt.getTime() > Date.now()+365*86400000) return Response.json({ error: 'Укажите текст и время отправки минимум через минуту и не позднее года' }, { status: 400 })
+      const rows = await sql`INSERT INTO messenger.scheduled_messages(chat_id,author_id,body,send_at,silent)
+        VALUES (${chatId}::uuid,${data.user.id},${text},${sendAt.toISOString()},${body.silent === true})
+        RETURNING id::text AS id,send_at AS "sendAt",silent`
+      return Response.json({ scheduled: rows[0] }, { status: 201 })
     }
 
     if (action === 'autoDelete') {
