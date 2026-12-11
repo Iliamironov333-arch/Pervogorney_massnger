@@ -269,9 +269,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setMessages((prev) => ({ ...prev, [chatId]: (prev[chatId] ?? []).filter((message) => !ids.includes(message.id)) }))
   }, [])
 
-  const togglePin = useCallback((chatId: string, id: string) => {
-    setMessages((prev) => ({ ...prev, [chatId]: (prev[chatId] ?? []).map((m) => m.id === id ? { ...m, pinned: !m.pinned } : m) }))
-  }, [])
+  const togglePin = useCallback(async (chatId: string, id: string) => {
+    const current = messages[chatId]?.find((message) => message.id === id)
+    const action = current?.pinned ? 'unpin' : 'pin'
+    const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}/features`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, messageId: id }),
+    })
+    const data = await response.json()
+    if (!response.ok) throw new Error(data.error || 'Не удалось изменить закрепление')
+    setMessages((prev) => ({ ...prev, [chatId]: (prev[chatId] ?? []).map((m) => m.id === id ? { ...m, pinned: action === 'pin' } : m) }))
+  }, [messages])
 
   const toggleReaction = useCallback(async (chatId: string, id: string, emoji: string) => {
     const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}/reactions`, {
