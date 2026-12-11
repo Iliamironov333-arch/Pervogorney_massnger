@@ -148,6 +148,7 @@ export function Conversation({ chat }: { chat: Chat }) {
 
   useEffect(() => {
     if (chat.kind !== 'group' && chat.kind !== 'channel') { setTopics([]); setTopicId(null); return }
+    setTopics([]); setTopicId(null)
     let alive = true
     fetch(`/api/chats/${encodeURIComponent(chat.id)}/features?action=topics`, { cache: 'no-store' })
       .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Не удалось загрузить темы'); return data.topics as Array<{id:string;title:string}> })
@@ -273,7 +274,7 @@ export function Conversation({ chat }: { chat: Chat }) {
 
   const createAnnouncement = async () => {
     try {
-      const response=await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'announcement',text:announcementText})})
+      const response=await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'announcement',text:announcementText,topicId})})
       const data=await response.json()
       if(!response.ok)throw new Error(data.error||'Не удалось опубликовать объявление')
       setAnnouncementOpen(false);setAnnouncementText('');setToast('Объявление опубликовано');openChat(chat.id)
@@ -283,7 +284,7 @@ export function Conversation({ chat }: { chat: Chat }) {
   const createPoll = async () => {
     const options = pollOptionsText.split(/\n/).map((value) => value.trim()).filter(Boolean)
     try {
-      const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'poll', question: pollQuestion, options, multipleAnswers: pollMultiple, isQuiz: pollQuiz, anonymous: pollAnonymous, correctOptionIndex: pollQuiz ? pollCorrectIndex : null }) })
+      const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'poll', question: pollQuestion, options, multipleAnswers: pollMultiple, isQuiz: pollQuiz, anonymous: pollAnonymous, correctOptionIndex: pollQuiz ? pollCorrectIndex : null, topicId }) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Не удалось создать опрос')
       setPollOpen(false); setPollQuestion(''); setPollMultiple(false); setPollQuiz(false); setPollAnonymous(true); setPollCorrectIndex(0); setToast('Опрос опубликован'); openChat(chat.id)
