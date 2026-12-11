@@ -92,8 +92,8 @@ export function ChatList() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="z-10 flex flex-col gap-3 px-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-2">
-        <div className="glass-strong glass-sheen flex h-14 items-center gap-1 rounded-full pr-1.5 pl-4">
+      <header className="z-10 flex flex-col gap-2.5 px-2.5 pt-[max(env(safe-area-inset-top),0.65rem)] pb-2 sm:gap-3 sm:px-3 sm:pt-[max(env(safe-area-inset-top),0.75rem)]">
+        <div className="glass-strong glass-sheen flex h-13 min-w-0 items-center gap-1 rounded-full pr-1.5 pl-3 sm:h-14 sm:pl-4">
           {searching ? (
             <>
               <Search aria-hidden className="size-5 shrink-0 text-muted-foreground" />
@@ -127,10 +127,9 @@ export function ChatList() {
             </>
           ) : (
             <>
-              <h1 className="flex-1">
-                <BrandMark className="md:hidden [&>span:last-child]:hidden" />
-                <span className="font-display text-lg font-bold md:hidden">Чаты</span>
-                <span className="font-display hidden text-lg font-bold md:inline">Чаты</span>
+              <h1 className="flex min-w-0 flex-1 items-center gap-2">
+                <BrandMark className="hidden shrink-0 sm:flex md:hidden [&>span:last-child]:hidden" />
+                <span className="font-display truncate text-lg font-bold">Чаты</span>
               </h1>
               <IconButton label="Поиск" onClick={() => setSearching(true)}>
                 <Search className="size-5" />
@@ -185,7 +184,7 @@ export function ChatList() {
         ) : null}
       </header>
 
-      <div className="no-scrollbar flex-1 overflow-y-auto px-3 pb-32 lg:pb-6">
+      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-2.5 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:px-3 lg:pb-6">
         
 
         <div className="glass glass-sheen overflow-hidden rounded-3xl">
