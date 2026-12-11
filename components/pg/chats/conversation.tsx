@@ -289,7 +289,7 @@ export function Conversation({ chat }: { chat: Chat }) {
                   <button type="button" tabIndex={-1} aria-label="Закрыть меню" className="fixed inset-0 z-10 cursor-default" onClick={() => setChatMenu(false)} />
                   <div role="menu" className="glass-strong animate-in fade-in zoom-in-95 absolute top-12 right-0 z-20 flex w-56 flex-col overflow-hidden rounded-3xl py-1 duration-200">
                     {[
-                      { icon: UserRound, label: 'Открыть профиль', run: () => setProfileOpen(true) },
+                      ...(chat.kind === 'personal' ? [{ icon: UserRound, label: 'Открыть профиль', run: () => setProfileOpen(true) }] : [{ icon: Users, label: 'Профиль группы', run: () => setGroupProfileOpen(true) }]),
                       { icon: Pin, label: chat.pinned ? 'Открепить чат' : 'Закрепить чат', run: () => void saveChatPreference({ pinned: !chat.pinned }) },
                       { icon: chat.muted ? Bell : BellOff, label: chat.muted ? 'Включить звук' : 'Без звука', run: () => void saveChatPreference({ muted: !chat.muted }) },
                       {
@@ -299,6 +299,7 @@ export function Conversation({ chat }: { chat: Chat }) {
                           void saveChatPreference({ archived: !chat.archived })
                         },
                       },
+                      { icon: Trash2, label: 'Очистить историю', run: () => { if (list.length) { setDeleteForEveryone(false); setDeleteError(''); setDeleteRequest({ ids: list.map((message) => message.id), allowEveryone: false }) } } },
                       ...(chat.kind === 'personal' ? [{ icon: Flag, label: 'Пожаловаться', run: () => { setReportOpen(true); setChatMenu(false) } }] : []),
                     ].map(({ icon: Icon, label, run }) => (
                       <button
