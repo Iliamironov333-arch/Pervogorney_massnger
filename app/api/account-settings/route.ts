@@ -21,13 +21,13 @@ export async function PATCH(request:Request){
   const hasChatFolders=Object.prototype.hasOwnProperty.call(body,'chatFolders')
   const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
   if(hasChatFolders&&!Array.isArray(body.chatFolders))return Response.json({error:'Некорректный список папок'},{status:400})
-  const chatFolders=hasChatFolders?(body.chatFolders as unknown[]).slice(0,10).map((item:any)=>({
+  const chatFolders=hasChatFolders?(body.chatFolders as unknown[]).slice(0,100).map((item:any)=>({
     id:typeof item?.id==='string'&&uuidPattern.test(item.id)?item.id:'',
     title:typeof item?.title==='string'?item.title.trim().slice(0,24):'',
-    chatIds:Array.isArray(item?.chatIds)?Array.from(new Set(item.chatIds.filter((id:any)=>typeof id==='string'&&uuidPattern.test(id)))).slice(0,100):[]
+    chatIds:Array.isArray(item?.chatIds)?Array.from(new Set(item.chatIds.filter((id:any)=>typeof id==='string'&&uuidPattern.test(id)))).slice(0,1000):[]
   })):undefined
   if(hasChatFolders&&chatFolders!.some((folder:any)=>!folder.id||folder.title.length<2))return Response.json({error:'У каждой папки должно быть название от 2 символов'},{status:400})
-  if(hasChatFolders&&((body.chatFolders as unknown[]).length>10))return Response.json({error:'Можно создать не более 10 папок'},{status:400})
+  if(hasChatFolders&&((body.chatFolders as unknown[]).length>100))return Response.json({error:'Можно создать не более 100 папок'},{status:400})
   const rows=await db()`INSERT INTO messenger.account_settings(user_id,notifications,storage,language,chat_folders)
    VALUES(${data.user.id},${JSON.stringify(notifications)}::jsonb,${JSON.stringify(storage)}::jsonb,COALESCE(${language??null},'ru'),${JSON.stringify(chatFolders??[])}::jsonb)
    ON CONFLICT(user_id) DO UPDATE SET
