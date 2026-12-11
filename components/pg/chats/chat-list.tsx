@@ -28,6 +28,7 @@ export function ChatList() {
   const [showArchive, setShowArchive] = useState(false)
   const [newChatOpen, setNewChatOpen] = useState(false)
   const [actionChat, setActionChat] = useState<Chat | null>(null)
+  const [actionPosition, setActionPosition] = useState({ top: 100, left: 12 })
   const [deleteStep, setDeleteStep] = useState(0)
   const [actionError, setActionError] = useState('')
 
@@ -221,7 +222,7 @@ export function ChatList() {
                     active={chat.id === activeChatId}
                     online={chat.personId ? people[chat.personId]?.online : false}
                     onOpen={() => openChat(chat.id)}
-                    onLongPress={() => { setActionError(''); setActionChat(chat) }}
+                    onLongPress={(rect) => { setActionError(''); setActionChat(chat); const menuHeight = 310; setActionPosition({ top: Math.max(12, Math.min(window.innerHeight - menuHeight - 12, rect.bottom + 8)), left: Math.max(12, Math.min(window.innerWidth - 276, rect.left + 12)) }) }}
                   />
                 </li>
               ))}
@@ -230,61 +231,36 @@ export function ChatList() {
         </div>
       </div>
 
-      {actionChat ? (
-        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/35 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => { setActionChat(null); setDeleteStep(0) }}>
+      {actionChat && deleteStep === 0 ? (
+        <>
+          <button type="button" aria-label="Закрыть меню чата" className="fixed inset-0 z-[69] cursor-default" onClick={() => setActionChat(null)} />
           <section
-            role="dialog"
-            aria-modal="true"
-            aria-label={deleteStep ? 'Подтверждение удаления чата' : `Действия: ${actionChat.title}`}
-            className="glass-strong glass-sheen w-full max-w-md rounded-t-[2rem] p-4 pb-[max(env(safe-area-inset-bottom),1rem)] shadow-2xl sm:rounded-[2rem]"
-            onClick={(event) => event.stopPropagation()}
+            role="menu"
+            aria-label={\`Действия: \${actionChat.title}\`}
+            style={{ position: 'fixed', top: actionPosition.top, left: actionPosition.left, width: 264 }}
+            className="pg-menu-enter glass-strong glass-sheen z-[70] flex flex-col overflow-hidden rounded-3xl border border-glass-border py-1 shadow-2xl"
           >
-            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-foreground/20 sm:hidden" />
-            <div className="mb-3 flex items-center gap-3 px-1">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-display text-base font-bold">{deleteStep ? 'Удаление чата' : actionChat.title}</span>
-                <span className="block text-xs text-muted-foreground">{deleteStep ? `Подтверждение ${deleteStep} из 3` : 'Управление перепиской'}</span>
-              </span>
-              <button type="button" aria-label="Закрыть" onClick={() => { setActionChat(null); setDeleteStep(0) }} className="flex size-9 items-center justify-center rounded-full bg-foreground/7"><X className="size-4" /></button>
+            <div className="border-b border-border/70 px-4 py-2">
+              <p className="truncate text-sm font-bold">{actionChat.title}</p>
+              <p className="text-[11px] text-muted-foreground">Управление перепиской</p>
             </div>
-            {deleteStep === 0 ? (
-              <div className="grid gap-1">
-                <button type="button" onClick={() => void savePreference({ pinned: !actionChat.pinned })} className="flex min-h-12 items-center gap-3 rounded-2xl px-3 text-left text-sm font-medium hover:bg-foreground/6">
-                  <Pin className="size-4.5" />{actionChat.pinned ? 'Открепить чат' : 'Закрепить вверху'}
-                </button>
-                <button type="button" onClick={() => void savePreference({ archived: !actionChat.archived })} className="flex min-h-12 items-center gap-3 rounded-2xl px-3 text-left text-sm font-medium hover:bg-foreground/6">
-                  <Archive className="size-4.5" />{actionChat.archived ? 'Вернуть из архива' : 'Переместить в архив'}
-                </button>
-                <button type="button" onClick={() => void savePreference({ muted: !actionChat.muted })} className="flex min-h-12 items-center gap-3 rounded-2xl px-3 text-left text-sm font-medium hover:bg-foreground/6">
-                  {actionChat.muted ? <Bell className="size-4.5" /> : <BellOff className="size-4.5" />}{actionChat.muted ? 'Включить уведомления' : 'Отключить уведомления'}
-                </button>
-                <button type="button" onClick={() => void savePreference({ unread: actionChat.unread === 0 })} className="flex min-h-12 items-center gap-3 rounded-2xl px-3 text-left text-sm font-medium hover:bg-foreground/6">
-                  <Check className="size-4.5" />{actionChat.unread > 0 ? 'Отметить прочитанным' : 'Отметить непрочитанным'}
-                </button>
-                <div className="my-1 border-t border-border/70" />
-                <button type="button" onClick={() => setDeleteStep(1)} className="flex min-h-12 items-center gap-3 rounded-2xl px-3 text-left text-sm font-semibold text-destructive hover:bg-destructive/8">
-                  <Trash2 className="size-4.5" />Удалить чат…
-                </button>
-              </div>
-            ) : (
-              <div className="grid gap-3">
-                <p className="rounded-2xl bg-foreground/5 p-4 text-sm leading-relaxed">
-                  {deleteStep === 1
-                    ? `Вы собираетесь удалить «${actionChat.title}» из своего списка чатов. Продолжить?`
-                    : deleteStep === 2
-                      ? 'После удаления переписка исчезнет из вашего списка. Для групп и каналов это означает выход из них; у остальных участников переписка останется.'
-                      : 'Это последнее подтверждение. Вернуть чат в список автоматически не получится.'}
-                </p>
-                {actionError ? <p role="alert" className="text-sm text-destructive">{actionError}</p> : null}
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => { setDeleteStep(0); setActionError('') }} className="h-11 flex-1 rounded-full bg-foreground/8 text-sm font-semibold">Отмена</button>
-                  <button type="button" onClick={() => deleteStep < 3 ? setDeleteStep((step) => step + 1) : void confirmDelete()} className="h-11 flex-1 rounded-full bg-destructive text-sm font-semibold text-white">
-                    {deleteStep < 3 ? 'Подтвердить и продолжить' : 'Да, удалить чат'}
-                  </button>
-                </div>
-              </div>
-            )}
-            {actionError && deleteStep === 0 ? <p role="alert" className="mt-2 px-2 text-sm text-destructive">{actionError}</p> : null}
+            <button type="button" role="menuitem" onClick={() => void savePreference({ pinned: !actionChat.pinned })} className="flex min-h-11 items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-foreground/7"><Pin className="size-4" />{actionChat.pinned ? 'Открепить чат' : 'Закрепить вверху'}</button>
+            <button type="button" role="menuitem" onClick={() => void savePreference({ archived: !actionChat.archived })} className="flex min-h-11 items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-foreground/7"><Archive className="size-4" />{actionChat.archived ? 'Вернуть из архива' : 'Переместить в архив'}</button>
+            <button type="button" role="menuitem" onClick={() => void savePreference({ muted: !actionChat.muted })} className="flex min-h-11 items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-foreground/7">{actionChat.muted ? <Bell className="size-4" /> : <BellOff className="size-4" />}{actionChat.muted ? 'Включить уведомления' : 'Отключить уведомления'}</button>
+            <button type="button" role="menuitem" onClick={() => void savePreference({ unread: actionChat.unread === 0 })} className="flex min-h-11 items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-foreground/7"><Check className="size-4" />{actionChat.unread > 0 ? 'Отметить прочитанным' : 'Отметить непрочитанным'}</button>
+            <div className="mx-3 my-1 border-t border-border/70" />
+            <button type="button" role="menuitem" onClick={() => setDeleteStep(1)} className="flex min-h-11 items-center gap-3 px-4 text-left text-sm font-semibold text-destructive transition-colors hover:bg-destructive/8"><Trash2 className="size-4" />Удалить чат…</button>
+            {actionError ? <p role="alert" className="px-4 pb-2 text-xs text-destructive">{actionError}</p> : null}
+          </section>
+        </>
+      ) : null}
+      {actionChat && deleteStep > 0 ? (
+        <div className="pg-backdrop-enter fixed inset-0 z-[80] flex items-center justify-center bg-black/35 p-4 backdrop-blur-sm" onClick={() => { setActionChat(null); setDeleteStep(0) }}>
+          <section role="dialog" aria-modal="true" aria-label="Подтверждение удаления чата" className="pg-dialog-enter glass-strong glass-sheen w-full max-w-md rounded-3xl p-4 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between"><div><h2 className="font-display font-bold">Удаление чата</h2><p className="text-xs text-muted-foreground">Подтверждение {deleteStep} из 3</p></div><button type="button" aria-label="Закрыть" onClick={() => { setActionChat(null); setDeleteStep(0) }} className="rounded-full p-2 hover:bg-foreground/8"><X className="size-4" /></button></div>
+            <p className="rounded-2xl bg-foreground/5 p-4 text-sm leading-relaxed">{deleteStep === 1 ? \`Вы собираетесь удалить «\${actionChat.title}» из своего списка чатов. Продолжить?\` : deleteStep === 2 ? 'Переписка исчезнет из вашего списка. У остальных участников она останется.' : 'Это последнее подтверждение. Продолжить удаление?'}</p>
+            {actionError ? <p role="alert" className="mt-2 text-sm text-destructive">{actionError}</p> : null}
+            <div className="mt-3 flex gap-2"><button type="button" onClick={() => { setDeleteStep(0); setActionError('') }} className="h-11 flex-1 rounded-full bg-foreground/8 text-sm font-semibold">Отмена</button><button type="button" onClick={() => deleteStep < 3 ? setDeleteStep((step) => step + 1) : void confirmDelete()} className="h-11 flex-1 rounded-full bg-destructive text-sm font-semibold text-white">{deleteStep < 3 ? 'Подтвердить и продолжить' : 'Да, удалить чат'}</button></div>
           </section>
         </div>
       ) : null}
