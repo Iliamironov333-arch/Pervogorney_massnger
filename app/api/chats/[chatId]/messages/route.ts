@@ -137,7 +137,8 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
     const body = await request.json() as { text?: unknown; replyToId?: unknown; attachment?: unknown; silent?: unknown; topicId?: unknown }
     const text = typeof body.text === 'string' ? body.text.trim() : ''
     const replyToId = typeof body.replyToId === 'string' ? body.replyToId : null
-    const topicId = typeof body.topicId === 'string' ? body.topicId : null
+    const topicId = body.topicId == null ? null : (typeof body.topicId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.topicId) ? body.topicId : '')
+    if (topicId === '') return Response.json({ error: 'Некорректная тема' }, { status: 400 })
     if (topicId) {
       const topic = await database()`SELECT 1 FROM messenger.chat_topics WHERE id=${topicId}::uuid AND chat_id=${chatId}::uuid LIMIT 1`
       if (!topic.length) return Response.json({ error: 'Тема не найдена в этой группе' }, { status: 400 })
