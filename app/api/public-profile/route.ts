@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     if (!access[0]?.allowed) return Response.json({ error: 'Профиль недоступен' }, { status: 403 })
     const [rows, workdays, ledger, tasks, taskItems] = await Promise.all([
       sql`SELECT u.id::text AS user_id, COALESCE(NULLIF(p.display_name,''),u.name,'Сотрудник') AS display_name,
-        p.username,p.avatar_url,p.status_text,p.phone,p.privacy_settings,
+        p.username,p.avatar_url,p.status_text,p.phone,p.privacy_settings,p.profile_video_url,p.public_profile,p.contact_website,p.contact_location,
         COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) AS profession,
         COALESCE(e.cups,0)::int AS cups,COALESCE(e.work_percent,100)::int AS work_percent,
         COALESCE(e.emeralds,0)::int AS emeralds,COALESCE(e.fruits,0)::int AS fruits,
@@ -46,6 +46,7 @@ export async function GET(request: Request) {
     ])
     if (!rows.length) return Response.json({ error: 'Пользователь не найден' }, { status: 404 })
     const p = rows[0], own = targetId === data.user.id
+    if (!own && p.public_profile === false) return Response.json({ error: 'Пользователь закрыл публичный профиль' }, { status: 403 })
     const raw = p.privacy_settings && typeof p.privacy_settings === 'object' ? p.privacy_settings : {}
     const privacy = { ...defaults, ...raw }
     const show = (key: keyof typeof defaults) => {
@@ -73,6 +74,10 @@ export async function GET(request: Request) {
       avatarUrl: show('avatar') ? p.avatar_url : null,
       description: show('description') ? p.status_text : null,
       phone: show('phone') ? p.phone : null,
+      profileVideoUrl: p.profile_video_url,
+      contactWebsite: p.contact_website,
+      contactLocation: p.contact_location,
+      publicProfile: own ? p.public_profile : undefined,
       profession: p.profession,
       status: show('status') ? 'Сотрудник' : null,
       position: show('position') ? p.profession?.join(', ') : null,
