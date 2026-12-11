@@ -39,6 +39,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ chatI
       if (member[0].role !== 'owner') return Response.json({ error: 'Только владелец может менять права участников' }, { status: 403 })
       const target = await sql`SELECT role FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${body.memberId} LIMIT 1`
       if (!target.length || target[0].role === 'owner') return Response.json({ error: 'Нельзя изменить права владельца или неизвестного участника' }, { status: 400 })
+      if (body.role === 'admin' || body.role === 'member') {
+        await sql`UPDATE messenger.chat_members SET role=${body.role} WHERE chat_id=${chatId}::uuid AND user_id=${body.memberId}`
+        return Response.json({ ok: true, role: body.role })
+      }
       const canChange = body.canChangeInfo === true
       const canInvite = body.canInvite === true
       await sql`UPDATE messenger.chat_members SET can_change_info=${canChange},can_invite=${canInvite} WHERE chat_id=${chatId}::uuid AND user_id=${body.memberId}`
