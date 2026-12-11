@@ -55,6 +55,8 @@ export async function POST(request:Request,context:{params:Promise<{chatId:strin
   }
   if(body.action==='signal'){
    if(!validId(body.roomId)||typeof body.toUserId!=='string'||!['offer','answer','candidate','hangup'].includes(String(body.type)))return Response.json({error:'Некорректный сигнал'},{status:400})
+   const sender=await sql`SELECT 1 FROM messenger.voice_room_members WHERE room_id=${body.roomId}::uuid AND user_id=${me.id} LIMIT 1`
+   if(!sender.length)return Response.json({error:'Сначала войдите в голосовую комнату'},{status:403})
    const target=await sql`SELECT 1 FROM messenger.voice_room_members WHERE room_id=${body.roomId}::uuid AND user_id=${body.toUserId} LIMIT 1`
    if(!target.length)return Response.json({error:'Участник уже вышел из комнаты'},{status:404})
    const payload=body.payload===undefined?null:JSON.stringify(body.payload)
