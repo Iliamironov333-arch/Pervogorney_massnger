@@ -1,0 +1,153 @@
+import { neon } from '@neondatabase/serverless'
+import { auth } from '@/lib/auth/server'
+
+export const runtime = 'edge'
+const db = () => neon(process.env.DATABASE_URL!)
+const validId = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+
+async function member(chatId: string, userId: string) {
+  return db()`SELECT role FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${userId} LIMIT 1`
+}
+
+export async function GET(request: Request, context: { params: Promise<{ chatId: string }> }) {
+  const { data } = await auth.getSession()
+  if (!data?.user) return Response.json({ error: 'Необходима авторизация' }, { status: 401 })
+  const { chatId } = await context.params
+  try {
+    const access = await member(chatId, data.user.id)
+    if (!access.length) return Response.json({ error: 'Чат не найден' }, { status: 404 })
+    const url = new URL(request.url)
+    const action = url.searchParams.get('action') || 'search'
+    const sql = db()
+    if (action === 'search') {
+      const q = (url.searchParams.get('q') || '').trim().slice(0, 120)
+      if (q.length < 2) return Response.json({ messages: [] })
+      const rows = await sql`SELECT id::text AS id, author_id AS "authorId", body AS text, created_at AS "createdAt"
+        FROM messenger.messages WHERE chat_id=${chatId}::uuid AND deleted_at IS NULL
+          AND body ILIKE ${'%' + q.replace(/[\\%_]/g, '\\$&') + '%'}
+          AND NOT EXISTS (SELECT 1 FROM messenger.message_user_deletions d WHERE d.message_id=messenger.messages.id AND d.user_id=${data.user.id})
+        ORDER BY created_at DESC LIMIT 50`
+      return Response.json({ messages: rows })
+    }
+    if (action === 'pins') {
+      const rows = await sql`SELECT m.id::text AS id,m.body AS text,m.author_id AS "authorId",m.created_at AS "createdAt"
+        FROM messenger.message_pins p JOIN messenger.messages m ON m.id=p.message_id
+        WHERE p.chat_id=${chatId}::uuid AND m.deleted_at IS NULL ORDER BY p.pinned_at DESC LIMIT 100`
+      return Response.json({ messages: rows })
+    }
+    if (action === 'saved') {
+      const rows = await sql`SELECT m.id::text AS id,m.chat_id::text AS "chatId",m.body AS text,m.author_id AS "authorId",m.created_at AS "createdAt",m.attachment
+        FROM messenger.saved_messages s JOIN messenger.messages m ON m.id=s.message_id
+        WHERE s.user_id=${data.user.id} AND m.deleted_at IS NULL ORDER BY s.saved_at DESC LIMIT 100`
+      return Response.json({ messages: rows })
+    }
+    if (action === 'settings') {
+      const rows = await sql`SELECT auto_delete_seconds AS "autoDeleteSeconds",notifications,privacy,storage
+        FROM messenger.chat_settings WHERE chat_id=${chatId}::uuid AND user_id=${data.user.id} LIMIT 1`
+      return Response.json({ settings: rows[0] || { autoDeleteSeconds: 0, notifications: { messages: true, mentions: true, calls: true }, privacy: {}, storage: { autoDownloadImages: true, autoDownloadVideos: false, autoDownloadAudio: true } } })
+    }
+    return Response.json({ error: 'Неизвестный запрос' }, { status: 400 })
+  } catch (error) {
+    console.error('GET chat features failed', error)
+    return Response.json({ error: 'Не удалось загрузить данные переписки' }, { status: 500 })
+  }
+}
+
+export async function POST(request: Request, context: { params: Promise<{ chatId: string }> }) {
+  const { data } = await auth.getSession()
+  if (!data?.user) return Response.json({ error: 'Необходима авторизация' }, { status: 401 })
+  const { chatId } = await context.params
+  try {
+    const access = await member(chatId, data.user.id)
+    if (!access.length) return Response.json({ error: 'Чат не найден' }, { status: 404 })
+    const body = await request.json() as Record<string, unknown>
+    const action = body.action
+    const sql = db()
+
+    if (action === 'pin' || action === 'unpin') {
+      if (!validId(body.messageId)) return Response.json({ error: 'Некорректное сообщение' }, { status: 400 })
+      const chat = await sql`SELECT kind FROM messenger.chats WHERE id=${chatId}::uuid LIMIT 1`
+      if (['group','channel'].includes(String(chat[0]?.kind)) && !['owner','admin'].includes(String(access[0].role))) return Response.json({ error: 'Закреплять сообщения могут только администраторы' }, { status: 403 })
+      const exists = await sql`SELECT 1 FROM messenger.messages WHERE id=${body.messageId}::uuid AND chat_id=${chatId}::uuid AND deleted_at IS NULL LIMIT 1`
+      if (!exists.length) return Response.json({ error: 'Сообщение не найдено' }, { status: 404 })
+      if (action === 'pin') await sql`INSERT INTO messenger.message_pins(message_id,chat_id,pinned_by) VALUES (${body.messageId}::uuid,${chatId}::uuid,${data.user.id}) ON CONFLICT(message_id) DO UPDATE SET pinned_by=EXCLUDED.pinned_by,pinned_at=now()`
+      else await sql`DELETE FROM messenger.message_pins WHERE message_id=${body.messageId}::uuid AND chat_id=${chatId}::uuid`
+      return Response.json({ ok: true, pinned: action === 'pin' })
+    }
+
+    if (action === 'save' || action === 'unsave') {
+      if (!validId(body.messageId)) return Response.json({ error: 'Некорректное сообщение' }, { status: 400 })
+      const exists = await sql`SELECT 1 FROM messenger.messages WHERE id=${body.messageId}::uuid AND chat_id=${chatId}::uuid AND deleted_at IS NULL LIMIT 1`
+      if (!exists.length) return Response.json({ error: 'Сообщение не найдено' }, { status: 404 })
+      if (action === 'save') await sql`INSERT INTO messenger.saved_messages(user_id,message_id) VALUES (${data.user.id},${body.messageId}::uuid) ON CONFLICT DO NOTHING`
+      else await sql`DELETE FROM messenger.saved_messages WHERE user_id=${data.user.id} AND message_id=${body.messageId}::uuid`
+      return Response.json({ ok: true, saved: action === 'save' })
+    }
+
+    if (action === 'forward') {
+      if (!validId(body.messageId) || !validId(body.targetChatId)) return Response.json({ error: 'Выберите сообщение и чат назначения' }, { status: 400 })
+      const target = await member(body.targetChatId as string, data.user.id)
+      if (!target.length) return Response.json({ error: 'У вас нет доступа к чату назначения' }, { status: 403 })
+      const original = await sql`SELECT body,attachment,author_id FROM messenger.messages WHERE id=${body.messageId}::uuid AND chat_id=${chatId}::uuid AND deleted_at IS NULL LIMIT 1`
+      if (!original.length) return Response.json({ error: 'Исходное сообщение не найдено' }, { status: 404 })
+      const rows = await sql`INSERT INTO messenger.messages(chat_id,author_id,body,attachment,forwarded_from,silent)
+        VALUES (${body.targetChatId}::uuid,${data.user.id},${original[0].body},${original[0].attachment ? JSON.stringify(original[0].attachment) : null}::jsonb,${original[0].author_id},${body.silent === true})
+        RETURNING id::text AS id,body AS text,created_at AS "createdAt"`
+      return Response.json({ ok: true, message: rows[0] }, { status: 201 })
+    }
+
+    if (action === 'autoDelete') {
+      const seconds = Number(body.seconds)
+      if (![0,86400,604800,2592000].includes(seconds)) return Response.json({ error: 'Выберите 0, 1, 7 или 30 дней' }, { status: 400 })
+      await sql`INSERT INTO messenger.chat_settings(chat_id,user_id,auto_delete_seconds) VALUES (${chatId}::uuid,${data.user.id},${seconds})
+        ON CONFLICT(chat_id,user_id) DO UPDATE SET auto_delete_seconds=EXCLUDED.auto_delete_seconds,updated_at=now()`
+      return Response.json({ ok: true, seconds })
+    }
+
+    if (action === 'poll') {
+      const question = typeof body.question === 'string' ? body.question.trim().slice(0,300) : ''
+      const options = Array.isArray(body.options) ? body.options.map(x => String(x).trim().slice(0,100)).filter(Boolean).slice(0,10) : []
+      if (question.length < 2 || options.length < 2) return Response.json({ error: 'Укажите вопрос и минимум два варианта' }, { status: 400 })
+      const rows = await sql`INSERT INTO messenger.messages(chat_id,author_id,body) VALUES (${chatId}::uuid,${data.user.id},${question}) RETURNING id::text AS id`
+      const poll = await sql`INSERT INTO messenger.polls(message_id,question,multiple_answers,is_quiz,correct_option_index,anonymous)
+        VALUES (${rows[0].id}::uuid,${question},${body.multipleAnswers === true},${body.isQuiz === true},${Number.isInteger(body.correctOptionIndex) ? Number(body.correctOptionIndex) : null},${body.anonymous !== false}) RETURNING id::text AS id`
+      for (let i=0;i<options.length;i++) await sql`INSERT INTO messenger.poll_options(poll_id,option_index,label) VALUES (${poll[0].id}::uuid,${i},${options[i]})`
+      return Response.json({ ok: true, messageId: rows[0].id, pollId: poll[0].id }, { status: 201 })
+    }
+
+    if (action === 'vote') {
+      if (!validId(body.pollId) || !validId(body.optionId)) return Response.json({ error: 'Некорректный вариант ответа' }, { status: 400 })
+      const poll = await sql`SELECT p.id,p.multiple_answers FROM messenger.polls p JOIN messenger.messages m ON m.id=p.message_id WHERE p.id=${body.pollId}::uuid AND m.chat_id=${chatId}::uuid AND m.deleted_at IS NULL LIMIT 1`
+      if (!poll.length) return Response.json({ error: 'Опрос не найден' }, { status: 404 })
+      const option = await sql`SELECT 1 FROM messenger.poll_options WHERE id=${body.optionId}::uuid AND poll_id=${body.pollId}::uuid LIMIT 1`
+      if (!option.length) return Response.json({ error: 'Вариант не найден' }, { status: 404 })
+      if (!poll[0].multiple_answers) await sql`DELETE FROM messenger.poll_votes WHERE poll_id=${body.pollId}::uuid AND user_id=${data.user.id}`
+      await sql`INSERT INTO messenger.poll_votes(poll_id,option_id,user_id) VALUES (${body.pollId}::uuid,${body.optionId}::uuid,${data.user.id}) ON CONFLICT DO NOTHING`
+      return Response.json({ ok: true })
+    }
+
+    if (action === 'invite') {
+      if (!['owner','admin'].includes(String(access[0].role))) return Response.json({ error: 'Создавать ссылки приглашения могут администраторы' }, { status: 403 })
+      const token = crypto.randomUUID().replace(/-/g,'')
+      const maxUses = Number.isInteger(body.maxUses) && Number(body.maxUses)>0 ? Math.min(500,Number(body.maxUses)) : null
+      const expiresIn = Number(body.expiresInSeconds)
+      const expiresAt = expiresIn > 0 ? new Date(Date.now()+Math.min(expiresIn,31536000)*1000).toISOString() : null
+      const rows = await sql`INSERT INTO messenger.chat_invites(chat_id,token,created_by,max_uses,expires_at)
+        VALUES (${chatId}::uuid,${token},${data.user.id},${maxUses},${expiresAt}) RETURNING token,expires_at AS "expiresAt",max_uses AS "maxUses"`
+      return Response.json({ invite: rows[0] }, { status: 201 })
+    }
+
+    if (action === 'topic') {
+      if (!['owner','admin'].includes(String(access[0].role))) return Response.json({ error: 'Создавать темы могут администраторы' }, { status: 403 })
+      const title = typeof body.title === 'string' ? body.title.trim().slice(0,60) : ''
+      if (title.length < 2) return Response.json({ error: 'Название темы слишком короткое' }, { status: 400 })
+      const rows = await sql`INSERT INTO messenger.chat_topics(chat_id,title,created_by) VALUES (${chatId}::uuid,${title},${data.user.id}) ON CONFLICT(chat_id,title) DO NOTHING RETURNING id::text AS id,title`
+      return Response.json({ topic: rows[0] || { title }, ok: true }, { status: 201 })
+    }
+
+    return Response.json({ error: 'Неизвестное действие' }, { status: 400 })
+  } catch (error) {
+    console.error('POST chat features failed', error)
+    return Response.json({ error: 'Не удалось выполнить действие' }, { status: 500 })
+  }
+}
