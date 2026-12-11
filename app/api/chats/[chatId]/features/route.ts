@@ -141,7 +141,7 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
       if (body.isQuiz === true && (correctOptionIndex === null || correctOptionIndex < 0 || correctOptionIndex >= options.length)) return Response.json({ error: 'Для викторины выберите правильный ответ' }, { status: 400 })
       const rows = await sql`INSERT INTO messenger.messages(chat_id,author_id,body) VALUES (${chatId}::uuid,${data.user.id},${question}) RETURNING id::text AS id`
       const poll = await sql`INSERT INTO messenger.polls(message_id,question,multiple_answers,is_quiz,correct_option_index,anonymous)
-        VALUES (${rows[0].id}::uuid,${question},${body.multipleAnswers === true},${body.isQuiz === true},${Number.isInteger(body.correctOptionIndex) ? Number(body.correctOptionIndex) : null},${body.anonymous !== false}) RETURNING id::text AS id`
+        VALUES (${rows[0].id}::uuid,${question},${body.multipleAnswers === true},${body.isQuiz === true},${correctOptionIndex},${body.anonymous !== false}) RETURNING id::text AS id`
       for (let i=0;i<options.length;i++) await sql`INSERT INTO messenger.poll_options(poll_id,option_index,label) VALUES (${poll[0].id}::uuid,${i},${options[i]})`
       return Response.json({ ok: true, messageId: rows[0].id, pollId: poll[0].id }, { status: 201 })
     }
