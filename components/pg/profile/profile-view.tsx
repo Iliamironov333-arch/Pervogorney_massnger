@@ -12,6 +12,9 @@ type ProfileData = {
   avatarUrl?: string | null
   description?: string | null
   phone?: string | null
+  profileVideoUrl?: string | null
+  contactWebsite?: string | null
+  contactLocation?: string | null
   profession?: string[]
   position?: string | null
   rank?: string | null
@@ -50,6 +53,9 @@ function EmployeeProfile({ userId, own = false }: { userId: string; own?: boolea
   const [profile, setProfile] = useState<ProfileData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [gallery, setGallery] = useState<Array<{id:string;mediaUrl:string;mediaType:'image'|'video';caption:string}>>([])
+  const [blocked, setBlocked] = useState(false)
+  const [blockBusy, setBlockBusy] = useState(false)
   useEffect(() => {
     let alive = true
     let firstLoad = true
@@ -57,7 +63,16 @@ function EmployeeProfile({ userId, own = false }: { userId: string; own?: boolea
       if (firstLoad) setLoading(true)
       fetch(`/api/public-profile?userId=${encodeURIComponent(userId)}`, { cache: 'no-store' })
         .then(async (r) => { const data = await r.json(); if (!r.ok) throw new Error(data.error || 'Не удалось загрузить профиль'); return data.profile as ProfileData })
-        .then((data) => { if (alive) { setProfile(data); setError('') } })
+        .then(async (data) => {
+          if (!alive) return
+          setProfile(data); setError('')
+          const [mediaResponse, blocksResponse] = await Promise.all([
+            fetch(`/api/profile/gallery?userId=${encodeURIComponent(userId)}`,{cache:'no-store'}),
+            own ? Promise.resolve(null) : fetch('/api/blocked-users',{cache:'no-store'})
+          ])
+          if (mediaResponse.ok) { const media=await mediaResponse.json(); if(alive)setGallery(Array.isArray(media.items)?media.items:[]) }
+          if (blocksResponse?.ok) { const blocks=await blocksResponse.json(); if(alive)setBlocked((blocks.users||[]).some((item:any)=>item.userId===userId)) }
+        })
         .catch((e) => { if (alive && firstLoad) setError(e instanceof Error ? e.message : 'Ошибка загрузки') })
         .finally(() => { if (alive) { setLoading(false); firstLoad = false } })
     }
@@ -66,6 +81,17 @@ function EmployeeProfile({ userId, own = false }: { userId: string; own?: boolea
     window.addEventListener('focus', load)
     return () => { alive = false; window.clearInterval(timer); window.removeEventListener('focus', load) }
   }, [userId])
+
+  async function toggleBlock() {
+    setBlockBusy(true)
+    try {
+      const response=await fetch('/api/blocked-users',{method:blocked?'DELETE':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId})})
+      const data=await response.json()
+      if(!response.ok)throw new Error(data.error||'Не удалось изменить чёрный список')
+      setBlocked(!blocked)
+    } catch(e) { setError(e instanceof Error?e.message:'Не удалось изменить чёрный список') }
+    finally { setBlockBusy(false) }
+  }
 
   return (
     <div className="no-scrollbar h-full overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),1.25rem)] pb-28 lg:px-8 lg:pb-10">
@@ -84,8 +110,13 @@ function EmployeeProfile({ userId, own = false }: { userId: string; own?: boolea
               {profile.status && <p className="mt-1 text-xs text-muted-foreground">{profile.status}</p>}
               {profile.description && <p className="mt-2 text-sm leading-relaxed">{profile.description}</p>}
               {profile.phone && <p className="mt-1 text-sm text-muted-foreground">Телефон: {profile.phone}</p>}
+              {profile.contactWebsite && <a href={profile.contactWebsite} target="_blank" rel="noreferrer" className="mt-1 block text-sm text-primary underline">Веб-сайт</a>}
+              {profile.contactLocation && <p className="mt-1 text-sm text-muted-foreground">Местоположение: {profile.contactLocation}</p>}
+              {!own ? <button type="button" disabled={blockBusy} onClick={()=>void toggleBlock()} className="mt-3 rounded-full border border-border px-3 py-2 text-xs font-semibold text-foreground disabled:opacity-50">{blockBusy?'Сохраняем…':blocked?'Разблокировать пользователя':'Заблокировать пользователя'}</button> : null}
             </div>
           </GlassCard>
+          {profile.profileVideoUrl ? <section><SectionLabel>Видео профиля</SectionLabel><GlassCard className="overflow-hidden p-2"><video src={profile.profileVideoUrl} controls playsInline className="max-h-80 w-full rounded-2xl bg-black"/></GlassCard></section> : null}
+          {gallery.length ? <section><SectionLabel>Галерея</SectionLabel><div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{gallery.map(item=><div key={item.id} className="overflow-hidden rounded-2xl bg-foreground/5">{item.mediaType==='video'?<video src={item.mediaUrl} controls playsInline className="aspect-square w-full object-cover"/>:<img src={item.mediaUrl} alt={item.caption||'Фото профиля'} className="aspect-square w-full object-cover"/>}</div>)}</div></section> : null}
 
           <section>
             <SectionLabel>Положение в компании</SectionLabel>
