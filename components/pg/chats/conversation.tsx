@@ -13,6 +13,7 @@ import {
   Copy,
   Search,
   MoreVertical,
+  Palette,
   Phone,
   Pencil,
   Pin,
@@ -35,6 +36,15 @@ import { GroupProfileOverlay } from './group-profile-overlay'
 import { VoiceRoomOverlay } from './voice-room-overlay'
 import { previewText } from './chat-row'
 import { uploadCloudinaryAttachment } from '@/lib/pg/cloudinary-upload'
+
+const chatThemeBackgrounds: Record<string,string> = {
+  default: 'transparent',
+  ocean: 'linear-gradient(145deg, rgba(14,116,144,.18), rgba(30,64,175,.12))',
+  forest: 'linear-gradient(145deg, rgba(22,101,52,.18), rgba(101,163,13,.12))',
+  sunset: 'linear-gradient(145deg, rgba(234,88,12,.18), rgba(190,24,93,.12))',
+  lavender: 'linear-gradient(145deg, rgba(124,58,237,.16), rgba(192,132,252,.14))',
+}
+const chatThemeNames: Record<string,string> = { default:'Стандартная', ocean:'Океан', forest:'Лес', sunset:'Закат', lavender:'Лаванда' }
 
 function subtitle(chat: Chat) {
   if (chat.kind === 'personal' && chat.personId) {
@@ -62,6 +72,12 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchMatches, setSearchMatches] = useState<string[] | null>(null)
+  const [searchResults, setSearchResults] = useState<Message[] | null>(null)
+  const [searchKind, setSearchKind] = useState('all')
+  const [searchFrom, setSearchFrom] = useState('')
+  const [searchTo, setSearchTo] = useState('')
+  const [chatTheme, setChatTheme] = useState('default')
+  const [themeMenu, setThemeMenu] = useState(false)
   const [forwardMessageId, setForwardMessageId] = useState<string | null>(null)
   const [pollOpen, setPollOpen] = useState(false)
   const [announcementOpen,setAnnouncementOpen]=useState(false)
@@ -141,8 +157,9 @@ export function Conversation({ chat }: { chat: Chat }) {
   const byId = useMemo(() => Object.fromEntries(list.map((m) => [m.id, m])), [list])
   const pinned = list.filter((m) => m.pinned).at(-1)
   const visibleBase = list.filter((message) => (message.topicId ?? null) === topicId)
-  const visible = searchQuery.trim().length >= 2
-    ? searchMatches === null ? visibleBase.filter((message) => message.text.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())) : visibleBase.filter((message) => searchMatches.includes(message.id))
+  const hasSearchFilters = searchQuery.trim().length >= 2 || searchKind !== 'all' || !!searchFrom || !!searchTo
+  const visible = hasSearchFilters
+    ? searchResults ?? (searchMatches === null ? visibleBase.filter((message) => message.text.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())) : visibleBase.filter((message) => searchMatches.includes(message.id)))
     : visibleBase
   const selectionMode = selected.length > 0
   const isChannel = chat.kind === 'channel'
@@ -150,6 +167,25 @@ export function Conversation({ chat }: { chat: Chat }) {
   useEffect(() => {
     void loadMessages(chat.id, topicId).catch(() => undefined)
   }, [chat.id, topicId, loadMessages])
+
+  useEffect(() => {
+    let alive = true
+    fetch(`/api/chats/${encodeURIComponent(chat.id)}/features?action=settings`, { cache:'no-store' })
+      .then(async response => { const data=await response.json(); if(!response.ok) throw new Error(data.error || 'Не удалось загрузить оформление'); return data.settings?.appearance?.theme || 'default' })
+      .then(theme => { if(alive) setChatTheme(chatThemeBackgrounds[theme] ? theme : 'default') })
+      .catch(() => { if(alive) setChatTheme('default') })
+    return () => { alive=false }
+  }, [chat.id])
+
+  const saveChatTheme = async (theme:string) => {
+    setChatTheme(theme); setThemeMenu(false)
+    try {
+      const response=await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'chatAppearance',theme})})
+      const data=await response.json()
+      if(!response.ok) throw new Error(data.error || 'Не удалось сохранить тему')
+      setToast(`Оформление «${chatThemeNames[theme]}» сохранено`)
+    } catch(error) { setToast(error instanceof Error ? error.message : 'Не удалось сохранить тему') }
+  }
 
   useEffect(() => {
     if (chat.kind !== 'group' && chat.kind !== 'channel') { setTopics([]); setTopicId(null); return }
@@ -176,16 +212,21 @@ export function Conversation({ chat }: { chat: Chat }) {
   }
 
   useEffect(() => {
-    if (searchQuery.trim().length < 2) { setSearchMatches(null); return }
+    if (!hasSearchFilters) { setSearchMatches(null); setSearchResults(null); return }
     let alive = true
     const timer = window.setTimeout(() => {
-      fetch(`/api/chats/${encodeURIComponent(chat.id)}/features?action=search&q=${encodeURIComponent(searchQuery.trim())}&topicId=${encodeURIComponent(topicId ?? '')}`, { cache: 'no-store' })
-        .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Поиск недоступен'); return data.messages as Array<{id:string}> })
-        .then((rows) => { if (alive) setSearchMatches(rows.map((row) => row.id)) })
-        .catch(() => { if (alive) setSearchMatches([]) })
-    }, 220)
+      const params = new URLSearchParams({ action:'search', q:searchQuery.trim(), topicId:topicId ?? '', kind:searchKind, from:searchFrom, to:searchTo })
+      fetch(`/api/chats/${encodeURIComponent(chat.id)}/features?${params.toString()}`, { cache: 'no-store' })
+        .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Поиск недоступен'); return data.messages as Array<{id:string;authorId:string;text:string;createdAt:string;attachment?:Message['attachment']}> })
+        .then((rows) => {
+          if (!alive) return
+          const mapped = rows.map((row) => ({ id:row.id, authorId:row.authorId, text:row.text, time:new Date(row.createdAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}), createdAt:row.createdAt, attachment:row.attachment, kind:row.attachment?.type ?? 'text' } as Message))
+          setSearchResults(mapped); setSearchMatches(mapped.map((row) => row.id))
+        })
+        .catch(() => { if (alive) { setSearchResults([]); setSearchMatches([]) } })
+    }, 240)
     return () => { alive = false; clearTimeout(timer) }
-  }, [chat.id, searchQuery, topicId])
+  }, [chat.id, searchQuery, topicId, searchKind, searchFrom, searchTo, hasSearchFilters])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })
@@ -385,6 +426,7 @@ export function Conversation({ chat }: { chat: Chat }) {
         style={{
           background: `color-mix(in oklch, var(--background) ${appearance.wallpaperDim}%, transparent)`,
           backdropFilter: appearance.wallpaperBlur ? `blur(${appearance.wallpaperBlur}px)` : undefined,
+          backgroundImage: chatThemeBackgrounds[chatTheme],
         }}
       />
 
@@ -440,7 +482,8 @@ export function Conversation({ chat }: { chat: Chat }) {
                 {(chat.kind === 'group' || chat.kind === 'channel') ? <IconButton label="Профиль группы" onClick={() => setGroupProfileOpen(true)}><Users className="size-5" /></IconButton> : null}
               </>
             )}
-            <IconButton label="Поиск в переписке" onClick={() => { setSearchOpen((value) => !value); setSearchQuery('') }}>
+            <div className="relative"><IconButton label="Оформление переписки" aria-expanded={themeMenu} onClick={() => setThemeMenu(v=>!v)}><Palette className="size-5" /></IconButton>{themeMenu ? <div className="glass-strong absolute right-0 top-12 z-30 w-44 rounded-2xl p-2 shadow-xl">{Object.entries(chatThemeNames).map(([id,name])=><button key={id} type="button" onClick={()=>void saveChatTheme(id)} className={cn('flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm',chatTheme===id?'bg-primary/15 text-primary font-semibold':'hover:bg-foreground/5')}><span className="size-4 rounded-full border border-foreground/15" style={{background:chatThemeBackgrounds[id]}} />{name}</button>)}</div>:null}</div>
+            <IconButton label="Поиск в переписке" onClick={() => { setSearchOpen((value) => !value); setSearchQuery(''); setSearchResults(null); setSearchKind('all'); setSearchFrom(''); setSearchTo('') }}>
               <Search className="size-5" />
             </IconButton>
             {chat.kind === 'personal' ? (
@@ -507,10 +550,20 @@ export function Conversation({ chat }: { chat: Chat }) {
         )}
 
         {searchOpen ? (
-        <div className="relative z-10 mx-3 mt-2 flex items-center gap-2 rounded-2xl border border-border bg-background/90 p-2 shadow-lg">
-          <Search className="ml-2 size-4 text-muted-foreground" />
-          <input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Найти сообщение в этой переписке" className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none" />
-          <button type="button" onClick={() => { setSearchOpen(false); setSearchQuery(''); setSearchMatches(null) }} className="rounded-full p-2 hover:bg-foreground/8"><X className="size-4" /></button>
+        <div className="relative z-10 mx-3 mt-2 rounded-2xl border border-border bg-background/95 p-2 shadow-lg">
+          <div className="flex items-center gap-2">
+            <Search className="ml-2 size-4 shrink-0 text-muted-foreground" />
+            <input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Найти сообщение в этой переписке" className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none" />
+            <button type="button" onClick={() => { setSearchOpen(false); setSearchQuery(''); setSearchMatches(null); setSearchResults(null); setSearchKind('all'); setSearchFrom(''); setSearchTo('') }} className="rounded-full p-2 hover:bg-foreground/8"><X className="size-4" /></button>
+          </div>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            <select aria-label="Тип сообщения" value={searchKind} onChange={event=>setSearchKind(event.target.value)} className="h-9 min-w-0 rounded-xl border border-border bg-background px-2 text-xs">
+              <option value="all">Все типы</option><option value="text">Текст</option><option value="image">Фото</option><option value="video">Видео</option><option value="audio">Аудио</option><option value="file">Файлы</option><option value="link">Ссылки</option>
+            </select>
+            <input aria-label="Дата с" type="date" value={searchFrom} onChange={event=>setSearchFrom(event.target.value)} className="h-9 min-w-0 rounded-xl border border-border bg-background px-2 text-xs" />
+            <input aria-label="Дата по" type="date" value={searchTo} onChange={event=>setSearchTo(event.target.value)} className="h-9 min-w-0 rounded-xl border border-border bg-background px-2 text-xs" />
+          </div>
+          {hasSearchFilters ? <p className="px-1 pt-2 text-[11px] text-muted-foreground">{searchResults===null?'Ищем…':`Найдено: ${searchResults.length}`}</p> : null}
         </div>
       ) : null}
       {pinned && !selectionMode ? (
