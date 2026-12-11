@@ -44,6 +44,14 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
         ORDER BY created_at DESC LIMIT 50`
       return Response.json({ messages: rows })
     }
+    if (action === 'shared') {
+      const rows = await sql`SELECT id::text AS id,body AS text,attachment,created_at AS "createdAt"
+        FROM messenger.messages WHERE chat_id=${chatId}::uuid AND deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM messenger.message_user_deletions d WHERE d.message_id=messenger.messages.id AND d.user_id=${data.user.id})
+          AND (attachment IS NOT NULL OR body ~* 'https?://')
+        ORDER BY created_at DESC LIMIT 200`
+      return Response.json({ items: rows })
+    }
     if (action === 'topics') {
       const rows = await sql`SELECT id::text AS id,title,created_at AS "createdAt" FROM messenger.chat_topics WHERE chat_id=${chatId}::uuid ORDER BY created_at ASC`
       return Response.json({ topics: rows })
