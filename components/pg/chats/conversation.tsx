@@ -55,7 +55,10 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [selected, setSelected] = useState<string[]>([])
   const [replyTo, setReplyTo] = useState<Message | null>(null)
   const [editingMessage, setEditingMessage] = useState<Message | null>(null)
-  const [topic, setTopic] = useState(chat.topics?.[0] ?? null)
+  const [topics, setTopics] = useState<Array<{id:string;title:string}>>([])
+  const [topicId, setTopicId] = useState<string | null>(null)
+  const [topicCreateOpen, setTopicCreateOpen] = useState(false)
+  const [topicTitle, setTopicTitle] = useState('')
   const [chatMenu, setChatMenu] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -136,12 +139,35 @@ export function Conversation({ chat }: { chat: Chat }) {
 
   const byId = useMemo(() => Object.fromEntries(list.map((m) => [m.id, m])), [list])
   const pinned = list.filter((m) => m.pinned).at(-1)
-  const visibleBase = topic && topic !== chat.topics?.[0] ? [] : list
+  const visibleBase = list.filter((message) => (message.topicId ?? null) === topicId)
   const visible = searchQuery.trim().length >= 2
     ? searchMatches === null ? visibleBase.filter((message) => message.text.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())) : visibleBase.filter((message) => searchMatches.includes(message.id))
     : visibleBase
   const selectionMode = selected.length > 0
   const isChannel = chat.kind === 'channel'
+
+  useEffect(() => {
+    if (chat.kind !== 'group' && chat.kind !== 'channel') { setTopics([]); setTopicId(null); return }
+    let alive = true
+    fetch(`/api/chats/${encodeURIComponent(chat.id)}/features?action=topics`, { cache: 'no-store' })
+      .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Не удалось загрузить темы'); return data.topics as Array<{id:string;title:string}> })
+      .then((rows) => { if (alive) setTopics(rows) })
+      .catch(() => { if (alive) setTopics([]) })
+    return () => { alive = false }
+  }, [chat.id, chat.kind])
+
+  const createTopic = async () => {
+    const title = topicTitle.trim()
+    if (title.length < 2) return
+    try {
+      const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'topic', title }) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось создать тему')
+      const created = data.topic as {id?:string;title:string}
+      if (created.id) { setTopics((prev) => prev.some((item) => item.id === created.id) ? prev : [...prev, { id: created.id!, title: created.title }]); setTopicId(created.id) }
+      setTopicTitle(''); setTopicCreateOpen(false); setToast('Тема создана')
+    } catch (error) { setToast(error instanceof Error ? error.message : 'Не удалось создать тему') }
+  }
 
   useEffect(() => {
     if (searchQuery.trim().length < 2) { setSearchMatches(null); return }
@@ -157,7 +183,7 @@ export function Conversation({ chat }: { chat: Chat }) {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })
-  }, [list.length, topic])
+  }, [list.length, topicId])
 
   useEffect(() => {
     if (!toast) return
@@ -463,23 +489,11 @@ export function Conversation({ chat }: { chat: Chat }) {
           </button>
         ) : null}
 
-        {chat.topics ? (
-          <div role="tablist" aria-label="Темы группы" className="no-scrollbar mt-2 flex gap-2 overflow-x-auto">
-            {chat.topics.map((t) => (
-              <button
-                key={t}
-                type="button"
-                role="tab"
-                aria-selected={topic === t}
-                onClick={() => setTopic(t)}
-                className={cn(
-                  'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition',
-                  topic === t ? 'bg-primary text-primary-foreground' : 'glass text-foreground/80',
-                )}
-              >
-                # {t}
-              </button>
-            ))}
+        {(chat.kind === 'group' || chat.kind === 'channel') ? (
+          <div role="tablist" aria-label="Темы группы" className="no-scrollbar mt-2 flex items-center gap-2 overflow-x-auto">
+            <button type="button" role="tab" aria-selected={topicId === null} onClick={() => setTopicId(null)} className={cn('shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition', topicId === null ? 'bg-primary text-primary-foreground' : 'glass text-foreground/80')}>Общие</button>
+            {topics.map((item) => <button key={item.id} type="button" role="tab" aria-selected={topicId === item.id} onClick={() => setTopicId(item.id)} className={cn('shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition', topicId === item.id ? 'bg-primary text-primary-foreground' : 'glass text-foreground/80')}># {item.title}</button>)}
+            <button type="button" onClick={() => setTopicCreateOpen(true)} aria-label="Создать тему" className="glass flex size-8 shrink-0 items-center justify-center rounded-full text-primary transition hover:bg-primary/10">+</button>
           </div>
         ) : null}
       </header>
@@ -505,7 +519,7 @@ export function Conversation({ chat }: { chat: Chat }) {
 
           {visible.length === 0 ? (
             <p className="glass mx-auto my-10 rounded-full px-4 py-2 text-sm text-muted-foreground">
-              {topic ? `В теме «${topic}» пока нет сообщений` : 'Сообщений пока нет'}
+              {topicId ? `В теме «${topics.find((item) => item.id === topicId)?.title ?? '…'}» пока нет сообщений` : 'Сообщений пока нет'}
             </p>
           ) : null}
 
@@ -627,13 +641,13 @@ export function Conversation({ chat }: { chat: Chat }) {
                     .then(() => { setEditingMessage(null); setToast('Сообщение изменено') })
                     .catch((error) => setToast(error instanceof Error ? error.message : 'Не удалось изменить сообщение'))
                 } else {
-                  sendMessage(chat.id, text, replyTo?.id, silentNext)
+                  sendMessage(chat.id, text, replyTo?.id, silentNext, topicId)
                   setSilentNext(false)
                   setReplyTo(null)
                 }
               }}
               onSendAttachment={(attachment, caption) => {
-                sendAttachment(chat.id, attachment, replyTo?.id, caption)
+                sendAttachment(chat.id, attachment, replyTo?.id, caption, topicId)
                 setReplyTo(null)
               }}
             />
@@ -684,6 +698,16 @@ export function Conversation({ chat }: { chat: Chat }) {
             </div>
             {reportError ? <p role="alert" className="mt-3 text-sm text-destructive">{reportError}</p> : null}
             <button type="button" disabled={reportBusy || reportDescription.trim().length < 10} onClick={() => void submitComplaint()} className="mt-4 h-12 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-45">{reportBusy ? 'Отправляем…' : 'Отправить жалобу владельцу'}</button>
+          </section>
+        </div>
+      ) : null}
+      {topicCreateOpen ? (
+        <div className="pg-backdrop-enter fixed inset-0 z-[136] flex items-end justify-center bg-black/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setTopicCreateOpen(false)}>
+          <section role="dialog" aria-modal="true" aria-label="Создать тему" className="pg-dialog-enter glass-strong glass-sheen w-full max-w-md rounded-t-3xl p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-2xl sm:rounded-3xl" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-lg font-bold">Новая тема</h2><button type="button" onClick={() => setTopicCreateOpen(false)} className="rounded-full p-2 hover:bg-foreground/8"><X className="size-4" /></button></div>
+            <label className="block text-sm font-semibold">Название темы<input autoFocus value={topicTitle} onChange={(event) => setTopicTitle(event.target.value)} maxLength={60} placeholder="Например, Объявления" className="mt-2 h-11 w-full rounded-xl border border-border bg-background/60 px-3 text-sm outline-none focus:border-primary" /></label>
+            <p className="mt-2 text-xs text-muted-foreground">У каждой темы будет отдельная лента сообщений.</p>
+            <button type="button" disabled={topicTitle.trim().length < 2} onClick={() => void createTopic()} className="mt-4 h-11 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-45">Создать тему</button>
           </section>
         </div>
       ) : null}
