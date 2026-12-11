@@ -89,7 +89,27 @@ export function MessageBubble({
         <div
           role="button"
           tabIndex={0}
-          onClick={selectionMode ? actions.onSelect : actions.onToggleMenu}
+          onClick={selectionMode ? actions.onSelect : undefined}
+          onPointerDown={() => {
+            if (selectionMode) return
+            if (holdTimer.current) clearTimeout(holdTimer.current)
+            holdTimer.current = setTimeout(() => {
+              actions.onToggleMenu()
+              holdTimer.current = null
+            }, 500)
+          }}
+          onPointerUp={() => {
+            if (holdTimer.current) clearTimeout(holdTimer.current)
+            holdTimer.current = null
+          }}
+          onPointerLeave={() => {
+            if (holdTimer.current) clearTimeout(holdTimer.current)
+            holdTimer.current = null
+          }}
+          onPointerCancel={() => {
+            if (holdTimer.current) clearTimeout(holdTimer.current)
+            holdTimer.current = null
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault()
