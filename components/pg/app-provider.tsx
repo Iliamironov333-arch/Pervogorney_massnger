@@ -25,7 +25,7 @@ interface AppState {
   openChat: (id: string | null) => void
   createChat: (userId: string) => Promise<void>
   sendMessage: (chatId: string, text: string, replyToId?: string) => void
-  sendAttachment: (chatId: string, attachment: MessageAttachment, replyToId?: string) => void
+  sendAttachment: (chatId: string, attachment: MessageAttachment, replyToId?: string, caption?: string) => void
   replaceAttachment: (chatId: string, messageId: string, attachment: MessageAttachment) => Promise<void>
   deleteMessages: (chatId: string, ids: string[], deleteForEveryone?: boolean) => Promise<void>
   editMessage: (chatId: string, messageId: string, text: string) => Promise<void>
@@ -203,10 +203,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })()
   }, [refreshChats, updateChat])
 
-  const sendAttachment = useCallback((chatId: string, attachment: MessageAttachment, replyToId?: string) => {
+  const sendAttachment = useCallback((chatId: string, attachment: MessageAttachment, replyToId?: string, caption = '') => {
     const tempId = `pending-${crypto.randomUUID()}`
     const optimistic: Message = {
-      id: tempId, authorId: ME_ID, text: attachment.name, time: nowTime(), createdAt: new Date().toISOString(),
+      id: tempId, authorId: ME_ID, text: caption, time: nowTime(), createdAt: new Date().toISOString(),
       kind: attachment.type, attachment, status: 'sending', replyToId,
     }
     setMessages((prev) => ({ ...prev, [chatId]: [...(prev[chatId] ?? []), optimistic] }))
@@ -214,7 +214,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: '', replyToId, attachment }),
+          body: JSON.stringify({ text: caption, replyToId, attachment }),
         })
         const data = await response.json()
         if (!response.ok) throw new Error(data.error || 'Не удалось сохранить вложение')

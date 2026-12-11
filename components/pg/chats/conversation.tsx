@@ -496,8 +496,8 @@ export function Conversation({ chat }: { chat: Chat }) {
                   setReplyTo(null)
                 }
               }}
-              onSendAttachment={(attachment) => {
-                sendAttachment(chat.id, attachment, replyTo?.id)
+              onSendAttachment={(attachment, caption) => {
+                sendAttachment(chat.id, attachment, replyTo?.id, caption)
                 setReplyTo(null)
               }}
             />

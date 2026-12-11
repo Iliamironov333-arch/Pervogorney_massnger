@@ -58,6 +58,7 @@ export function MessageBubble({
   actions: BubbleActions
   onReupload?: (file: File) => Promise<void>
 }) {
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   if (message.kind === 'service') {
     return (
       <div className="flex justify-center py-1">

@@ -20,12 +20,14 @@ export function Composer({
   replyTo: Message | null
   onCancelReply: () => void
   onSend: (text: string) => void
-  onSendAttachment: (attachment: MessageAttachment) => void
+  onSendAttachment: (attachment: MessageAttachment, caption: string) => void
   onDraft: (text: string) => void
 }) {
   const [text, setText] = useState(initialDraft)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
+  const [pendingFile, setPendingFile] = useState<File | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [recording, setRecording] = useState(false)
   const [recordingSeconds, setRecordingSeconds] = useState(0)
   const recorderRef = useRef<MediaRecorder | null>(null)
@@ -42,26 +44,24 @@ export function Composer({
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`
   }
 
-  const submit = () => {
+  const submit = async () => {
     const value = text.trim()
+    if (pendingFile) {
+      setUploading(true); setUploadError(null)
+      try { const attachment = await uploadCloudinaryAttachment(pendingFile); onSendAttachment(attachment, value); setPendingFile(null); if (previewUrl) URL.revokeObjectURL(previewUrl); setPreviewUrl(null); setText(''); if (fileRef.current) fileRef.current.value = ''; requestAnimationFrame(resize) }
+      catch (error) { setUploadError(error instanceof Error ? error.message : 'Не удалось загрузить файл') }
+      finally { setUploading(false) }
+      return
+    }
     if (!value) return
-    onSend(value)
-    setText('')
-    requestAnimationFrame(resize)
+    onSend(value); setText(''); requestAnimationFrame(resize)
   }
 
-  const uploadFile = async (file: File) => {
+  const chooseFile = (file: File) => {
     setUploadError(null)
-    setUploading(true)
-    try {
-      const attachment = await uploadCloudinaryAttachment(file)
-      onSendAttachment(attachment)
-    } catch (error) {
-      setUploadError(error instanceof Error ? error.message : 'Не удалось загрузить файл')
-    } finally {
-      setUploading(false)
-      if (fileRef.current) fileRef.current.value = ''
-    }
+    if (previewUrl) URL.revokeObjectURL(previewUrl)
+    setPendingFile(file)
+    setPreviewUrl(file.type.startsWith('image/') || file.type.startsWith('video/') ? URL.createObjectURL(file) : null)
   }
 
   const startRecording = async () => {
@@ -95,7 +95,7 @@ export function Composer({
         }
         const type = blob.type || 'audio/webm'
         const extension = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm'
-        void uploadFile(new File([blob], `Голосовое-${Date.now()}.${extension}`, { type }))
+        chooseFile(new File([blob], `Голосовое-${Date.now()}.${extension}`, { type }))
       }
       recorder.start()
       setRecording(true)
@@ -139,7 +139,8 @@ export function Composer({
           </IconButton>
         </div>
       ) : null}
-      {uploading ? <p className="px-4 pt-2 text-xs text-primary">Загружаем медиа в Cloudinary…</p> : null}
+      {pendingFile ? <div className="mx-3 mt-3 flex items-center gap-3 rounded-2xl bg-foreground/5 p-2.5">{previewUrl && pendingFile.type.startsWith('image/') ? <img src={previewUrl} alt="Предпросмотр вложения" className="size-16 rounded-xl object-cover" /> : <div className="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary"><Paperclip className="size-5" /></div>}<div className="min-w-0 flex-1"><p className="text-sm font-semibold">Вложение прикреплено</p><p className="text-xs text-muted-foreground">Отправится вместе с текстом</p></div><IconButton label="Убрать вложение" type="button" onClick={() => { setPendingFile(null); if (previewUrl) URL.revokeObjectURL(previewUrl); setPreviewUrl(null); if (fileRef.current) fileRef.current.value = '' }}><X className="size-4" /></IconButton></div> : null}
+      {uploading ? <p className="px-4 pt-2 text-xs text-primary">Загружаем и отправляем…</p> : null}
       {recording ? <p className="px-4 pt-2 text-xs text-primary">Идёт запись голосового · {recordingSeconds} сек. Нажмите на микрофон, чтобы отправить.</p> : null}
       {uploadError ? <p role="alert" className="px-4 pt-2 text-xs text-destructive">{uploadError}</p> : null}
       <form
@@ -156,7 +157,7 @@ export function Composer({
           className="hidden"
           onChange={(e) => {
             const file = e.currentTarget.files?.[0]
-            if (file) void uploadFile(file)
+            if (file) chooseFile(file)
           }}
         />
         <IconButton
@@ -189,7 +190,7 @@ export function Composer({
           placeholder="Сообщение"
           className="no-scrollbar max-h-40 min-h-10 flex-1 resize-none bg-transparent px-1 py-2 text-base leading-6 outline-none placeholder:text-muted-foreground"
         />
-        {text.trim() ? (
+        {text.trim() || pendingFile ? (
           <IconButton
             type="submit"
             label="Отправить"
@@ -201,7 +202,7 @@ export function Composer({
           <IconButton
             label={recording ? 'Остановить и отправить голосовое' : 'Записать голосовое сообщение'}
             type="button"
-            disabled={uploading}
+            disabled={uploading || !!pendingFile}
             onClick={() => recording ? stopRecording() : void startRecording()}
             className={recording ? 'bg-primary text-primary-foreground' : undefined}
           >
