@@ -33,6 +33,7 @@ export function GroupProfileOverlay({ chat, onClose, onSaved }: { chat: Chat; on
   }, [chat.id])
   const isOwner = data?.chat?.role === 'owner'
   const canEdit = isOwner || data?.chat?.can_change_info
+  const canManageMembers = isOwner || (data?.chat?.role === 'admin' && data?.chat?.can_manage_members === true)
   async function save() {
     setBusy(true); setNotice('')
     try {
@@ -77,7 +78,16 @@ export function GroupProfileOverlay({ chat, onClose, onSaved }: { chat: Chat; on
     const r = await fetch('/api/chats/' + encodeURIComponent(chat.id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     const d = await r.json()
     if (!r.ok) { setNotice(d.error || 'Не удалось изменить права'); return }
-    setData((prev: any) => ({ ...prev, members: prev.members.map((m: any) => m.user_id === memberId ? { ...m, [key === 'canChangeInfo' ? 'can_change_info' : 'can_invite']: value } : m) }))
+    const fieldMap: Record<string,string> = { canChangeInfo:'can_change_info', canInvite:'can_invite', canDeleteMessages:'can_delete_messages', canPinMessages:'can_pin_messages', canManageMembers:'can_manage_members', canPost:'can_post', canAnnounce:'can_announce' }
+    setData((prev: any) => ({ ...prev, members: prev.members.map((m: any) => m.user_id === memberId ? { ...m, [fieldMap[key]]: value } : m) }))
+  }
+  async function removeMember(memberId:string) {
+    if(!window.confirm('Удалить участника из группы?')) return
+    const r=await fetch('/api/chats/'+encodeURIComponent(chat.id),{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:memberId})})
+    const d=await r.json()
+    if(!r.ok){setNotice(d.error||'Не удалось удалить участника');return}
+    setData((prev:any)=>({...prev,members:prev.members.filter((m:any)=>m.user_id!==memberId)}))
+    setNotice('Участник удалён')
   }
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/55 p-3" role="dialog" aria-modal="true" aria-label="Профиль группы">
@@ -118,7 +128,7 @@ export function GroupProfileOverlay({ chat, onClose, onSaved }: { chat: Chat; on
           <div className="mt-5 border-t border-border pt-4"><h3 className="font-semibold">Участники и права</h3>
             <div className="mt-3 space-y-3">{(data.members || []).map((m: any) => <div key={m.user_id} className="rounded-2xl border border-border/70 p-3">
               <div className="flex items-center justify-between gap-2"><span className="font-medium">{m.name}</span><span className="text-xs text-muted-foreground">{m.role === 'owner' ? 'Владелец' : m.role === 'admin' ? 'Администратор' : 'Участник'}</span></div>
-              {(isOwner || (data.chat.role === 'admin' && data.chat.can_manage_members)) && m.role !== 'owner' ? <div className="mt-2 flex flex-wrap gap-3 text-xs">
+              {isOwner && m.role !== 'owner' ? <div className="mt-2 flex flex-wrap gap-3 text-xs">
                 <label className="flex items-center gap-2">Роль<select value={m.role} onChange={e=>void setRole(m.user_id,e.target.value as 'admin'|'member')} className="rounded-lg border border-border bg-background px-2 py-1"><option value="member">Участник</option><option value="admin">Администратор</option></select></label>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={!!m.can_change_info} onChange={e => void setPermission(m.user_id, 'canChangeInfo', e.target.checked)} />Может менять настройки группы</label>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={!!m.can_invite} onChange={e => void setPermission(m.user_id, 'canInvite', e.target.checked)} />Может приглашать участников</label>
@@ -128,6 +138,7 @@ export function GroupProfileOverlay({ chat, onClose, onSaved }: { chat: Chat; on
                 <label className="flex items-center gap-2"><input type="checkbox" checked={!!m.can_post} onChange={e=>void setPermission(m.user_id,'canPost',e.target.checked)}/>Может писать сообщения</label>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={!!m.can_announce} onChange={e=>void setPermission(m.user_id,'canAnnounce',e.target.checked)}/>Может публиковать объявления</label>
               </div> : null}
+              {canManageMembers && m.role !== 'owner' && (isOwner || m.role === 'member') ? <button type="button" onClick={()=>void removeMember(m.user_id)} className="mt-3 rounded-full bg-destructive/10 px-3 py-1.5 text-xs font-semibold text-destructive">Удалить участника</button> : null}
             </div>)}</div>
           </div>
         </>}
