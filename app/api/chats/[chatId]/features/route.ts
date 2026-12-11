@@ -45,14 +45,30 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
     if (action === 'search') {
       const q = (url.searchParams.get('q') || '').trim().slice(0, 120)
       const topicParam = url.searchParams.has('topicId') ? url.searchParams.get('topicId') || null : undefined
+      const authorId = url.searchParams.get('authorId') || ''
+      const kind = url.searchParams.get('kind') || 'all'
+      const from = url.searchParams.get('from') || ''
+      const to = url.searchParams.get('to') || ''
       if (topicParam && !validId(topicParam)) return Response.json({ error: 'Некорректная тема' }, { status: 400 })
-      if (q.length < 2) return Response.json({ messages: [] })
-      const rows = await sql`SELECT id::text AS id, author_id AS "authorId", body AS text, created_at AS "createdAt"
+      if (authorId.length > 128) return Response.json({ error: 'Некорректный автор' }, { status: 400 })
+      if (!['all','text','image','video','audio','file','link'].includes(kind)) return Response.json({ error: 'Некорректный тип' }, { status: 400 })
+      const fromDate = from ? new Date(from + 'T00:00:00.000Z') : null
+      const toDate = to ? new Date(to + 'T23:59:59.999Z') : null
+      if ((fromDate && !Number.isFinite(fromDate.getTime())) || (toDate && !Number.isFinite(toDate.getTime()))) return Response.json({ error: 'Некорректный период' }, { status: 400 })
+      if (q.length < 2 && !authorId && kind === 'all' && !from && !to) return Response.json({ messages: [] })
+      const rows = await sql`SELECT id::text AS id, author_id AS "authorId", body AS text, created_at AS "createdAt", attachment
         FROM messenger.messages WHERE chat_id=${chatId}::uuid AND deleted_at IS NULL
           AND (${topicParam === undefined} OR topic_id IS NOT DISTINCT FROM ${topicParam}::uuid)
-          AND body ILIKE ${'%' + q.replace(/[\\%_]/g, '\\$&') + '%'}
+          AND (${q.length < 2} OR body ILIKE ${'%' + q.replace(/[\\%_]/g, '\\$&') + '%'})
+          AND (${!authorId} OR author_id=${authorId})
+          AND (${!fromDate} OR created_at >= ${fromDate?.toISOString() ?? null}::timestamptz)
+          AND (${!toDate} OR created_at <= ${toDate?.toISOString() ?? null}::timestamptz)
+          AND (${kind === 'all'} OR
+            (${kind === 'text'} AND attachment IS NULL AND body !~* 'https?://') OR
+            (${kind === 'link'} AND body ~* 'https?://') OR
+            (${['image','video','audio','file'].includes(kind)} AND attachment->>'type'=${kind}))
           AND NOT EXISTS (SELECT 1 FROM messenger.message_user_deletions d WHERE d.message_id=messenger.messages.id AND d.user_id=${data.user.id})
-        ORDER BY created_at DESC LIMIT 50`
+        ORDER BY created_at DESC LIMIT 100`
       return Response.json({ messages: rows })
     }
     if (action === 'shared') {
@@ -80,9 +96,9 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
       return Response.json({ messages: rows })
     }
     if (action === 'settings') {
-      const rows = await sql`SELECT auto_delete_seconds AS "autoDeleteSeconds",notifications,privacy,storage
+      const rows = await sql`SELECT auto_delete_seconds AS "autoDeleteSeconds",notifications,privacy,storage,appearance
         FROM messenger.chat_settings WHERE chat_id=${chatId}::uuid AND user_id=${data.user.id} LIMIT 1`
-      return Response.json({ settings: rows[0] || { autoDeleteSeconds: 0, notifications: { messages: true, mentions: true, calls: true }, privacy: {}, storage: { autoDownloadImages: true, autoDownloadVideos: false, autoDownloadAudio: true } } })
+      return Response.json({ settings: rows[0] || { autoDeleteSeconds: 0, notifications: { messages: true, mentions: true, calls: true }, privacy: {}, storage: { autoDownloadImages: true, autoDownloadVideos: false, autoDownloadAudio: true }, appearance: { theme: 'default' } } })
     }
     return Response.json({ error: 'Неизвестный запрос' }, { status: 400 })
   } catch (error) {
@@ -106,6 +122,16 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
     if (topicId) {
       const topic = await sql`SELECT 1 FROM messenger.chat_topics WHERE id=${topicId}::uuid AND chat_id=${chatId}::uuid LIMIT 1`
       if (!topic.length) return Response.json({ error: 'Тема не найдена в этой группе' }, { status: 400 })
+    }
+
+    if (action === 'chatAppearance') {
+      const theme = body.theme
+      if (!['default','ocean','forest','sunset','lavender'].includes(String(theme))) return Response.json({ error: 'Неизвестная тема оформления' }, { status: 400 })
+      const rows = await sql`INSERT INTO messenger.chat_settings(chat_id,user_id,appearance)
+        VALUES (${chatId}::uuid,${data.user.id},${JSON.stringify({ theme })}::jsonb)
+        ON CONFLICT(chat_id,user_id) DO UPDATE SET appearance=EXCLUDED.appearance,updated_at=now()
+        RETURNING appearance`
+      return Response.json({ ok: true, appearance: rows[0].appearance })
     }
 
     if (action === 'pin' || action === 'unpin') {
