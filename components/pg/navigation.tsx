@@ -22,7 +22,7 @@ export function BottomBar({ hidden }: { hidden?: boolean }) {
     <nav
       aria-label="Основная навигация"
       className={cn(
-        'pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] transition-all duration-300 md:hidden',
+        'pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(env(safe-area-inset-bottom),0.5rem)] transition-all duration-300 md:hidden',
         hidden && 'translate-y-full opacity-0',
       )}
     >
