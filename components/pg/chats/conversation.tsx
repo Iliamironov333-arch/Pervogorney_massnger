@@ -175,7 +175,7 @@ export function Conversation({ chat }: { chat: Chat }) {
             </IconButton>
             {chat.kind === 'personal' && chat.personId ? (
               <button type="button" onClick={() => setProfileOpen(true)} aria-label={`Открыть профиль: ${chat.title}`} className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl px-1 py-1 text-left transition hover:bg-foreground/5 active:scale-[0.99]">
-                <Avatar initials={chat.initials} tone={chat.tone} kind={chat.kind} size={40} online={people[chat.personId]?.online} />
+                <Avatar initials={chat.initials} tone={chat.tone} kind={chat.kind} size={40} src={chat.avatarUrl} online={people[chat.personId]?.online} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1 truncate text-[15px] font-semibold">
                     <span className="truncate">{chat.title}</span>
