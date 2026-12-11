@@ -22,5 +22,12 @@ export async function deliverScheduledMessages(env: ScheduledEnv) {
       RETURNING id
     )
     SELECT count(*)::int AS delivered FROM inserted`
+  await sql`INSERT INTO messenger.message_user_deletions(message_id,user_id)
+    SELECT m.id,settings.user_id
+    FROM messenger.messages m
+    JOIN messenger.chat_settings settings ON settings.chat_id=m.chat_id AND settings.auto_delete_seconds>0
+    WHERE m.deleted_at IS NULL
+      AND m.created_at < now() - (settings.auto_delete_seconds * interval '1 second')
+    ON CONFLICT(message_id,user_id) DO NOTHING`
   return Number(rows[0]?.delivered || 0)
 }
