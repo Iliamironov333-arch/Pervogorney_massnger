@@ -92,9 +92,9 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
         m.reply_to_id::text AS "replyToId", (m.edited_at IS NOT NULL) AS edited,
         EXISTS(SELECT 1 FROM messenger.message_pins mp WHERE mp.message_id=m.id) AS pinned,
         m.forwarded_from AS "forwardedFrom",
-        (SELECT jsonb_build_object('id',pl.id::text,'question',pl.question,'multipleAnswers',pl.multiple_answers,'isQuiz',pl.is_quiz,
+        (SELECT jsonb_build_object('id',pl.id::text,'question',pl.question,'multipleAnswers',pl.multiple_answers,'isQuiz',pl.is_quiz,'anonymous',pl.anonymous,'correctOptionIndex',pl.correct_option_index,
           'options',(SELECT jsonb_agg(jsonb_build_object('id',op.id::text,'label',op.label,'votes',(SELECT count(*)::int FROM messenger.poll_votes pv WHERE pv.option_id=op.id),
-            'mine',EXISTS(SELECT 1 FROM messenger.poll_votes pv WHERE pv.option_id=op.id AND pv.user_id=${session.user.id})) ORDER BY op.option_index)
+            'mine',EXISTS(SELECT 1 FROM messenger.poll_votes pv WHERE pv.option_id=op.id AND pv.user_id=${session.user.id}),'correct',op.option_index=pl.correct_option_index) ORDER BY op.option_index)
             FROM messenger.poll_options op WHERE op.poll_id=pl.id))
           FROM messenger.polls pl WHERE pl.message_id=m.id) AS poll,
         COALESCE(p.display_name, u.name, 'Пользователь') AS "authorName",
