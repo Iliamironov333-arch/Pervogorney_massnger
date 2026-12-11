@@ -43,7 +43,7 @@ export async function PATCH(request: Request) {
     const avatarUrl = typeof body.avatarUrl === 'string' ? body.avatarUrl.trim() : undefined
     const contactEmail = typeof body.contactEmail === 'string' ? body.contactEmail.trim() : undefined
     const phone = typeof body.phone === 'string' ? body.phone.trim() : undefined
-    const username = typeof body.username === 'string' ? body.username.trim().replace(/^@/,'').toLowerCase() : undefined
+    const username = typeof body.username === 'string' ? (body.username.trim().replace(/^@/,'').toLowerCase() || null) : undefined
     const profileVideoUrl = typeof body.profileVideoUrl === 'string' ? body.profileVideoUrl.trim() : undefined
     const publicProfile = typeof body.publicProfile === 'boolean' ? body.publicProfile : undefined
     const contactWebsite = typeof body.contactWebsite === 'string' ? body.contactWebsite.trim() : undefined
