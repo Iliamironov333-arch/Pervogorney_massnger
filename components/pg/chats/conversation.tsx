@@ -71,6 +71,9 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [scheduleText, setScheduleText] = useState('')
   const [scheduleAt, setScheduleAt] = useState('')
   const [scheduleSilent, setScheduleSilent] = useState(false)
+  const [scheduledItems, setScheduledItems] = useState<Array<{id:string;text:string;sendAt:string;silent:boolean;topicId?:string|null;topicTitle?:string|null}>>([])
+  const [scheduleLoading, setScheduleLoading] = useState(false)
+  const [cancelScheduleBusy, setCancelScheduleBusy] = useState<string | null>(null)
   const [silentNext, setSilentNext] = useState(false)
   const [pollQuestion, setPollQuestion] = useState('')
   const [pollOptionsText, setPollOptionsText] = useState('Да\nНет')
@@ -264,6 +267,42 @@ export function Conversation({ chat }: { chat: Chat }) {
       setReportError(error instanceof Error ? error.message : 'Не удалось отправить жалобу')
     } finally {
       setReportBusy(false)
+    }
+  }
+
+  const loadScheduled = useCallback(async () => {
+    setScheduleLoading(true)
+    try {
+      const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features?action=scheduled`, { cache: 'no-store' })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось загрузить отложенные сообщения')
+      setScheduledItems(data.scheduled || [])
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'Не удалось загрузить отложенные сообщения')
+    } finally {
+      setScheduleLoading(false)
+    }
+  }, [chat.id])
+
+  useEffect(() => {
+    if (scheduleOpen) void loadScheduled()
+  }, [scheduleOpen, loadScheduled])
+
+  const cancelScheduled = async (id: string) => {
+    setCancelScheduleBusy(id)
+    try {
+      const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'cancelSchedule', scheduledId: id }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось отменить отправку')
+      setScheduledItems((items) => items.filter((item) => item.id !== id))
+      setToast('Отложенная отправка отменена')
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'Не удалось отменить отправку')
+    } finally {
+      setCancelScheduleBusy(null)
     }
   }
 
@@ -724,6 +763,22 @@ export function Conversation({ chat }: { chat: Chat }) {
             <label className="mt-3 block text-sm font-semibold">Дата и время<input type="datetime-local" value={scheduleAt} onChange={e=>setScheduleAt(e.target.value)} className="mt-2 h-11 w-full rounded-xl border border-border bg-background/60 px-3 text-sm"/></label>
             <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={scheduleSilent} onChange={e=>setScheduleSilent(e.target.checked)} className="size-4 accent-primary"/>Отправить без звука</label>
             <button type="button" disabled={!scheduleText.trim()||!scheduleAt} onClick={()=>void createScheduled()} className="mt-4 h-11 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-45">Запланировать</button>
+            <div className="mt-5 border-t border-border/70 pt-4">
+              <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">Запланированные сообщения</h3><span className="text-xs text-muted-foreground">{scheduledItems.length}</span></div>
+              {scheduleLoading ? <p className="py-4 text-center text-xs text-muted-foreground">Загружаем…</p> : scheduledItems.length ? (
+                <div className="max-h-44 space-y-2 overflow-y-auto pr-1">
+                  {scheduledItems.map((item) => (
+                    <div key={item.id} className="flex items-start gap-3 rounded-xl bg-foreground/5 p-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="whitespace-pre-wrap break-words text-sm">{item.text}</p>
+                        <p className="mt-1 text-[11px] text-muted-foreground">{new Date(item.sendAt).toLocaleString('ru-RU')}{item.topicTitle ? ` · #${item.topicTitle}` : ''}{item.silent ? ' · без звука' : ''}</p>
+                      </div>
+                      <button type="button" disabled={cancelScheduleBusy === item.id} onClick={() => void cancelScheduled(item.id)} className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50">{cancelScheduleBusy === item.id ? '…' : 'Отменить'}</button>
+                    </div>
+                  ))}
+                </div>
+              ) : <p className="py-3 text-center text-xs text-muted-foreground">Нет запланированных сообщений.</p>}
+            </div>
           </section>
         </div>
       ) : null}
