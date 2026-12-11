@@ -75,6 +75,7 @@ export interface Message {
   voice?: { duration: string; bars: number[] }
   file?: { name: string; size: string }
   attachment?: MessageAttachment
+  announcement?: boolean
   poll?: { id?: string; question: string; multipleAnswers?: boolean; isQuiz?: boolean; anonymous?: boolean; correctOptionIndex?: number | null; options: { id?: string; label: string; votes: number; mine?: boolean; correct?: boolean }[] }
 }
 
