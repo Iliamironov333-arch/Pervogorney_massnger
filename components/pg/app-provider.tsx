@@ -165,12 +165,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [userId, activeChatId, refreshChats, fetchMessages])
 
   const openChat = useCallback((id: string | null) => {
-    setActiveChatId(id)
     activeTopicRef.current = undefined
+    activeChatRef.current = id
+    setActiveChatId(id)
     if (!id) return
-    updateChat(id, { unread: 0 })
-    void fetchMessages(id).catch((error) => console.error(error))
-  }, [fetchMessages, updateChat])
+
+    const finishOpening = () => {
+      updateChat(id, { unread: 0 })
+      void fetchMessages(id).catch((error) => console.error('Open chat failed', error))
+    }
+
+    // Agent and other system chats may be returned by a fresh API request
+    // before they have appeared in the provider's local chat list.
+    if (chats.some((chat) => chat.id === id)) {
+      finishOpening()
+      return
+    }
+
+    void (async () => {
+      await refreshChats()
+      finishOpening()
+    })().catch((error) => console.error('Could not refresh chats before opening', error))
+  }, [chats, fetchMessages, refreshChats, updateChat])
 
   const loadMessages = useCallback(async (chatId: string, topicId?: string | null) => {
     activeTopicRef.current = topicId
