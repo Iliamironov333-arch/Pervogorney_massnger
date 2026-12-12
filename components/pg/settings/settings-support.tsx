@@ -13,9 +13,22 @@ export function SettingsSupport() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   async function talkToAgent() {
-    const chat = chats.find((item) => item.kind === 'agent')
-    if (!chat) { setNotice('Чат с ИИ-агентом пока недоступен'); return }
-    setTab('chats'); openChat(chat.id)
+    setBusy(true)
+    setNotice('')
+    try {
+      // Refresh the system chat: Settings can open before the chat list loads.
+      const response = await fetch('/api/chats', { cache: 'no-store' })
+      const data = await response.json() as { chats?: Array<{ id: string; kind: string }>; error?: string }
+      if (!response.ok) throw new Error(data.error || 'Не удалось открыть ИИ-агента')
+      const agent = data.chats?.find((item) => item.kind === 'agent')
+      if (!agent?.id) throw new Error('Чат с ИИ-агентом не найден')
+      setTab('chats')
+      openChat(agent.id)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Не удалось открыть ИИ-агента')
+    } finally {
+      setBusy(false)
+    }
   }
   async function talkToBoss() {
     setBusy(true); setNotice('')
