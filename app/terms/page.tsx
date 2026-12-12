@@ -6,7 +6,7 @@ export default function TermsPage() {
       <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center" style={{ backgroundImage: 'var(--wallpaper)' }} />
       <div aria-hidden className="pointer-events-none fixed inset-0 -z-10" style={{ background: 'var(--wallpaper-tint)' }} />
       <article className="glass-strong glass-sheen mx-auto max-w-3xl rounded-[2rem] p-6 sm:p-10">
-        <a href="/" className="inline-flex rounded-full px-3 py-2 text-sm text-primary transition hover:bg-primary/10">← Вернуться в мессенджер</a>
+        <Link href="/" className="inline-flex rounded-full px-3 py-2 text-sm text-primary transition hover:bg-primary/10">← Вернуться в мессенджер</Link>
         <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-primary">Первогорный · официальный документ</p>
         <h1 className="mt-2 font-display text-3xl font-bold">Правила использования</h1>
         <p className="mt-2 text-sm text-muted-foreground">Редакция от 6 декабря 2026 года</p>
