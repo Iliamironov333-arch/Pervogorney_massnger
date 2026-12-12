@@ -24,11 +24,19 @@ export function MenuView() {
     )
   }, [query])
 
-  const openAgent = () => {
-    const agent = chats.find((c) => c.kind === 'agent')
-    if (!agent) return
-    setTab('chats')
-    openChat(agent.id)
+  const openAgent = async () => {
+    try {
+      // The menu can be opened before the initial chat list finishes loading.
+      const response = await fetch('/api/chats', { cache: 'no-store' })
+      const data = await response.json() as { chats?: Array<{ id: string; kind: string }>; error?: string }
+      if (!response.ok) throw new Error(data.error || 'Не удалось открыть ИИ-агента')
+      const agent = data.chats?.find((chat) => chat.kind === 'agent')
+      if (!agent?.id) throw new Error('Чат с ИИ-агентом не найден')
+      setTab('chats')
+      openChat(agent.id)
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Не удалось открыть ИИ-агента')
+    }
   }
 
   return (
