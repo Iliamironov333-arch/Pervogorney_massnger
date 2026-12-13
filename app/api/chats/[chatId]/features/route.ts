@@ -224,14 +224,14 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
         const isCorrectQuizAnswer = poll[0].is_quiz === true && Number(option[0].option_index) === Number(poll[0].correct_option_index)
         const rewardCups = Number(poll[0].reward_cups || 0), rewardPercent = Number(poll[0].reward_percent || 0), rewardEmeralds = Number(poll[0].reward_emeralds || 0)
         if (isCorrectQuizAnswer && data.user.id !== poll[0].author_id && rewardCups+rewardPercent+rewardEmeralds > 0) {
-          const claim = await sql`INSERT INTO messenger.poll_reward_claims(poll_id,user_id) VALUES (${body.pollId}::uuid,${data.user.id}) ON CONFLICT DO NOTHING RETURNING poll_id`
-          if (claim.length) {
-            await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,cups,work_percent,emeralds)
-              VALUES (${data.user.id},ARRAY['Разнорабочий'],0,${rewardCups},100+${rewardPercent},${rewardEmeralds})
-              ON CONFLICT(user_id) DO UPDATE SET cups=messenger.company_employees.cups+EXCLUDED.cups,
-              work_percent=messenger.company_employees.work_percent+${rewardPercent},emeralds=messenger.company_employees.emeralds+EXCLUDED.emeralds,updated_at=now()`
-            await sql`INSERT INTO messenger.company_ledger(user_id,entry_type,cups_delta,percent_delta,note,created_by,emeralds_delta)
-              VALUES (${data.user.id},'poll_quiz_reward',${rewardCups},${rewardPercent},'Награда за правильный ответ в викторине',${poll[0].author_id},${rewardEmeralds})`
+          const employee = await sql`SELECT 1 FROM messenger.company_employees WHERE user_id=${data.user.id} LIMIT 1`
+          if (employee.length) {
+            const claim = await sql`INSERT INTO messenger.poll_reward_claims(poll_id,user_id) VALUES (${body.pollId}::uuid,${data.user.id}) ON CONFLICT DO NOTHING RETURNING poll_id`
+            if (claim.length) {
+              await sql`UPDATE messenger.company_employees SET cups=cups+${rewardCups},work_percent=work_percent+${rewardPercent},emeralds=emeralds+${rewardEmeralds},updated_at=now() WHERE user_id=${data.user.id}`
+              await sql`INSERT INTO messenger.company_ledger(user_id,entry_type,cups_delta,percent_delta,note,created_by,emeralds_delta)
+                VALUES (${data.user.id},'poll_quiz_reward',${rewardCups},${rewardPercent},'Награда за правильный ответ в викторине',${poll[0].author_id},${rewardEmeralds})`
+            }
           }
         }
       }
