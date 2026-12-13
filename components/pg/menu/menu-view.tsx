@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ChevronRight, Gem, Info, Lock, Search, X, BriefcaseBusiness, CheckCircle2, Plus, Waves, Crown, UserRound, ShieldCheck, Hammer, Users, ThumbsUp, ThumbsDown, Archive, Sparkles, ClipboardList, ImagePlus, CalendarDays, ChevronDown, History, Clock3, Percent, Trophy, Package, Gift, Flag } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Gem, Info, Lock, Search, X, BriefcaseBusiness, Gamepad2, CheckCircle2, Plus, Waves, Crown, UserRound, ShieldCheck, Hammer, Users, ThumbsUp, ThumbsDown, Archive, Sparkles, ClipboardList, ImagePlus, CalendarDays, ChevronDown, History, Clock3, Percent, Trophy, Package, Gift, Flag } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useApp } from '../app-provider'
 import { GlassCard, IconButton } from '../ui'
@@ -113,7 +113,7 @@ function CategoryDetail({ category, onBack }: { category: MenuCategory; onBack: 
 
       {category.id === 'company' ? <CompanyView /> : null}
       {category.id === 'employees' ? <EmployeesView /> : null}
-      {category.id === 'games' ? <GamesShopView /> : null}
+      {category.id === 'store' ? <StoreView /> : null}
       {category.id === 'leagues' ? <LeagueDirectory /> : null}
       {category.id === 'professions' ? <ProfessionsView /> : null}
       {category.id === 'projects' ? <ProjectsView /> : null}
@@ -129,12 +129,12 @@ function CategoryDetail({ category, onBack }: { category: MenuCategory; onBack: 
           <p>Раздел доступен только уполномоченным лицам. Права доступа назначаются через систему ролей.</p>
         </GlassCard>
       ) : null}
-      {category.note && category.id !== 'leagues' && category.id !== 'games' ? (
+      {category.note && category.id !== 'leagues' && category.id !== 'store' ? (
         <GlassCard className="flex items-start gap-3 p-4 text-sm leading-relaxed">
           <Info aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
           <p>{category.note}</p>
         </GlassCard>
-      ) : null}{category.id !== 'company' && category.id !== 'games' && category.id !== 'leagues' && category.id !== 'professions' && category.id !== 'projects' && category.id !== 'admin' && category.id !== 'tasks' && category.id !== 'salary' && category.id !== 'events' && category.id !== 'employees' ? (
+      ) : null}{category.id !== 'company' && category.id !== 'store' && category.id !== 'leagues' && category.id !== 'professions' && category.id !== 'projects' && category.id !== 'admin' && category.id !== 'tasks' && category.id !== 'salary' && category.id !== 'events' && category.id !== 'employees' ? (
         <GlassCard as="section" className="overflow-hidden">
           <ul className="divide-y divide-border">
             {category.items.map((item) => (
@@ -464,6 +464,95 @@ function AdminTasksView(){
  <div className="mt-4 rounded-2xl border border-border/70 p-3"><h3 className="font-semibold">Дополнительные результаты на рассмотрении <span className="text-xs text-muted-foreground">({(data.extraResults||[]).length})</span></h3>{data.extraResults?.length?data.extraResults.map((x:any)=><article key={x.id} className="mt-3 rounded-xl bg-foreground/5 p-3"><b className="text-sm">{x.title}</b><p className="mt-1 text-xs text-muted-foreground">{x.employee_name} · {new Date(x.created_at).toLocaleString('ru-RU')}</p>{x.description?<p className="mt-2 text-sm">{x.description}</p>:null}{x.image_url?<a href={x.image_url} target="_blank" rel="noreferrer" className="mt-2 block"><img src={x.image_url} alt="Фото дополнительного результата" className="max-h-64 w-full rounded-xl object-cover"/></a>:null}<div className="mt-3 grid grid-cols-2 gap-2"><button onClick={()=>void reviewExtra(x.id,'approve')} className="rounded-xl bg-primary py-2.5 text-xs font-semibold text-primary-foreground">Одобрить</button><button onClick={()=>void reviewExtra(x.id,'reject')} className="rounded-xl border py-2.5 text-xs font-semibold">Не одобрять</button></div></article>):<p className="mt-2 text-sm text-muted-foreground">Новых результатов пока нет.</p>}</div>{notice?<p className="mt-3 rounded-xl bg-primary/10 p-3 text-sm text-primary">{notice}</p>:null}</section>
 }
 
+
+function StoreView() {
+  const [section, setSection] = useState<'subscriptions' | 'games'>('subscriptions')
+  return (
+    <section className="flex min-w-0 flex-col gap-4 pb-8">
+      <div className="glass glass-sheen rounded-3xl border border-primary/20 p-4">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Первогорный · единый каталог</p>
+        <h2 className="mt-1 font-display text-2xl font-bold">Магазин</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Подписки и игровые товары теперь собраны в одном месте.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2 rounded-2xl bg-foreground/5 p-1.5">
+        <button type="button" onClick={() => setSection('subscriptions')} aria-pressed={section === 'subscriptions'} className={cn('flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 text-sm font-semibold transition', section === 'subscriptions' ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground')}><Gem className="size-4"/>Подписки</button>
+        <button type="button" onClick={() => setSection('games')} aria-pressed={section === 'games'} className={cn('flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 text-sm font-semibold transition', section === 'games' ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground')}><Gamepad2 className="size-4"/>Первогорный Games</button>
+      </div>
+      {section === 'games' ? <GamesShopView /> : <SubscriptionShopView />}
+    </section>
+  )
+}
+
+function SubscriptionShopView() {
+  const cards = [
+    {
+      id: 'pro',
+      name: 'PRO',
+      eyebrow: 'Подписка компании',
+      description: 'Дополнительные возможности, товары и услуги компании.',
+      icon: Gem,
+      benefits: ['Доступ к канцелярии', 'Пластилин и краски', 'Услуги Пузырькова', 'Сезонные скидки и преимущества', 'Охранник без отдельного разрешения'],
+    },
+    {
+      id: 'gold',
+      name: 'Золотогорный',
+      eyebrow: 'Комфорт и привилегии',
+      description: 'Больше комфорта и персональных преимуществ на территории компании.',
+      icon: Crown,
+      benefits: ['Более комфортные гамаки', 'Собственный столик', 'Один личный охранник', 'Возможность занять гамак босса с его разрешения', 'Приоритет в акциях', 'Улучшенное оборудование: лопаты и другие инструменты'],
+    },
+    {
+      id: 'game-pass',
+      name: 'Game Pass',
+      eyebrow: 'Игровой доступ',
+      description: 'Расширенные игровые возможности и привилегии в залах.',
+      icon: Gamepad2,
+      benefits: ['Доступ во все залы', 'Доступ в кинотеатр', 'Значок VIP-игрока', '×2 изумрудов', 'VIP-переходы', 'Охрана в бункере', 'Бронирование товаров на рынке', '+6 сердец навсегда', 'Дополнительные преимущества в залах'],
+    },
+  ]
+  return (
+    <div className="flex flex-col gap-4">
+      {cards.map((card, index) => (
+        <article key={card.id} className={cn('glass glass-sheen overflow-hidden rounded-3xl border p-4 sm:p-5', index === 1 ? 'border-amber-400/35' : 'border-border/70')}>
+          <div className="flex items-start gap-3">
+            <span className={cn('flex size-12 shrink-0 items-center justify-center rounded-2xl', index === 1 ? 'bg-amber-400/15 text-amber-600' : 'bg-primary/10 text-primary')}><card.icon className="size-6"/></span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{card.eyebrow}</p>
+              <h3 className="mt-0.5 font-display text-xl font-bold">{card.name}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{card.description}</p>
+            </div>
+          </div>
+          <div className="mt-4 rounded-2xl bg-foreground/[0.035] p-3">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">Преимущества</p>
+            <ul className="space-y-2">
+              {card.benefits.map((benefit) => <li key={benefit} className="flex items-start gap-2 text-sm"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary"/><span>{benefit}</span></li>)}
+            </ul>
+          </div>
+          {card.id === 'pro' ? (
+            <div className="mt-3 rounded-2xl border border-primary/15 bg-primary/[0.045] p-3">
+              <div className="flex items-center justify-between gap-2"><p className="text-sm font-bold">PRO POINTS</p><span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">1 десерт = 20</span></div>
+              <p className="mt-1 text-xs text-muted-foreground">За десерт указывалось начисление от 3 до 30 PRO POINTS; оценка Pay Payments — индивидуальная.</p>
+              <p className="mt-3 text-xs font-bold uppercase tracking-wide text-muted-foreground">Списание PRO POINTS</p>
+              <div className="mt-2 divide-y divide-border/70">
+                {[
+                  ['Карандаши и ластик','4'],
+                  ['Ручка','3'],
+                  ['Охранник','6'],
+                  ['Услуги компании','4'],
+                  ['Пластилин и краски','6'],
+                  ['Товары компании','1'],
+                  ['Заморозить PRO на 2–3 месяца','4'],
+                  ['Сезонные скидки и преимущества','4'],
+                ].map(([label, price]) => <div key={label} className="flex items-center justify-between gap-3 py-2 text-sm"><span>{label}</span><strong className="shrink-0 tabular-nums">{price} P.P.</strong></div>)}
+              </div>
+            </div>
+          ) : null}
+          <div className="mt-3 rounded-xl bg-foreground/[0.035] px-3 py-2 text-xs leading-relaxed text-muted-foreground">Стоимость и срок действия этой подписки в сохранённых условиях не указаны. Они не устанавливаются автоматически.</div>
+        </article>
+      ))}
+    </div>
+  )
+}
 
 function GamesShopView() {
   const [storeId, setStoreId] = useState(gamesStores[0]?.id || 'tolan')
