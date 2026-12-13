@@ -11,7 +11,7 @@ import { CompanyNewsAdmin, CompanyView } from './company-view'
 import { EmployeesView } from './employees-view'
 
 export function MenuView() {
-  const { chats, openChat, setTab } = useApp()
+  const { setTab } = useApp()
   const [query, setQuery] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
   const open = menuCategories.find((c) => c.id === openId) ?? null
@@ -24,18 +24,11 @@ export function MenuView() {
     )
   }, [query])
 
-  const openAgent = () => {
-    const agent = chats.find((c) => c.kind === 'agent')
-    if (!agent) return
-    setTab('chats')
-    openChat(agent.id)
-  }
-
   return (
     <div className="no-scrollbar h-full overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),1.25rem)] pb-32 lg:px-10 lg:pb-10">
       <div className="mx-auto flex max-w-5xl flex-col gap-5">
         {open ? (
-          <CategoryDetail category={open} onBack={() => setOpenId(null)} onAgent={openAgent} />
+          <CategoryDetail category={open} onBack={() => setOpenId(null)} />
         ) : (
           <>
             <header className="flex flex-col gap-1 px-1">
@@ -102,7 +95,7 @@ export function MenuView() {
   )
 }
 
-function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory; onBack: () => void; onAgent: () => void }) {
+function CategoryDetail({ category, onBack }: { category: MenuCategory; onBack: () => void }) {
   return (
     <>
       <header className="flex items-center gap-3">
@@ -141,13 +134,7 @@ function CategoryDetail({ category, onBack, onAgent }: { category: MenuCategory;
           <Info aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
           <p>{category.note}</p>
         </GlassCard>
-      ) : null}
-      {category.id === 'agent' ? (
-        <button type="button" onClick={onAgent} className="flex h-12 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition active:scale-[0.98]">
-          Открыть чат с Agent
-        </button>
-      ) : null}
-      {category.id !== 'company' && category.id !== 'games' && category.id !== 'leagues' && category.id !== 'professions' && category.id !== 'projects' && category.id !== 'admin' && category.id !== 'tasks' && category.id !== 'salary' && category.id !== 'events' && category.id !== 'employees' ? (
+      ) : null}{category.id !== 'company' && category.id !== 'games' && category.id !== 'leagues' && category.id !== 'professions' && category.id !== 'projects' && category.id !== 'admin' && category.id !== 'tasks' && category.id !== 'salary' && category.id !== 'events' && category.id !== 'employees' ? (
         <GlassCard as="section" className="overflow-hidden">
           <ul className="divide-y divide-border">
             {category.items.map((item) => (
