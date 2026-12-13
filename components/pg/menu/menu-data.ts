@@ -1,5 +1,4 @@
 import {
-  Bot,
   Building2,
   CalendarDays,
   ChartColumn,
@@ -115,13 +114,6 @@ export const menuCategories: MenuCategory[] = [
     icon: Gamepad2,
     items: ['Tolan', 'Colours', 'Tasks', 'Беседка'],
     note: 'Цены указаны в изумрудах. Tolan и Беседка используют общий каталог.',
-  },
-  {
-    id: 'agent',
-    title: 'Agent',
-    description: 'ИИ-помощник по делам компании',
-    icon: Bot,
-    items: ['ИИ-помощник', 'Вопросы компании', 'Поиск по документам', 'Помощь сотрудникам', 'Навигация', 'Обработка обращений'],
   },
   {
     id: 'admin',
