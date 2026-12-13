@@ -32,12 +32,12 @@ export async function GET() {
       LEFT JOIN messenger.profiles p ON p.user_id=r.requester_id
       LEFT JOIN neon_auth."user" u ON u.id::text=r.requester_id
       LEFT JOIN messenger.company_proposal_votes v ON v.request_id=r.id
-      WHERE r.request_type IN ('project_item','project_room','profession_change','leave_request')
+      WHERE r.request_type IN ('project_item','project_room','profession_change','leave_request','subscription_topup','subscription_activation')
       GROUP BY r.id,p.display_name,u.name ORDER BY r.created_at DESC`,
     isOwner(user.id)?sql`SELECT u.id::text AS user_id,COALESCE(p.display_name,u.name,'Сотрудник') AS name,u.email,
       COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) AS profession,
       COALESCE(e.fruits,0)::int AS fruits,COALESCE(e.cups,0)::int AS cups,
-      COALESCE(e.work_percent,100)::int AS work_percent,COALESCE(e.non_work_days,0)::int AS non_work_days,COALESCE(e.emeralds,0)::int AS emeralds,e.employee_rank,(u.role='owner') AS is_owner,
+      COALESCE(e.work_percent,100)::int AS work_percent,COALESCE(e.non_work_days,0)::int AS non_work_days,COALESCE(e.emeralds,0)::int AS emeralds,COALESCE(e.pro_points,0)::int AS pro_points,e.employee_rank,(u.role='owner') AS is_owner,
       (SELECT wd.status FROM messenger.company_workdays wd WHERE wd.user_id=u.id::text AND wd.work_date=(now() AT TIME ZONE 'Asia/Yekaterinburg')::date LIMIT 1) AS today_workday_status
       FROM neon_auth."user" u LEFT JOIN messenger.profiles p ON p.user_id=u.id::text
       LEFT JOIN messenger.company_employees e ON e.user_id=u.id::text WHERE COALESCE(u.banned,false)=false ORDER BY name`:Promise.resolve([]),
@@ -69,6 +69,12 @@ export async function POST(request:Request) {
       const requestRows=await sql`SELECT id,request_type,payload,requester_id FROM messenger.company_requests WHERE id=${id}::uuid AND status='pending' LIMIT 1`
       if(!requestRows.length) return Response.json({error:'Заявка уже рассмотрена или не найдена'},{status:404})
       const proposal=requestRows[0]
+      if(String(status)==='approved' && proposal.request_type==='subscription_activation') {
+        const payload=(proposal.payload||{}) as Record<string,unknown>
+        if (!['gold','game-pass'].includes(String(payload.subscription||''))) return Response.json({error:'Некорректная подписка в заявке'},{status:400})
+        const expiresAt = new Date(Date.now() + 7 * 86400000).toISOString()
+        await sql`UPDATE messenger.company_requests SET payload=payload || ${JSON.stringify({approvedAt:new Date().toISOString(),expiresAt,durationDays:7})}::jsonb WHERE id=${id}::uuid`
+      }
       if(String(status)==='approved' && proposal.request_type==='profession_change') {
         const payload=(proposal.payload||{}) as Record<string,unknown>
         const professions=Array.isArray(payload.professions)?payload.professions.filter((x):x is string=>typeof x==='string' && ['Разнорабочий','Строитель','Охранник','Разведчик'].includes(x)): []
@@ -113,16 +119,17 @@ export async function POST(request:Request) {
       const professions=Array.isArray(body.payload?.profession)?body.payload.profession.filter((x):x is string=>typeof x==='string' && ['Разнорабочий','Строитель','Охранник','Разведчик'].includes(x)):['Разнорабочий']
       if(!professions.length || (professions.includes('Разнорабочий') ? professions.length !== 1 : professions.length > 2)) return Response.json({error:'Допустимы максимум две обычные профессии либо только Разнорабочий'},{status:400})
       const fruits=Math.max(0,Math.min(100000,Number(body.payload?.fruits)||0))
+      const proPoints=Math.max(0,Math.min(1000000,Math.floor(Number(body.payload?.pro_points ?? body.payload?.proPoints)||0)))
       const targetRole=await sql`SELECT role FROM neon_auth."user" WHERE id::text=${target} LIMIT 1`
       const targetIsOwner=targetRole[0]?.role==='owner'
       if(name) await sql`INSERT INTO messenger.profiles(user_id,display_name) VALUES(${target},${name}) ON CONFLICT(user_id) DO UPDATE SET display_name=EXCLUDED.display_name,updated_at=now()`
       if(targetIsOwner) {
-        await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,employee_rank) VALUES(${target},${professions},${fruits},'Босс команды') ON CONFLICT(user_id) DO UPDATE SET profession=EXCLUDED.profession,fruits=EXCLUDED.fruits,employee_rank='Босс команды',updated_at=now()`
+        await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,employee_rank,pro_points) VALUES(${target},${professions},${fruits},'Босс команды',${proPoints}) ON CONFLICT(user_id) DO UPDATE SET profession=EXCLUDED.profession,fruits=EXCLUDED.fruits,employee_rank='Босс команды',pro_points=EXCLUDED.pro_points,updated_at=now()`
       } else {
         const cups=Math.max(0,Math.min(100000,Number(body.payload?.cups)||0))
         const percent=Math.max(0,Number(body.payload?.work_percent)||0)
         const emeralds=Math.max(0,Math.min(100000,Number(body.payload?.emeralds)||0))
-        await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,cups,work_percent,emeralds) VALUES(${target},${professions},${fruits},${cups},${percent},${emeralds}) ON CONFLICT(user_id) DO UPDATE SET profession=EXCLUDED.profession,fruits=EXCLUDED.fruits,cups=EXCLUDED.cups,work_percent=EXCLUDED.work_percent,emeralds=EXCLUDED.emeralds,updated_at=now()`
+        await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,cups,work_percent,emeralds,pro_points) VALUES(${target},${professions},${fruits},${cups},${percent},${emeralds},${proPoints}) ON CONFLICT(user_id) DO UPDATE SET profession=EXCLUDED.profession,fruits=EXCLUDED.fruits,cups=EXCLUDED.cups,work_percent=EXCLUDED.work_percent,emeralds=EXCLUDED.emeralds,pro_points=EXCLUDED.pro_points,updated_at=now()`
       }
       return Response.json({ok:true})
     }
