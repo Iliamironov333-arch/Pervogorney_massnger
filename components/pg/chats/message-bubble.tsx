@@ -377,6 +377,8 @@ function MessageBody({ message, mine, onReupload, onPollVote }: { message: Messa
       <span className="flex min-w-64 flex-col gap-2 py-1">
         <span className="font-semibold">{message.poll.question}</span>
         <span className="text-xs text-muted-foreground">{message.poll.isQuiz?'Викторина':message.poll.multipleAnswers?'Можно выбрать несколько вариантов':message.poll.anonymous===false?'Публичный опрос':'Анонимный опрос'} · {total} голосов</span>
+        {message.poll.closesAt ? <span className="text-xs text-muted-foreground">{new Date(message.poll.closesAt).getTime() <= Date.now() ? 'Голосование завершено' : `До ${new Date(message.poll.closesAt).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'})}`}</span> : null}
+        {message.poll.isQuiz && (message.poll.rewardCups || message.poll.rewardPercent || message.poll.rewardEmeralds) ? <span className="text-xs font-medium text-primary">Награда за правильный ответ: {[message.poll.rewardCups ? `${message.poll.rewardCups} кубков` : '',message.poll.rewardPercent ? `+${message.poll.rewardPercent}%` : '',message.poll.rewardEmeralds ? `${message.poll.rewardEmeralds} изумрудов` : ''].filter(Boolean).join(' · ')}</span> : null}
         {options.map((o, i) => {
           const pct = total ? Math.round((o.votes / total) * 100) : 0
           return (
