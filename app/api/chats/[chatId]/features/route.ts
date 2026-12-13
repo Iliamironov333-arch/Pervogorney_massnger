@@ -230,7 +230,7 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
             if (claim.length) {
               await sql`UPDATE messenger.company_employees SET cups=cups+${rewardCups},work_percent=work_percent+${rewardPercent},emeralds=emeralds+${rewardEmeralds},updated_at=now() WHERE user_id=${data.user.id}`
               await sql`INSERT INTO messenger.company_ledger(user_id,entry_type,cups_delta,percent_delta,note,created_by,emeralds_delta)
-                VALUES (${data.user.id},'poll_quiz_reward',${rewardCups},${rewardPercent},'Награда за правильный ответ в викторине',${poll[0].author_id},${rewardEmeralds})`
+                VALUES (${data.user.id},'manual',${rewardCups},${rewardPercent},'Награда за правильный ответ в викторине',${poll[0].author_id},${rewardEmeralds})`
             }
           }
         }
