@@ -34,6 +34,10 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
       AND created_at < now() - (${ttl} * interval '1 second') ON CONFLICT DO NOTHING`
     const url = new URL(request.url)
     const action = url.searchParams.get('action') || 'search'
+    if (action === 'permissions') {
+      const owned = await sql`SELECT 1 FROM messenger.chats WHERE id=${chatId}::uuid AND created_by=${data.user.id} LIMIT 1`
+      return Response.json({ canConfigurePollRewards: String(access[0].role) === 'owner' && owned.length > 0 })
+    }
     if (action === 'scheduled') {
       const rows = await sql`SELECT id::text AS id,body AS text,send_at AS "sendAt",silent,topic_id::text AS "topicId",
         (SELECT title FROM messenger.chat_topics t WHERE t.id=messenger.scheduled_messages.topic_id) AS "topicTitle"
@@ -179,28 +183,57 @@ export async function POST(request: Request, context: { params: Promise<{ chatId
 
     if (action === 'poll') {
       const question = typeof body.question === 'string' ? body.question.trim().slice(0,300) : ''
-      const options = Array.isArray(body.options) ? body.options.map(x => String(x).trim().slice(0,100)).filter(Boolean).slice(0,10) : []
-      if (question.length < 2 || options.length < 2) return Response.json({ error: 'Укажите вопрос и минимум два варианта' }, { status: 400 })
+      const rawOptions = Array.isArray(body.options) ? body.options.map(x => String(x).trim().slice(0,100)) : []
+      const options = rawOptions.filter(Boolean).slice(0,10)
+      if (question.length < 2 || options.length < 2 || rawOptions.length > 10 || rawOptions.some((value) => !value)) return Response.json({ error: 'Укажите вопрос и от 2 до 10 непустых вариантов ответа' }, { status: 400 })
+      const isQuiz = body.isQuiz === true
+      const multipleAnswers = body.multipleAnswers === true && !isQuiz
       const correctOptionIndex = Number.isInteger(body.correctOptionIndex) ? Number(body.correctOptionIndex) : null
-      if (body.isQuiz === true && (correctOptionIndex === null || correctOptionIndex < 0 || correctOptionIndex >= options.length)) return Response.json({ error: 'Для викторины выберите правильный ответ' }, { status: 400 })
+      if (isQuiz && (correctOptionIndex === null || correctOptionIndex < 0 || correctOptionIndex >= options.length)) return Response.json({ error: 'Для викторины выберите правильный ответ' }, { status: 400 })
+      const closesAt = typeof body.closesAt === 'string' && body.closesAt ? new Date(body.closesAt) : null
+      if (body.closesAt && (!closesAt || !Number.isFinite(closesAt.getTime()) || closesAt.getTime() <= Date.now() || closesAt.getTime() > Date.now()+365*86400000)) return Response.json({ error: 'Срок завершения должен быть в будущем и не дальше года' }, { status: 400 })
+      const reward = body.reward && typeof body.reward === 'object' && !Array.isArray(body.reward) ? body.reward as Record<string, unknown> : {}
+      const rewardCups = Math.max(0,Math.min(100000,Number.isInteger(reward.cups)?Number(reward.cups):0))
+      const rewardPercent = Math.max(0,Math.min(100000,Number.isInteger(reward.percent)?Number(reward.percent):0))
+      const rewardEmeralds = Math.max(0,Math.min(100000,Number.isInteger(reward.emeralds)?Number(reward.emeralds):0))
+      const hasReward = rewardCups+rewardPercent+rewardEmeralds > 0
+      const owned = await sql`SELECT 1 FROM messenger.chats WHERE id=${chatId}::uuid AND created_by=${data.user.id} LIMIT 1`
+      const canConfigureRewards = String(access[0].role) === 'owner' && owned.length > 0
+      if (hasReward && (!isQuiz || !canConfigureRewards)) return Response.json({ error: 'Награду может настроить только владелец чата и только для викторины' }, { status: 403 })
       const rows = await sql`INSERT INTO messenger.messages(chat_id,author_id,body,topic_id) VALUES (${chatId}::uuid,${data.user.id},${question},${topicId}::uuid) RETURNING id::text AS id`
-      const poll = await sql`INSERT INTO messenger.polls(message_id,question,multiple_answers,is_quiz,correct_option_index,anonymous)
-        VALUES (${rows[0].id}::uuid,${question},${body.multipleAnswers === true},${body.isQuiz === true},${correctOptionIndex},${body.anonymous !== false}) RETURNING id::text AS id`
+      const poll = await sql`INSERT INTO messenger.polls(message_id,question,multiple_answers,is_quiz,correct_option_index,anonymous,closes_at,reward_cups,reward_percent,reward_emeralds)
+        VALUES (${rows[0].id}::uuid,${question},${multipleAnswers},${isQuiz},${correctOptionIndex},${body.anonymous !== false},${closesAt?.toISOString() ?? null},${canConfigureRewards && isQuiz ? rewardCups : 0},${canConfigureRewards && isQuiz ? rewardPercent : 0},${canConfigureRewards && isQuiz ? rewardEmeralds : 0}) RETURNING id::text AS id`
       for (let i=0;i<options.length;i++) await sql`INSERT INTO messenger.poll_options(poll_id,option_index,label) VALUES (${poll[0].id}::uuid,${i},${options[i]})`
       return Response.json({ ok: true, messageId: rows[0].id, pollId: poll[0].id }, { status: 201 })
     }
 
     if (action === 'vote') {
       if (!validId(body.pollId) || !validId(body.optionId)) return Response.json({ error: 'Некорректный вариант ответа' }, { status: 400 })
-      const poll = await sql`SELECT p.id,p.multiple_answers FROM messenger.polls p JOIN messenger.messages m ON m.id=p.message_id WHERE p.id=${body.pollId}::uuid AND m.chat_id=${chatId}::uuid AND m.deleted_at IS NULL LIMIT 1`
+      const poll = await sql`SELECT p.id,p.multiple_answers,p.is_quiz,p.correct_option_index,p.closes_at,p.reward_cups,p.reward_percent,p.reward_emeralds,m.author_id
+        FROM messenger.polls p JOIN messenger.messages m ON m.id=p.message_id
+        WHERE p.id=${body.pollId}::uuid AND m.chat_id=${chatId}::uuid AND m.deleted_at IS NULL LIMIT 1`
       if (!poll.length) return Response.json({ error: 'Опрос не найден' }, { status: 404 })
-      const option = await sql`SELECT 1 FROM messenger.poll_options WHERE id=${body.optionId}::uuid AND poll_id=${body.pollId}::uuid LIMIT 1`
+      if (poll[0].closes_at && new Date(poll[0].closes_at).getTime() <= Date.now()) return Response.json({ error: 'Срок голосования завершён' }, { status: 400 })
+      const option = await sql`SELECT option_index FROM messenger.poll_options WHERE id=${body.optionId}::uuid AND poll_id=${body.pollId}::uuid LIMIT 1`
       if (!option.length) return Response.json({ error: 'Вариант не найден' }, { status: 404 })
       const alreadyVoted = await sql`SELECT 1 FROM messenger.poll_votes WHERE poll_id=${body.pollId}::uuid AND option_id=${body.optionId}::uuid AND user_id=${data.user.id} LIMIT 1`
       if (alreadyVoted.length) await sql`DELETE FROM messenger.poll_votes WHERE poll_id=${body.pollId}::uuid AND option_id=${body.optionId}::uuid AND user_id=${data.user.id}`
       else {
         if (!poll[0].multiple_answers) await sql`DELETE FROM messenger.poll_votes WHERE poll_id=${body.pollId}::uuid AND user_id=${data.user.id}`
         await sql`INSERT INTO messenger.poll_votes(poll_id,option_id,user_id) VALUES (${body.pollId}::uuid,${body.optionId}::uuid,${data.user.id}) ON CONFLICT DO NOTHING`
+        const isCorrectQuizAnswer = poll[0].is_quiz === true && Number(option[0].option_index) === Number(poll[0].correct_option_index)
+        const rewardCups = Number(poll[0].reward_cups || 0), rewardPercent = Number(poll[0].reward_percent || 0), rewardEmeralds = Number(poll[0].reward_emeralds || 0)
+        if (isCorrectQuizAnswer && data.user.id !== poll[0].author_id && rewardCups+rewardPercent+rewardEmeralds > 0) {
+          const claim = await sql`INSERT INTO messenger.poll_reward_claims(poll_id,user_id) VALUES (${body.pollId}::uuid,${data.user.id}) ON CONFLICT DO NOTHING RETURNING poll_id`
+          if (claim.length) {
+            await sql`INSERT INTO messenger.company_employees(user_id,profession,fruits,cups,work_percent,emeralds)
+              VALUES (${data.user.id},ARRAY['Разнорабочий'],0,${rewardCups},100+${rewardPercent},${rewardEmeralds})
+              ON CONFLICT(user_id) DO UPDATE SET cups=messenger.company_employees.cups+EXCLUDED.cups,
+              work_percent=messenger.company_employees.work_percent+${rewardPercent},emeralds=messenger.company_employees.emeralds+EXCLUDED.emeralds,updated_at=now()`
+            await sql`INSERT INTO messenger.company_ledger(user_id,entry_type,cups_delta,percent_delta,note,created_by,emeralds_delta)
+              VALUES (${data.user.id},'poll_quiz_reward',${rewardCups},${rewardPercent},'Награда за правильный ответ в викторине',${poll[0].author_id},${rewardEmeralds})`
+          }
+        }
       }
       return Response.json({ ok: true })
     }
