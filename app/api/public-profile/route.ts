@@ -26,12 +26,12 @@ export async function GET(request: Request) {
       ) AS allowed
     `
     if (!access[0]?.allowed) return Response.json({ error: 'Профиль недоступен' }, { status: 403 })
-    const [rows, workdays, ledger, tasks, taskItems] = await Promise.all([
+    const [rows, workdays, ledger, tasks, taskItems, subscriptionRows] = await Promise.all([
       sql`SELECT u.id::text AS user_id, COALESCE(NULLIF(p.display_name,''),u.name,'Сотрудник') AS display_name,
         p.username,p.avatar_url,p.status_text,p.phone,p.privacy_settings,p.profile_video_url,p.public_profile,p.contact_website,p.contact_location,
         COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) AS profession,
         COALESCE(e.cups,0)::int AS cups,COALESCE(e.work_percent,100)::int AS work_percent,
-        COALESCE(e.emeralds,0)::int AS emeralds,COALESCE(e.fruits,0)::int AS fruits,
+        COALESCE(e.emeralds,0)::int AS emeralds,COALESCE(e.pro_points,0)::int AS pro_points,COALESCE(e.fruits,0)::int AS fruits,
         COALESCE(e.non_work_days,0)::int AS non_work_days, e.employee_rank, u.role AS user_role
         FROM neon_auth."user" u LEFT JOIN messenger.profiles p ON p.user_id=u.id::text
         LEFT JOIN messenger.company_employees e ON e.user_id=u.id::text
@@ -47,7 +47,8 @@ export async function GET(request: Request) {
         FROM messenger.company_task_assignments WHERE user_id=${targetId}`,
       sql`SELECT a.id::text, t.title, a.status, a.reviewed_at, t.due_at
         FROM messenger.company_task_assignments a JOIN messenger.company_tasks t ON t.id=a.task_id
-        WHERE a.user_id=${targetId} ORDER BY COALESCE(a.reviewed_at,t.due_at) DESC LIMIT 30`
+        WHERE a.user_id=${targetId} ORDER BY COALESCE(a.reviewed_at,t.due_at) DESC LIMIT 30`,
+      sql`SELECT request_type,payload,created_at FROM messenger.company_requests WHERE requester_id=${targetId} AND status='approved' AND request_type IN ('subscription_activation','subscription_topup') ORDER BY created_at DESC LIMIT 20`
     ])
     if (!rows.length) return Response.json({ error: 'Пользователь не найден' }, { status: 404 })
     const p = rows[0], own = targetId === data.user.id
@@ -94,6 +95,11 @@ export async function GET(request: Request) {
       tasks: show('tasks') ? { completed: tasks[0]?.completed || 0, assigned: tasks[0]?.assigned || 0, items: taskItems } : null,
       fines: show('fines') ? events.filter((x: any) => x.is_fine) : null,
       history: show('history') ? events : null,
+      subscriptions: {
+        pro: Number(p.pro_points || 0) > 0 || subscriptionRows.some((x:any)=>x.request_type==='subscription_topup'),
+        gold: subscriptionRows.some((x:any)=>x.request_type==='subscription_activation' && x.payload?.subscription==='gold' && x.payload?.expiresAt && new Date(x.payload.expiresAt).getTime()>Date.now()),
+        gamePass: subscriptionRows.some((x:any)=>x.request_type==='subscription_activation' && x.payload?.subscription==='game-pass' && x.payload?.expiresAt && new Date(x.payload.expiresAt).getTime()>Date.now())
+      },
       privacy
     } })
   } catch (error) {
