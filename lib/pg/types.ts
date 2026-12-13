@@ -77,7 +77,7 @@ export interface Message {
   file?: { name: string; size: string }
   attachment?: MessageAttachment
   announcement?: boolean
-  poll?: { id?: string; question: string; multipleAnswers?: boolean; isQuiz?: boolean; anonymous?: boolean; correctOptionIndex?: number | null; options: { id?: string; label: string; votes: number; mine?: boolean; correct?: boolean }[] }
+  poll?: { id?: string; question: string; multipleAnswers?: boolean; isQuiz?: boolean; anonymous?: boolean; correctOptionIndex?: number | null; closesAt?: string | null; rewardCups?: number; rewardPercent?: number; rewardEmeralds?: number; options: { id?: string; label: string; votes: number; mine?: boolean; correct?: boolean }[] }
 }
 
 export interface Story {
