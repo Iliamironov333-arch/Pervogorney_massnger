@@ -484,6 +484,28 @@ function StoreView() {
 }
 
 function SubscriptionShopView() {
+  const [dialog, setDialog] = useState<'pro' | 'gold' | 'game-pass' | null>(null)
+  const [confirm, setConfirm] = useState(false)
+  const [desserts, setDesserts] = useState('1')
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<{text:string;error?:boolean}|null>(null)
+  const [sent, setSent] = useState<string[]>([])
+  const proPoints = Math.max(0, Math.min(100, Math.floor(Number(desserts) || 0))) * 7
+  async function submitRequest() {
+    if (!dialog) return
+    setBusy(true); setNotice(null)
+    try {
+      const type = dialog === 'pro' ? 'subscription_topup' : 'subscription_activation'
+      const payload = dialog === 'pro' ? { desserts: Number(desserts) } : { subscription: dialog }
+      const response = await fetch('/api/company-requests', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({type,payload}) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось отправить заявку')
+      setSent((current)=>[...current,dialog])
+      setNotice({text: dialog === 'pro' ? 'Заявка на пополнение PRO POINTS отправлена боссу.' : 'Заявка на подписку отправлена боссу.'})
+      setDialog(null); setConfirm(false)
+    } catch(error) { setNotice({text:error instanceof Error?error.message:'Не удалось отправить заявку',error:true}) }
+    finally { setBusy(false) }
+  }
   const cards = [
     {
       id: 'pro',
@@ -530,8 +552,8 @@ function SubscriptionShopView() {
           </div>
           {card.id === 'pro' ? (
             <div className="mt-3 rounded-2xl border border-primary/15 bg-primary/[0.045] p-3">
-              <div className="flex items-center justify-between gap-2"><p className="text-sm font-bold">PRO POINTS</p><span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">1 десерт = 20</span></div>
-              <p className="mt-1 text-xs text-muted-foreground">За десерт указывалось начисление от 3 до 30 PRO POINTS; оценка Pay Payments — индивидуальная.</p>
+              <div className="flex items-center justify-between gap-2"><p className="text-sm font-bold">PRO POINTS</p><span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">1 десерт = 7</span></div>
+              
               <p className="mt-3 text-xs font-bold uppercase tracking-wide text-muted-foreground">Списание PRO POINTS</p>
               <div className="mt-2 divide-y divide-border/70">
                 {[
@@ -547,9 +569,20 @@ function SubscriptionShopView() {
               </div>
             </div>
           ) : null}
-          <div className="mt-3 rounded-xl bg-foreground/[0.035] px-3 py-2 text-xs leading-relaxed text-muted-foreground">Стоимость и срок действия этой подписки в сохранённых условиях не указаны. Они не устанавливаются автоматически.</div>
+          <button type="button" onClick={()=>{setDialog(card.id as 'pro'|'gold'|'game-pass');setDesserts('1');setConfirm(false)}} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/15">
+            {card.id === 'pro' ? 'Пополнить баланс' : 'Оформить подписку'}
+          </button>
+          {sent.includes(card.id) ? <p className="mt-2 text-center text-xs text-muted-foreground">Заявка уже отправлена · ожидает решения босса</p> : null}
         </article>
       ))}
+      {notice ? <p role="status" className={cn('rounded-2xl px-4 py-3 text-sm',notice.error?'bg-destructive/10 text-destructive':'bg-primary/10 text-primary')}>{notice.text}</p> : null}
+      {dialog ? <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/55 p-4" role="dialog" aria-modal="true" onClick={()=>{if(!busy){setDialog(null);setConfirm(false)}}}>
+        <div className="glass-strong glass-sheen w-full max-w-sm rounded-3xl p-5 shadow-2xl" onClick={e=>e.stopPropagation()}>
+          <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-primary">Магазин · заявка</p><h3 className="mt-1 text-xl font-bold">{dialog==='pro'?'Пополнение PRO POINTS':dialog==='gold'?'Золотогорный':'Game Pass'}</h3></div><button type="button" onClick={()=>{setDialog(null);setConfirm(false)}} className="rounded-full p-2 text-muted-foreground" aria-label="Закрыть"><X className="size-5"/></button></div>
+          {dialog==='pro' ? <><label className="mt-4 block text-sm font-semibold">Сколько десертов вы тратите на пополнение?<input type="number" min="1" max="100" step="1" value={desserts} onChange={e=>setDesserts(e.target.value)} className="mt-2 h-12 w-full rounded-xl border border-border bg-background/70 px-3 text-base outline-none"/></label><div className="mt-3 rounded-2xl bg-primary/10 p-4"><p className="text-xs text-muted-foreground">Будет начислено после проверки заявки</p><p className="mt-1 font-display text-3xl font-bold tabular-nums">{proPoints.toLocaleString('ru-RU')} <span className="text-sm">PRO POINTS</span></p><p className="mt-1 text-xs text-muted-foreground">{Math.max(0,Math.floor(Number(desserts)||0))} дес. × 7 баллов</p></div><p className="mt-3 text-xs text-muted-foreground">Баллы не зачисляются автоматически. Босс проверит заявку и вручную изменит баланс.</p></> : <div className="mt-4 rounded-2xl bg-foreground/5 p-4"><p className="font-semibold">3 десерта в неделю</p><p className="mt-1 text-sm text-muted-foreground">Срок подписки после одобрения — 7 дней. Для продления потребуется новая заявка.</p></div>}
+          {!confirm ? <button type="button" disabled={dialog==='pro'&&(!Number.isInteger(Number(desserts))||Number(desserts)<1||Number(desserts)>100)} onClick={()=>setConfirm(true)} className="mt-4 w-full rounded-full bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-40">Продолжить</button> : <div className="mt-4 rounded-2xl border border-primary/20 p-3"><p className="text-sm font-semibold">Вы подтверждаете отправку заявки боссу на {dialog==='pro'?'пополнение PRO POINTS':'оформление подписки'}?</p><div className="mt-3 grid grid-cols-2 gap-2"><button type="button" onClick={()=>setConfirm(false)} className="rounded-full border border-border py-3 text-sm font-semibold">Назад</button><button type="button" disabled={busy} onClick={()=>void submitRequest()} className="rounded-full bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy?'Отправка…':'Подтвердить'}</button></div></div>}
+        </div>
+      </div> : null}
     </div>
   )
 }
@@ -672,7 +705,6 @@ function GamesShopView() {
       )}
 
       {notice ? <p role="status" className={cn('rounded-2xl px-4 py-3 text-sm', notice.error ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary')}>{notice.text}</p> : null}
-      <p className="px-1 text-xs leading-relaxed text-muted-foreground">Покупки действуют 7 дней. Tolan и «Беседка» используют один каталог, но покупки учитываются в выбранном магазине.</p>
     </section>
   )
 }
