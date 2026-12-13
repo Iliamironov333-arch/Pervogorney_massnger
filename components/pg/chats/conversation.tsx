@@ -20,6 +20,7 @@ import {
   Users,
   UserRound,
   Video,
+  Sparkles,
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -43,7 +44,7 @@ function subtitle(chat: Chat) {
   }
   if (chat.kind === 'group') return `${chat.members} участников`
   if (chat.kind === 'channel') return `${chat.subscribers?.toLocaleString('ru-RU')} подписчиков`
-  if (chat.kind === 'agent') return 'ИИ-помощник компании'
+  if (chat.kind === 'agent') return 'Рабочий чат · ИИ пока не подключён'
   return 'Заметки, файлы и ссылки для себя'
 }
 
@@ -552,7 +553,7 @@ export function Conversation({ chat }: { chat: Chat }) {
           {chat.kind === 'agent' ? (
             <div className="glass mx-auto my-2 flex max-w-sm items-start gap-3 rounded-3xl px-4 py-3 text-sm leading-relaxed">
               <Sparkles aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
-              <p>Агент Первогорный отвечает по базе знаний компании. Подключение ответов ИИ — этап 3.</p>
+              <p>Это рабочий чат Agent. Здесь можно сохранять переписку и сообщения. ИИ пока не подключён.</p>
             </div>
           ) : null}
 
