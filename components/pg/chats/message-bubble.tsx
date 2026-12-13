@@ -373,6 +373,7 @@ function MessageBody({ message, mine, onReupload, onPollVote }: { message: Messa
   if (message.kind === 'poll' && message.poll) {
     const options = message.poll.options
     const total = options.reduce((n, o) => n + o.votes, 0)
+    const pollClosed = !!message.poll.closesAt && new Date(message.poll.closesAt).getTime() <= Date.now()
     return (
       <span className="flex min-w-64 flex-col gap-2 py-1">
         <span className="font-semibold">{message.poll.question}</span>
@@ -387,19 +388,22 @@ function MessageBody({ message, mine, onReupload, onPollVote }: { message: Messa
               role="button"
               tabIndex={0}
               aria-pressed={voted.includes(i)}
+              aria-disabled={pollClosed}
               onClick={(e) => {
                 e.stopPropagation()
+                if (pollClosed) return
                 setVoted(prev=>message.poll?.multipleAnswers?(prev.includes(i)?prev.filter(x=>x!==i):[...prev,i]):[i])
                 if (message.poll?.id && o.id) onPollVote(message.poll.id, o.id)
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.stopPropagation()
+                  if (pollClosed) return
                   setVoted(prev=>message.poll?.multipleAnswers?(prev.includes(i)?prev.filter(x=>x!==i):[...prev,i]):[i])
                   if (message.poll?.id && o.id) onPollVote(message.poll.id, o.id)
                 }
               }}
-              className="relative overflow-hidden rounded-xl border border-border px-3 py-2 text-sm"
+              className={cn('relative overflow-hidden rounded-xl border border-border px-3 py-2 text-sm',pollClosed?'cursor-not-allowed opacity-65':'cursor-pointer transition hover:border-primary/40')}
             >
               {voted !== null ? (
                 <span className="absolute inset-y-0 left-0 bg-primary/15 transition-all duration-500" style={{ width: `${pct}%` }} />
