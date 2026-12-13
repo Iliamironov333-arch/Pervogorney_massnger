@@ -8,6 +8,7 @@ import { Avatar, GlassCard, SectionLabel } from '../ui'
 type ProfileData = {
   userId: string
   displayName: string
+  subscriptions?: { pro:boolean; gold:boolean; gamePass:boolean }
   username?: string | null
   avatarUrl?: string | null
   description?: string | null
@@ -105,6 +106,7 @@ function EmployeeProfile({ userId, own = false }: { userId: string; own?: boolea
             <Avatar initials={(profile.displayName || 'С').split(/\s+/).slice(0,2).map((x) => x[0]).join('').toUpperCase()} tone="accent" size={76} online src={profile.avatarUrl} />
             <div className="min-w-0 flex-1">
               <h2 className="truncate font-display text-2xl font-bold">{profile.displayName}</h2>
+              {profile.subscriptions && (profile.subscriptions.pro || profile.subscriptions.gold || profile.subscriptions.gamePass) ? <div className="mt-2 flex flex-wrap gap-1.5">{profile.subscriptions.pro?<span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2.5 py-1 text-[10px] font-bold text-sky-600"><Gem className="size-3"/>PRO</span>:null}{profile.subscriptions.gold?<span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-[10px] font-bold text-amber-700"><Trophy className="size-3"/>Золотогорный</span>:null}{profile.subscriptions.gamePass?<span className="inline-flex items-center gap-1 rounded-full bg-violet-500/10 px-2.5 py-1 text-[10px] font-bold text-violet-600"><Sparkles className="size-3"/>Game Pass</span>:null}</div>:null}
               {profile.username && <p className="text-sm text-primary">{profile.username}</p>}
               {profile.position && <p className="mt-1 text-sm text-muted-foreground">{profile.position}</p>}
               {profile.status && <p className="mt-1 text-xs text-muted-foreground">{profile.status}</p>}
