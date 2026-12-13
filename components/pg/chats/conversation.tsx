@@ -22,6 +22,7 @@ import {
   Video,
   Sparkles,
   X,
+  ListPlus,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ME_ID, people } from '@/lib/pg/data'
@@ -109,6 +110,16 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [reportError, setReportError] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
   const closeCall = useCallback(() => setCall(null), [])
+
+  useEffect(() => {
+    if (!pollOpen) return
+    let alive = true
+    fetch(`/api/chats/${encodeURIComponent(chat.id)}/features?action=permissions`, { cache: 'no-store' })
+      .then(async (response) => response.ok ? response.json() : null)
+      .then((data) => { if (alive) setCanConfigurePollRewards(data?.canConfigurePollRewards === true) })
+      .catch(() => { if (alive) setCanConfigurePollRewards(false) })
+    return () => { alive = false }
+  }, [pollOpen, chat.id])
 
   const reuploadAttachment = useCallback(async (messageId: string, file: File) => {
     const attachment = await uploadCloudinaryAttachment(file)
