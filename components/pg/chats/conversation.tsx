@@ -75,7 +75,12 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [scheduleLoading, setScheduleLoading] = useState(false)
   const [cancelScheduleBusy, setCancelScheduleBusy] = useState<string | null>(null)
   const [pollQuestion, setPollQuestion] = useState('')
-  const [pollOptionsText, setPollOptionsText] = useState('Да\nНет')
+  const [pollOptions, setPollOptions] = useState(['Да', 'Нет'])
+  const [pollClosesAt, setPollClosesAt] = useState('')
+  const [pollRewardCups, setPollRewardCups] = useState('')
+  const [pollRewardPercent, setPollRewardPercent] = useState('')
+  const [pollRewardEmeralds, setPollRewardEmeralds] = useState('')
+  const [canConfigurePollRewards, setCanConfigurePollRewards] = useState(false)
   const [pollMultiple, setPollMultiple] = useState(false)
   const [pollQuiz, setPollQuiz] = useState(false)
   const [pollAnonymous, setPollAnonymous] = useState(true)
@@ -324,12 +329,18 @@ export function Conversation({ chat }: { chat: Chat }) {
   }
 
   const createPoll = async () => {
-    const options = pollOptionsText.split(/\n/).map((value) => value.trim()).filter(Boolean)
+    const options = pollOptions.map((value) => value.trim()).filter(Boolean)
     try {
-      const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'poll', question: pollQuestion, options, multipleAnswers: pollMultiple, isQuiz: pollQuiz, anonymous: pollAnonymous, correctOptionIndex: pollQuiz ? pollCorrectIndex : null, topicId }) })
+      const response = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/features`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        action: 'poll', question: pollQuestion, options, multipleAnswers: pollMultiple && !pollQuiz, isQuiz: pollQuiz,
+        anonymous: pollAnonymous, correctOptionIndex: pollQuiz ? pollCorrectIndex : null,
+        closesAt: pollClosesAt || null,
+        reward: pollQuiz && canConfigurePollRewards ? { cups: Number(pollRewardCups) || 0, percent: Number(pollRewardPercent) || 0, emeralds: Number(pollRewardEmeralds) || 0 } : null,
+        topicId
+      }) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Не удалось создать опрос')
-      setPollOpen(false); setPollQuestion(''); setPollMultiple(false); setPollQuiz(false); setPollAnonymous(true); setPollCorrectIndex(0); setToast('Опрос опубликован'); openChat(chat.id)
+      setPollOpen(false); setPollQuestion(''); setPollOptions(['Да','Нет']); setPollMultiple(false); setPollQuiz(false); setPollAnonymous(true); setPollCorrectIndex(0); setPollClosesAt(''); setPollRewardCups(''); setPollRewardPercent(''); setPollRewardEmeralds(''); setToast('Опрос опубликован'); openChat(chat.id)
     } catch (error) { setToast(error instanceof Error ? error.message : 'Не удалось создать опрос') }
   }
 
@@ -794,17 +805,36 @@ export function Conversation({ chat }: { chat: Chat }) {
         </div>
       ) : null}
       {pollOpen ? (
-        <div className="pg-backdrop-enter fixed inset-0 z-[136] flex items-end justify-center bg-black/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setPollOpen(false)}>
-          <section role="dialog" aria-modal="true" aria-label="Создать опрос" className="pg-dialog-enter glass-strong glass-sheen w-full max-w-md rounded-t-3xl p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-2xl sm:rounded-3xl" onClick={(event) => event.stopPropagation()}>
-            <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-lg font-bold">Новый опрос</h2><button type="button" onClick={() => setPollOpen(false)} className="rounded-full p-2 hover:bg-foreground/8"><X className="size-4" /></button></div>
-            <label className="block text-sm font-semibold">Вопрос<input value={pollQuestion} onChange={(event) => setPollQuestion(event.target.value)} maxLength={300} placeholder="Задайте вопрос…" className="mt-2 h-11 w-full rounded-xl border border-border bg-background/60 px-3 outline-none focus:border-primary" /></label>
-            <label className="mt-4 block text-sm font-semibold">Варианты ответа<textarea value={pollOptionsText} onChange={(event) => setPollOptionsText(event.target.value)} rows={5} maxLength={1000} placeholder={'Каждый вариант — с новой строки'} className="mt-2 w-full rounded-xl border border-border bg-background/60 p-3 text-sm outline-none focus:border-primary" /></label>
-            <p className="mt-2 text-xs text-muted-foreground">Добавь минимум два варианта, каждый с новой строки.</p>
-            <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={pollMultiple} onChange={e=>setPollMultiple(e.target.checked)} className="size-4 accent-primary"/>Разрешить несколько ответов</label>
-            <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={pollQuiz} onChange={e=>{setPollQuiz(e.target.checked);if(e.target.checked)setPollMultiple(false)}} className="size-4 accent-primary"/>Режим викторины</label>
-            <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={pollAnonymous} onChange={e=>setPollAnonymous(e.target.checked)} className="size-4 accent-primary"/>Анонимное голосование</label>
-            {pollQuiz ? <label className="mt-3 block text-sm font-semibold">Правильный ответ<select value={pollCorrectIndex} onChange={e=>setPollCorrectIndex(Number(e.target.value))} className="mt-2 h-11 w-full rounded-xl border border-border bg-background/60 px-3">{pollOptionsText.split(/\n/).map((value,index)=>value.trim()?<option key={index} value={index}>{value.trim()}</option>:null)}</select></label> : null}
-            <button type="button" disabled={pollQuestion.trim().length<2 || pollOptionsText.split(/\n/).filter((value)=>value.trim()).length<2} onClick={() => void createPoll()} className="mt-4 h-11 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-45">Опубликовать опрос</button>
+        <div className="pg-backdrop-enter fixed inset-0 z-[136] flex items-end justify-center bg-black/45 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setPollOpen(false)}>
+          <section role="dialog" aria-modal="true" aria-label="Создать опрос" className="pg-dialog-enter glass-strong glass-sheen max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-2xl sm:rounded-3xl" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-5 flex items-center justify-between"><div><h2 className="font-display text-xl font-bold">Создать опрос</h2><p className="mt-1 text-xs text-muted-foreground">Настройте вопрос и варианты ответа</p></div><button type="button" onClick={() => setPollOpen(false)} className="rounded-full p-2 hover:bg-foreground/8"><X className="size-4" /></button></div>
+            <label className="block text-sm font-semibold">Вопрос<input value={pollQuestion} onChange={(event) => setPollQuestion(event.target.value)} maxLength={300} placeholder="О чём спросим?" className="mt-2 h-12 w-full rounded-2xl border border-border bg-background/65 px-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
+            <div className="mt-5">
+              <div className="mb-2 flex items-center justify-between"><span className="text-sm font-semibold">Варианты ответа</span><span className="text-xs text-muted-foreground">{pollOptions.length}/10</span></div>
+              <div className="space-y-2">
+                {pollOptions.map((option, index) => (
+                  <div key={index} className="flex items-center gap-2 rounded-2xl border border-border/80 bg-background/45 p-2">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{index+1}</span>
+                    <input value={option} onChange={(event) => setPollOptions((current) => current.map((value, i) => i === index ? event.target.value : value))} maxLength={100} placeholder={`Вариант ${index+1}`} className="h-9 min-w-0 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground" />
+                    {pollOptions.length > 2 ? <button type="button" aria-label={`Удалить вариант ${index+1}`} onClick={() => { setPollOptions((current) => current.filter((_, i) => i !== index)); setPollCorrectIndex((current) => current >= index ? Math.max(0,current-1) : current) }} className="rounded-full p-2 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"><X className="size-4"/></button> : null}
+                  </div>
+                ))}
+              </div>
+              <button type="button" disabled={pollOptions.length >= 10} onClick={() => setPollOptions((current) => [...current, ''])} className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-primary/40 text-sm font-semibold text-primary transition hover:bg-primary/5 disabled:opacity-40"><ListPlus className="size-4"/>Добавить вариант</button>
+            </div>
+            <div className="mt-5 space-y-2 rounded-2xl bg-foreground/[0.035] p-3">
+              <p className="px-1 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Параметры голосования</p>
+              {[
+                {label:'Анонимное голосование',hint:'Имена проголосовавших не показываются',value:pollAnonymous,change:setPollAnonymous},
+                {label:'Разрешить несколько вариантов',hint:'Можно выбрать больше одного ответа',value:pollMultiple,change:(value:boolean)=>setPollMultiple(value)},
+                {label:'Режим викторины',hint:'Нужно отметить правильный ответ',value:pollQuiz,change:(value:boolean)=>{setPollQuiz(value);if(value)setPollMultiple(false)}},
+              ].map((item) => <label key={item.label} className="flex cursor-pointer items-center justify-between gap-3 rounded-xl px-2 py-2.5 transition hover:bg-foreground/[0.035]"><span className="min-w-0"><span className="block text-sm font-semibold">{item.label}</span><span className="mt-0.5 block text-xs text-muted-foreground">{item.hint}</span></span><input type="checkbox" role="switch" checked={item.value} onChange={(event)=>item.change(event.target.checked)} className="peer sr-only"/><span aria-hidden className={`relative h-6 w-11 shrink-0 rounded-full transition ${item.value?'bg-primary':'bg-foreground/20'} after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition ${item.value?'after:translate-x-5':''}`}/></label>)}
+            </div>
+            {pollQuiz ? <div className="mt-4 rounded-2xl border border-primary/20 bg-primary/[0.045] p-3"><label className="block text-sm font-semibold">Правильный ответ<select value={pollCorrectIndex} onChange={(event)=>setPollCorrectIndex(Number(event.target.value))} className="mt-2 h-11 w-full rounded-xl border border-border bg-background/70 px-3 text-sm">{pollOptions.map((value,index)=><option key={index} value={index} disabled={!value.trim()}>{value.trim()||`Вариант ${index+1}`}</option>)}</select></label>
+              {canConfigurePollRewards ? <div className="mt-4 border-t border-primary/15 pt-3"><p className="text-sm font-semibold">Награда за правильный ответ</p><p className="mt-1 text-xs text-muted-foreground">Только за верный ответ. Можно заполнить одно или несколько полей.</p><div className="mt-3 grid grid-cols-3 gap-2">{[{label:'Кубки',value:pollRewardCups,set:setPollRewardCups},{label:'Проценты',value:pollRewardPercent,set:setPollRewardPercent},{label:'Изумруды',value:pollRewardEmeralds,set:setPollRewardEmeralds}].map((item)=><label key={item.label} className="min-w-0 text-xs font-semibold">{item.label}<input type="number" min="0" max="100000" value={item.value} onChange={(event)=>item.set(event.target.value)} placeholder="0" className="mt-1 h-10 w-full rounded-xl border border-border bg-background/70 px-2 text-sm outline-none focus:border-primary"/></label>)}</div></div> : null}
+            </div> : null}
+            <div className="mt-4 rounded-2xl bg-foreground/[0.035] p-3"><label className="block text-sm font-semibold">Ограничение срока ответов</label><p className="mt-1 text-xs text-muted-foreground">После указанного времени голосование автоматически закроется.</p><input type="datetime-local" value={pollClosesAt} onChange={(event)=>setPollClosesAt(event.target.value)} className="mt-3 h-11 w-full rounded-xl border border-border bg-background/65 px-3 text-sm outline-none focus:border-primary"/>{pollClosesAt ? <button type="button" onClick={()=>setPollClosesAt('')} className="mt-2 text-xs font-semibold text-primary">Убрать ограничение срока</button> : null}</div>
+            <button type="button" disabled={pollQuestion.trim().length<2 || pollOptions.filter((value)=>value.trim()).length<2 || pollOptions.some((value)=>!value.trim()) || (pollQuiz && !pollOptions[pollCorrectIndex]?.trim()) || (pollClosesAt && new Date(pollClosesAt).getTime()<=Date.now())} onClick={() => void createPoll()} className="mt-5 h-12 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition hover:brightness-110 disabled:opacity-40">Опубликовать опрос</button>
           </section>
         </div>
       ) : null}
