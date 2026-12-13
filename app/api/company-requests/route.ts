@@ -9,7 +9,7 @@ export async function POST(request: Request) {
   if (!session?.user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const body = await request.json() as { type?: unknown; payload?: unknown }
-    const allowed = ['profession_change', 'project_item', 'project_room', 'leave_request']
+    const allowed = ['profession_change', 'project_item', 'project_room', 'leave_request', 'subscription_topup', 'subscription_activation']
     if (typeof body.type !== 'string' || !allowed.includes(body.type)) {
       return Response.json({ error: 'Неизвестный тип заявки' }, { status: 400 })
     }
@@ -24,6 +24,20 @@ export async function POST(request: Request) {
         return Response.json({ error: 'Выберите одну или две обычные профессии либо только Разнорабочего.' }, { status: 400 })
       }
       payload = { ...payload, professions: selected }
+    }
+    if (body.type === 'subscription_topup') {
+      const desserts = Number(payload.desserts)
+      if (!Number.isInteger(desserts) || desserts < 1 || desserts > 100) return Response.json({ error: 'Укажите от 1 до 100 десертов' }, { status: 400 })
+      payload = { kind: 'pro_topup', desserts, proPoints: desserts * 7 }
+      const pending = await sql`SELECT id FROM messenger.company_requests WHERE requester_id=${session.user.id} AND request_type='subscription_topup' AND status='pending' LIMIT 1`
+      if (pending.length) return Response.json({ error: 'У вас уже есть заявка на пополнение PRO POINTS' }, { status: 409 })
+    }
+    if (body.type === 'subscription_activation') {
+      const subscription = String(payload.subscription || '')
+      if (!['gold', 'game-pass'].includes(subscription)) return Response.json({ error: 'Выберите корректную подписку' }, { status: 400 })
+      payload = { kind: 'subscription', subscription, dessertsPerWeek: 3, durationDays: 7 }
+      const pending = await sql`SELECT id FROM messenger.company_requests WHERE requester_id=${session.user.id} AND request_type='subscription_activation' AND status='pending' AND payload->>'subscription'=${subscription} LIMIT 1`
+      if (pending.length) return Response.json({ error: 'Заявка на эту подписку уже ожидает рассмотрения' }, { status: 409 })
     }
     if (body.type === 'leave_request') {
       const start = String(payload.startDate || '')
