@@ -543,7 +543,7 @@ function SubscriptionShopView() {
                   ['Товары компании','1'],
                   ['Заморозить PRO на 2–3 месяца','4'],
                   ['Сезонные скидки и преимущества','4'],
-                ].map(([label, price]) => <div key={label} className="flex items-center justify-between gap-3 py-2 text-sm"><span>{label}</span><strong className="shrink-0 tabular-nums">{price} P.P.</strong></div>)}
+                ].map(([label, price]) => <div key={label} className="flex items-center justify-between gap-3 py-2 text-sm"><span>{label}</span><strong className="shrink-0 tabular-nums">{price} PRO POINTS</strong></div>)}
               </div>
             </div>
           ) : null}
