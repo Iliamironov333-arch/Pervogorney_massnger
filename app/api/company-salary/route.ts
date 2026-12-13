@@ -12,7 +12,7 @@ export async function GET() {
   const sql = db()
   const [employee, history, month, account] = await Promise.all([
     sql`SELECT COALESCE(e.work_percent,100)::int AS work_percent,COALESCE(e.cups,0)::int AS cups,
-      COALESCE(e.emeralds,0)::int AS emeralds,COALESCE(e.fruits,0)::int AS fruits,
+      COALESCE(e.emeralds,0)::int AS emeralds,COALESCE(e.pro_points,0)::int AS pro_points,COALESCE(e.fruits,0)::int AS fruits,
       COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) AS profession,e.employee_rank
       FROM messenger.company_employees e WHERE e.user_id=${userId}`,
     sql`SELECT id,entry_type,fruits_delta,cups_delta,percent_delta,emeralds_delta,note,created_at
@@ -25,7 +25,7 @@ export async function GET() {
     sql`SELECT role FROM neon_auth."user" WHERE id::text=${userId} LIMIT 1`
   ])
   const requests = await sql`SELECT id::text,status,payload,created_at FROM messenger.company_requests WHERE requester_id=${userId} AND request_type='leave_request' ORDER BY created_at DESC LIMIT 20`
-  const raw = employee[0] || { work_percent:100,cups:0,emeralds:0,fruits:0,profession:['Разнорабочий'],employee_rank:null }
+  const raw = employee[0] || { work_percent:100,cups:0,emeralds:0,pro_points:0,fruits:0,profession:['Разнорабочий'],employee_rank:null }
   const isOwner = account[0]?.role === 'owner'
   const progress = getLeagueProgress(Number(raw.cups || 0), isOwner)
   const currentEmployee = {
