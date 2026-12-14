@@ -16,6 +16,8 @@ type ProfileData = {
   profileVideoUrl?: string | null
   contactWebsite?: string | null
   contactLocation?: string | null
+  businessEnabled?: boolean
+  businessHours?: string | null
   profession?: string[]
   position?: string | null
   rank?: string | null
@@ -114,6 +116,7 @@ function EmployeeProfile({ userId, own = false }: { userId: string; own?: boolea
               {profile.phone && <p className="mt-1 text-sm text-muted-foreground">Телефон: {profile.phone}</p>}
               {profile.contactWebsite && <a href={profile.contactWebsite} target="_blank" rel="noreferrer" className="mt-1 block text-sm text-primary underline">Веб-сайт</a>}
               {profile.contactLocation && <p className="mt-1 text-sm text-muted-foreground">Местоположение: {profile.contactLocation}</p>}
+              {profile.businessEnabled && profile.businessHours ? <div className="mt-3 rounded-xl bg-primary/5 p-3"><p className="text-xs font-semibold uppercase tracking-wide text-primary">Часы работы</p><p className="mt-1 whitespace-pre-line text-sm">{profile.businessHours}</p></div> : null}
               {!own ? <button type="button" disabled={blockBusy} onClick={()=>void toggleBlock()} className="mt-3 rounded-full border border-border px-3 py-2 text-xs font-semibold text-foreground disabled:opacity-50">{blockBusy?'Сохраняем…':blocked?'Разблокировать пользователя':'Заблокировать пользователя'}</button> : null}
             </div>
           </GlassCard>
