@@ -82,6 +82,7 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [personalizationOpen, setPersonalizationOpen] = useState(false)
   const [chatWallpaper, setChatWallpaper] = useState<{ wallpaperUrl: string | null; wallpaperKey: string | null } | null>(null)
   const [globalWallpaperUrl, setGlobalWallpaperUrl] = useState<string | null>(null)
+  const [hasPlus, setHasPlus] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchMatches, setSearchMatches] = useState<string[] | null>(null)
@@ -142,6 +143,7 @@ export function Conversation({ chat }: { chat: Chat }) {
       const chatData = chatResponse && chatResponse.ok ? await chatResponse.json() : null
       setChatWallpaper(chatData?.personalization ?? null)
       setGlobalWallpaperUrl(accountData?.settings?.globalWallpaperUrl ?? null)
+      setHasPlus(accountData?.hasPlus === true)
     } catch { setChatWallpaper(null); setGlobalWallpaperUrl(null) }
   }, [chat.id, chat.kind])
   useEffect(() => { void refreshPlusWallpapers() }, [refreshPlusWallpapers])
@@ -649,6 +651,8 @@ export function Conversation({ chat }: { chat: Chat }) {
                 <MessageBubble
                   message={m}
                   mine={mine}
+                  chatId={chat.id}
+                  hasPlus={hasPlus}
                   onReupload={(file) => reuploadAttachment(m.id, file)}
                   channel={isChannel}
                   showAuthor={chat.kind === 'group' && !mine && prev?.authorId !== m.authorId}
