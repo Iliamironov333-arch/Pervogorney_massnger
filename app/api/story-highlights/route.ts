@@ -10,7 +10,18 @@ export async function GET(request:Request){
   if(userId!==data.user.id){const p=await db()`SELECT public_profile FROM messenger.profiles WHERE user_id=${userId} LIMIT 1`;if(!p[0]?.public_profile)return Response.json({error:'Подборки закрыты'},{status:403})}
   const rows=await db()`SELECT h.id::text AS id,h.title,h.cover_url AS "coverUrl",h.created_at AS "createdAt",
     COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id::text,'userId',s.author_id,'text',s.body,'caption',s.caption,'createdAt',s.created_at,'media',s.media) ORDER BY hi.added_at DESC)
-      FROM messenger.story_highlight_items hi JOIN messenger.stories s ON s.id=hi.story_id WHERE hi.highlight_id=h.id),'[]'::jsonb) AS stories
+      FROM messenger.story_highlight_items hi JOIN messenger.stories s ON s.id=hi.story_id WHERE hi.highlight_id=h.id
+      AND (s.author_id=${data.user.id} OR s.visibility='everyone' OR (
+        s.visibility='contacts' AND EXISTS (
+          SELECT 1 FROM messenger.chats c
+          JOIN messenger.chat_members mine ON mine.chat_id=c.id AND mine.user_id=${data.user.id}
+          JOIN messenger.chat_members author ON author.chat_id=c.id AND author.user_id=s.author_id
+          WHERE c.kind='personal'
+        )
+      ))
+      AND NOT EXISTS (SELECT 1 FROM messenger.user_blocks b WHERE
+        (b.blocker_id=${data.user.id} AND b.blocked_id=s.author_id) OR
+        (b.blocker_id=s.author_id AND b.blocked_id=${data.user.id}))), '[]'::jsonb) AS stories
     FROM messenger.story_highlights h WHERE h.user_id=${userId} ORDER BY h.created_at DESC LIMIT 20`
   return Response.json({highlights:rows})
  }catch(e){console.error('story highlights GET',e);return Response.json({error:'Не удалось загрузить подборки'},{status:500})}
