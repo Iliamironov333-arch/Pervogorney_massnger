@@ -71,7 +71,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ chatI
         const chatLinks = await sql`SELECT count(*)::int AS count FROM messenger.chats WHERE created_by=${data.user.id} AND username IS NOT NULL AND username<>''`
         const profileLink = await sql`SELECT 1 FROM messenger.profiles WHERE user_id=${data.user.id} AND username IS NOT NULL AND username<>'' LIMIT 1`
         if (Number(chatLinks[0]?.count || 0) + profileLink.length >= maxLinks)
-          return Response.json({ error: `Лимит публичных ссылок достигнут: ${maxLinks}. PLUS открывает до 20.`, limit: maxLinks }, { status: 403 })
+          return Response.json({ error: 'Требуется подписка', code: 'PLUS_REQUIRED', limit: maxLinks }, { status: 403 })
       }
     }
     if (avatarUrl && (!avatarUrl.startsWith('https://res.cloudinary.com/') || avatarUrl.length > 2000)) return Response.json({ error: 'Недопустимая ссылка на аватар' }, { status: 400 })

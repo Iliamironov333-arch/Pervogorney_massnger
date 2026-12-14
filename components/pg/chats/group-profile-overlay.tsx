@@ -5,6 +5,7 @@ import { X } from 'lucide-react'
 import type { Chat } from '@/lib/pg/types'
 import { Avatar } from '../ui'
 import { uploadPersistentAvatar } from '@/lib/pg/upload-avatar'
+import { openPlusGate } from '@/lib/pg/plus-gate'
 
 export function GroupProfileOverlay({ chat, onClose, onSaved }: { chat: Chat; onClose: () => void; onSaved: (patch: Partial<Chat>) => void }) {
   const [data, setData] = useState<any>(null)
@@ -42,7 +43,7 @@ export function GroupProfileOverlay({ chat, onClose, onSaved }: { chat: Chat; on
         body: JSON.stringify({ title, description, username, avatarUrl }),
       })
       const d = await r.json()
-      if (!r.ok) throw new Error(d.error || 'Не удалось сохранить')
+      if (!r.ok) { if (r.status === 403 && d.code === 'PLUS_REQUIRED') { openPlusGate('Дополнительные публичные ссылки'); return } throw new Error(d.error || 'Не удалось сохранить') }
       onSaved({ title: d.chat.title, description: d.chat.description, avatarUrl: d.chat.avatar_url || undefined, username: d.chat.username || undefined, initials: d.chat.title.slice(0, 2).toUpperCase() })
       setNotice('Изменения сохранены')
     } catch (e) { setNotice(e instanceof Error ? e.message : 'Ошибка сохранения') }

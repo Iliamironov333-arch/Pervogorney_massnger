@@ -39,7 +39,7 @@ export async function POST(_request: Request, context: { params: Promise<{ token
         JOIN messenger.chats c ON c.id=cm.chat_id WHERE cm.user_id=${data.user.id} AND c.kind IN ('group','channel')`
       const already = await sql`SELECT 1 FROM messenger.chat_members WHERE chat_id=${existing[0].chatId}::uuid AND user_id=${data.user.id} LIMIT 1`
       if (!already.length && Number(count[0]?.count || 0) >= maxCommunities)
-        return Response.json({ error: `Достигнут лимит: ${maxCommunities} групп и каналов. PLUS открывает до 1000.`, limit: maxCommunities }, { status: 403 })
+        return Response.json({ error: 'Требуется подписка', code: 'PLUS_REQUIRED', limit: maxCommunities }, { status: 403 })
     }
     const joined = await sql`INSERT INTO messenger.chat_members(chat_id,user_id,role)
       VALUES (${existing[0].chatId}::uuid,${data.user.id},'member') ON CONFLICT(chat_id,user_id) DO NOTHING RETURNING chat_id`
