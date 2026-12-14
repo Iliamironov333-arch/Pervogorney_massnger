@@ -127,6 +127,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           peerLastSeenAt: row.peerLastSeenAt ? new Date(row.peerLastSeenAt).toISOString() : null,
           peerLastReadAt: row.peerLastReadAt ? new Date(row.peerLastReadAt).toISOString() : null,
           peerPresenceVisible: row.peerPresenceVisible === true,
+          peerPresenceLabel: typeof row.peerPresenceLabel === 'string' ? row.peerPresenceLabel : null,
           pinned: !!row.pinned, muted: !!row.muted, archived: !!row.archived,
           unread: Number(row.unread || 0), members: Number(row.members || 0),
           description: row.description || undefined, avatarUrl: row.avatar_url || undefined, username: row.username || undefined,
