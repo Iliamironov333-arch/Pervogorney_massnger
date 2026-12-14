@@ -24,6 +24,7 @@ export function StoriesBar() {
   const { data: session } = authClient.useSession()
   const [stories, setStories] = useState<StoryItem[]>([])
   const [savedStories, setSavedStories] = useState<StoryItem[]>([])
+  const [hasPlus, setHasPlus] = useState(false)
   const [savedOpen, setSavedOpen] = useState(false)
   const [myName, setMyName] = useState(session?.user?.name || 'Моя история')
   const [myAvatar, setMyAvatar] = useState<string | null>(null)
@@ -46,6 +47,14 @@ export function StoriesBar() {
   const [highlightBusy,setHighlightBusy]=useState(false)
   const [highlightError,setHighlightError]=useState('')
   const [highlightStory,setHighlightStory]=useState<StoryItem|null>(null)
+
+  async function loadPlan() {
+    try {
+      const response = await fetch('/api/plus/settings', { cache: 'no-store' })
+      const data = await response.json()
+      setHasPlus(response.ok && data.hasPlus === true)
+    } catch { setHasPlus(false) }
+  }
 
   async function loadStories() {
     try {
@@ -83,6 +92,7 @@ export function StoriesBar() {
   }
 
   useEffect(() => {
+    void loadPlan()
     void loadStories()
     void loadHighlights()
     void loadSavedStories()
@@ -112,8 +122,8 @@ export function StoriesBar() {
     const isImage = file.type.startsWith('image/')
     const isVideo = file.type.startsWith('video/')
     if (!isImage && !isVideo) { setError('Выберите изображение или видео.'); return }
-    const limit = isImage ? 10 * 1024 * 1024 : 100 * 1024 * 1024
-    if (file.size > limit) { setError(isImage ? 'Фото должно быть не больше 10 МБ.' : 'Видео должно быть не больше 100 МБ.'); return }
+    const limit = isImage ? 10 * 1024 * 1024 : (hasPlus ? 100 : 25) * 1024 * 1024
+    if (file.size > limit) { setError(isImage ? 'Фото должно быть не больше 10 МБ.' : `Видео должно быть не больше ${hasPlus ? 100 : 25} МБ на вашем тарифе.`); return }
     if (mediaPreview) URL.revokeObjectURL(mediaPreview)
     setMediaFile(file)
     setMediaPreview(URL.createObjectURL(file))
@@ -213,10 +223,11 @@ export function StoriesBar() {
             <button type="button" onClick={clearStoryMedia} aria-label="Убрать медиа" className="absolute right-2 top-2 flex size-9 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur transition hover:scale-105"><X className="size-4"/></button>
             <p className="px-3 py-2 text-xs text-muted-foreground">{mediaFile.name} · {(mediaFile.size/1024/1024).toFixed(1)} МБ</p>
           </div> : <button type="button" onClick={()=>mediaInputRef.current?.click()} className="mt-4 flex w-full items-center gap-3 rounded-2xl border border-dashed border-primary/35 bg-primary/[0.045] p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-primary hover:bg-primary/10 active:scale-[0.99]">
-            <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary"><Images className="size-5"/></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Добавить фото или видео</span><span className="mt-0.5 block text-xs text-muted-foreground">Фото до 10 МБ · видео до 100 МБ</span></span><ChevronRight className="size-4 text-muted-foreground"/>
+            <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary"><Images className="size-5"/></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Добавить фото или видео</span><span className="mt-0.5 block text-xs text-muted-foreground">Фото до 10 МБ · видео до {hasPlus ? 100 : 25} МБ</span></span><ChevronRight className="size-4 text-muted-foreground"/>
           </button>}
           <label className="mt-4 block text-sm font-medium">Текст истории (необязательно)<textarea value={text} onChange={(e)=>setText(e.target.value)} maxLength={500} rows={3} placeholder="Что хотите рассказать?" className="mt-2 w-full resize-none rounded-2xl border border-border bg-background/60 p-3 outline-none focus:border-primary"/></label>
           <div className="mt-1 text-right text-xs text-muted-foreground">{text.length}/500</div>
+          {!hasPlus ? <p className="mt-3 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground">Бесплатный тариф: 1 история за 24 часа. PLUS снимает дневное ограничение.</p> : <p className="mt-3 rounded-xl bg-primary/8 px-3 py-2 text-xs text-primary">PLUS: публикация историй без дневного лимита.</p>}
           <label className="mt-3 block text-sm font-medium">Подпись (необязательно)<input value={caption} onChange={(e)=>setCaption(e.target.value)} maxLength={80} placeholder="Короткая подпись" className="mt-2 h-11 w-full rounded-xl border border-border bg-background/60 px-3 outline-none focus:border-primary"/></label>
           <div className="mt-4 rounded-2xl border border-border/70 bg-background/45 p-3">
             <p className="text-sm font-semibold">Кто увидит историю?</p>
