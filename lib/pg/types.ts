@@ -22,6 +22,7 @@ export interface Chat {
   peerLastSeenAt?: string | null
   peerLastReadAt?: string | null
   peerPresenceVisible?: boolean
+  peerPresenceLabel?: string | null
   pinned?: boolean
   muted?: boolean
   archived?: boolean
