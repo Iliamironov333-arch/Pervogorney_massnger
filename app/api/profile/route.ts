@@ -69,6 +69,14 @@ export async function PATCH(request: Request) {
     const nextContactEmail = contactEmail ?? current[0]?.contact_email ?? null
     const nextPhone = phone ?? current[0]?.phone ?? null
     const nextUsername = username ?? current[0]?.username ?? null
+    if (username && !current[0]?.username) {
+      const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
+      const maxLinks = plus.length ? 20 : 5
+      const chatLinks = await sql`SELECT count(*)::int AS count FROM messenger.chats WHERE created_by=${user.id} AND username IS NOT NULL AND username<>''`
+      const currentProfileLink = current[0]?.username ? 1 : 0
+      if (Number(chatLinks[0]?.count || 0) + currentProfileLink >= maxLinks)
+        return Response.json({ error: `Лимит публичных ссылок достигнут: ${maxLinks}. PLUS открывает до 20.`, limit: maxLinks }, { status: 403 })
+    }
     const nextVideo = profileVideoUrl ?? current[0]?.profile_video_url ?? null
     const nextPublic = publicProfile ?? current[0]?.public_profile ?? true
     const nextWebsite = contactWebsite ?? current[0]?.contact_website ?? null
