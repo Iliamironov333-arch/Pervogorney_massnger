@@ -64,6 +64,8 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [topicTitle, setTopicTitle] = useState('')
   const [chatMenu, setChatMenu] = useState(false)
   const [personalizationOpen, setPersonalizationOpen] = useState(false)
+  const [chatWallpaper, setChatWallpaper] = useState<{ wallpaperUrl: string | null; wallpaperKey: string | null } | null>(null)
+  const [globalWallpaperUrl, setGlobalWallpaperUrl] = useState<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchMatches, setSearchMatches] = useState<string[] | null>(null)
@@ -113,6 +115,22 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [reportError, setReportError] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
   const closeCall = useCallback(() => setCall(null), [])
+  const refreshPlusWallpapers = useCallback(async () => {
+    if (chat.kind !== 'personal') { setChatWallpaper(null); return }
+    try {
+      const [chatResponse, accountResponse] = await Promise.all([
+        fetch(`/api/chats/${encodeURIComponent(chat.id)}/personalization`, { cache: 'no-store' }),
+        fetch('/api/plus/settings', { cache: 'no-store' }),
+      ])
+      const [chatData, accountData] = await Promise.all([
+        chatResponse.ok ? chatResponse.json() : null,
+        accountResponse.ok ? accountResponse.json() : null,
+      ])
+      setChatWallpaper(chatData?.personalization ?? null)
+      setGlobalWallpaperUrl(accountData?.settings?.globalWallpaperUrl ?? null)
+    } catch { setChatWallpaper(null); setGlobalWallpaperUrl(null) }
+  }, [chat.id, chat.kind])
+  useEffect(() => { void refreshPlusWallpapers() }, [refreshPlusWallpapers])
 
   useEffect(() => {
     if (!pollOpen) return
@@ -573,7 +591,12 @@ export function Conversation({ chat }: { chat: Chat }) {
         />
       ) : null}
 
-      <div className="no-scrollbar relative flex-1 overflow-y-auto px-3 py-2 sm:px-6">
+      <div className="no-scrollbar relative flex-1 overflow-y-auto px-3 py-2 sm:px-6" style={(() => {
+        const preset = chatWallpaper?.wallpaperKey
+        const presetName = preset === 'night' ? 'night' : preset === 'winter' ? 'winter' : preset === 'newyear' ? 'newyear' : preset === 'day' ? 'day' : null
+        const image = chatWallpaper?.wallpaperUrl || (presetName ? '/images/wall-' + presetName + '.png' : globalWallpaperUrl)
+        return image ? { backgroundImage: 'linear-gradient(rgba(0,0,0,.10), rgba(0,0,0,.10)), url("' + image + '")', backgroundSize: 'cover', backgroundPosition: 'center' } : undefined
+      })()}>
         <div className="mx-auto flex max-w-3xl flex-col gap-1.5">
           {chat.kind === 'agent' ? (
             <div className="glass mx-auto my-2 flex max-w-sm items-start gap-3 rounded-3xl px-4 py-3 text-sm leading-relaxed">
@@ -899,7 +922,7 @@ export function Conversation({ chat }: { chat: Chat }) {
           </section>
         </div>
       ) : null}
-      {personalizationOpen && chat.kind === 'personal' ? <ChatPersonalizationPage chatId={chat.id} chatTitle={chat.title} onClose={() => setPersonalizationOpen(false)} /> : null}
+      {personalizationOpen && chat.kind === 'personal' ? <ChatPersonalizationPage chatId={chat.id} chatTitle={chat.title} onClose={() => { setPersonalizationOpen(false); void refreshPlusWallpapers() }} /> : null}
       {profileOpen && chat.personId ? <ProfileOverlay userId={chat.personId} onClose={() => setProfileOpen(false)} /> : null}
       {voiceRoomOpen && chat.kind === 'group' ? <VoiceRoomOverlay chat={chat} onClose={()=>setVoiceRoomOpen(false)} /> : null}
       {groupProfileOpen && (chat.kind === 'group' || chat.kind === 'channel') ? <GroupProfileOverlay chat={chat} onClose={() => setGroupProfileOpen(false)} onSaved={(patch) => updateChat(chat.id, patch)} /> : null}
