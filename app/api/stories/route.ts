@@ -35,6 +35,9 @@ export async function GET() {
     const sql = db()
     const plus = await hasPlus(sql, data.user.id)
     const limit = plus ? 1000 : 100
+    const recentOwn = await sql`SELECT count(*)::int AS count FROM messenger.stories WHERE author_id=${data.user.id} AND created_at>now()-interval '24 hours'`
+    const usedToday = Number(recentOwn[0]?.count || 0)
+    const storyQuota = { limit: plus ? null : 1, used: usedToday, canPost: plus || usedToday < 1 }
     const rows = await sql`
       SELECT s.id::text AS id, s.author_id AS "userId",
         COALESCE(NULLIF(p.display_name,''),u.name,'Сотрудник') AS "authorName",
@@ -60,7 +63,7 @@ export async function GET() {
       ORDER BY (s.is_priority AND sub.plan='plus' AND sub.status IN ('active','grace') AND (sub.expires_at IS NULL OR sub.expires_at>now())) DESC, s.created_at DESC
       LIMIT ${limit}
     `
-    return Response.json({ stories: rows, hasPlus })
+    return Response.json({ stories: rows, hasPlus, storyQuota })
   } catch (error) {
     console.error('GET /api/stories failed', error)
     return Response.json({ error: 'Не удалось загрузить истории' }, { status: 500 })
