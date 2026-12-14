@@ -735,6 +735,7 @@ function PrivacySettings() {
     <Group label="Дополнительная приватность">
       {audienceRules.slice(profilePrivacyFields.length).map(([key, label]) => renderRule(key, label))}
     </Group>
+    <GlassCard className="p-4 text-xs leading-relaxed text-muted-foreground">Первогорный PLUS позволяет видеть время последнего посещения и прочтения сообщений собеседников, которые разрешили вам это, даже если вы скрыли собственное время посещения. Чужие настройки приватности при этом продолжают действовать.</GlassCard>
     {(loading || saving || message) ? <p role="status" className="px-1 text-xs text-muted-foreground">{loading ? 'Загружаем настройки…' : saving ? 'Сохраняем…' : message}</p> : null}
     <BlockedUsers />
   </>
