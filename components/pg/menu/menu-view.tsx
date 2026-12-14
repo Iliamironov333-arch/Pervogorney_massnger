@@ -378,7 +378,7 @@ function CompanySalaryView(){
  const emp=data.employee||{},month=data.month||{}
  const fmt=(n:number)=>n>0?'+'+n:String(n)
  return <section className="flex flex-col gap-4">
-  <header className="glass glass-sheen rounded-3xl p-4"><h2 className="text-xl font-bold">Моя зарплата</h2><p className="mt-1 text-sm text-muted-foreground">Баланс и история начислений по рабочим дням</p></header>
+  <header className="glass glass-sheen rounded-3xl p-4"><h2 className="text-xl font-bold">Моя зарплата</h2><p className="mt-1 text-sm text-muted-foreground">Баланс и история наград за задания и кейсы</p></header>
   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
    <article className="glass glass-sheen rounded-3xl p-4"><div className="flex items-center gap-2 text-sm text-muted-foreground"><Percent className="size-4 text-sky-600"/>Баланс процентов</div><p className="mt-2 text-3xl font-bold tabular-nums">{emp.work_percent}%</p></article>
    <article className="glass glass-sheen rounded-3xl p-4"><div className="flex items-center gap-2 text-sm text-muted-foreground"><Trophy className="size-4 text-amber-500"/>Баланс кубков</div><p className="mt-2 text-3xl font-bold tabular-nums">{emp.cups}</p></article>
