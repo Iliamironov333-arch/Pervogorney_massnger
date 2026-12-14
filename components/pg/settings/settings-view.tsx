@@ -446,6 +446,7 @@ function AppearanceSettings() {
 function PlusGlobalWallpaperSettings() {
   const [hasPlus, setHasPlus] = useState(false)
   const [wallpaperUrl, setWallpaperUrl] = useState<string | null>(null)
+  const [incognitoViews, setIncognitoViews] = useState(false)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -460,6 +461,7 @@ function PlusGlobalWallpaperSettings() {
         if (alive) {
           setHasPlus(data.hasPlus === true)
           setWallpaperUrl(data.settings?.globalWallpaperUrl || null)
+          setIncognitoViews(data.settings?.incognitoStoryViews === true)
         }
       })
       .catch((error) => { if (alive) setMessage(error instanceof Error ? error.message : 'Ошибка загрузки') })
@@ -481,6 +483,21 @@ function PlusGlobalWallpaperSettings() {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Ошибка сохранения')
     } finally { setBusy(false) }
+  }
+
+  async function setIncognito(next: boolean) {
+    setBusy(true); setMessage('')
+    try {
+      const response = await fetch('/api/plus/settings', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ incognitoStoryViews: next }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось изменить режим инкогнито')
+      setIncognitoViews(data.settings?.incognitoStoryViews === true)
+      setMessage(next ? 'Режим инкогнито включён' : 'Режим инкогнито выключен')
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Ошибка сохранения') }
+    finally { setBusy(false) }
   }
 
   async function upload(file?: File) {
@@ -524,6 +541,14 @@ function PlusGlobalWallpaperSettings() {
       {!loading && !hasPlus ? <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Загрузка собственных глобальных обоев доступна с активной подпиской Первогорный PLUS.</p> : null}
       {loading || busy || message ? <p role="status" className="border-t border-border px-4 py-3 text-xs text-muted-foreground">{loading ? 'Загружаем настройки…' : busy ? 'Сохраняем…' : message}</p> : null}
     </GlassCard>
+    <div className="mt-4">
+      <SectionLabel>Приватность историй · PLUS</SectionLabel>
+      <GlassCard className="flex items-center gap-3 p-4">
+        <div className="min-w-0 flex-1"><p className="font-semibold">Режим инкогнито</p><p className="mt-1 text-xs text-muted-foreground">Ваш просмотр историй не будет показываться их авторам. Владелец увидит только общее количество скрытых просмотров.</p></div>
+        <button type="button" role="switch" aria-checked={incognitoViews} disabled={!hasPlus || loading || busy} onClick={() => void setIncognito(!incognitoViews)} className={cn('relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-40',incognitoViews?'bg-primary':'bg-foreground/20')}><span className={cn('absolute top-1 size-5 rounded-full bg-white shadow transition',incognitoViews?'left-6':'left-1')} /></button>
+      </GlassCard>
+      {!loading && !hasPlus ? <p className="mt-2 text-xs text-muted-foreground">Режим инкогнито доступен с активной подпиской Первогорный PLUS.</p> : null}
+    </div>
   </div>
 }
 
