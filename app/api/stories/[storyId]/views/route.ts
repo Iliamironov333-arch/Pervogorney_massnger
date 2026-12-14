@@ -25,7 +25,7 @@ export async function POST(_request: Request, context: Context) {
     await sql`INSERT INTO messenger.story_views(story_id,viewer_id,hidden_from_author)
       VALUES(${storyId}::uuid,${session.user.id},${incognito})
       ON CONFLICT(story_id,viewer_id) DO UPDATE SET
-        viewed_at=now(),hidden_from_author=EXCLUDED.hidden_from_author`
+        viewed_at=now(),hidden_from_author=messenger.story_views.hidden_from_author OR EXCLUDED.hidden_from_author`
     return Response.json({ ok: true, incognito })
   } catch (error) {
     console.error('POST story view failed', error)
