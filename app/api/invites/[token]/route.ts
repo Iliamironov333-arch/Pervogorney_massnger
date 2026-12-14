@@ -34,7 +34,7 @@ export async function POST(_request: Request, context: { params: Promise<{ token
     if (!existing.length) return Response.json({ error: 'Ссылка недействительна или срок её действия истёк' }, { status: 404 })
     if (['group','channel'].includes(String(existing[0].kind))) {
       const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${data.user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
-      const maxCommunities = plus.length ? 1000 : 250
+      const maxCommunities = plus.length ? 1000 : 500
       const count = await sql`SELECT count(DISTINCT cm.chat_id)::int AS count FROM messenger.chat_members cm
         JOIN messenger.chats c ON c.id=cm.chat_id WHERE cm.user_id=${data.user.id} AND c.kind IN ('group','channel')`
       const already = await sql`SELECT 1 FROM messenger.chat_members WHERE chat_id=${existing[0].chatId}::uuid AND user_id=${data.user.id} LIMIT 1`
