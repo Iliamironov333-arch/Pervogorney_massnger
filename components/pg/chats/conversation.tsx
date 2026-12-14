@@ -606,6 +606,7 @@ export function Conversation({ chat }: { chat: Chat }) {
           tabIndex={-1}
           aria-label="Закрыть меню сообщения"
           className="fixed inset-0 z-[90] cursor-default bg-foreground/10 backdrop-blur-[2px]"
+          onPointerDown={() => setMenuFor(null)}
           onClick={() => setMenuFor(null)}
         />
       ) : null}
