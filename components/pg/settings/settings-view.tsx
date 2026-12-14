@@ -438,6 +438,7 @@ function AppearanceSettings() {
           <Slider label="Размытие" value={appearance.wallpaperBlur} max={24} onChange={(v) => setAppearance({ wallpaperBlur: v })} />
         </GlassCard>
       </div>
+      <PlusGlobalWallpaperSettings />
     </>
   )
 }
