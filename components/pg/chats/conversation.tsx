@@ -54,12 +54,14 @@ function formatPresenceTime(value: string) {
 
 function subtitle(chat: Chat) {
   if (chat.kind === 'personal' && chat.personId) {
+    const lastSeenTime = chat.peerLastSeenAt ? new Date(chat.peerLastSeenAt).getTime() : 0
+    const isOnline = !!lastSeenTime && Date.now() - lastSeenTime <= 2 * 60 * 1000
     const presence = chat.peerPresenceVisible === undefined
       ? (people[chat.personId]?.online ? 'в сети' : (people[chat.personId]?.lastSeen ?? 'был(а) недавно'))
       : chat.peerPresenceVisible
-        ? chat.peerLastSeenAt ? `был(а) ${formatPresenceTime(chat.peerLastSeenAt)}` : 'ещё не заходил(а)'
-        : 'время посещения скрыто'
-    return chat.peerLastReadAt ? `${presence} · прочитано ${formatPresenceTime(chat.peerLastReadAt)}` : presence
+        ? isOnline ? 'в сети' : chat.peerLastSeenAt ? `был(а) ${formatPresenceTime(chat.peerLastSeenAt)}` : 'ещё не заходил(а)'
+        : chat.peerPresenceLabel ?? 'был(а) недавно'
+    return presence
   }
   if (chat.kind === 'group') return `${chat.members} участников`
   if (chat.kind === 'channel') return `${chat.subscribers?.toLocaleString('ru-RU')} подписчиков`
@@ -602,17 +604,25 @@ export function Conversation({ chat }: { chat: Chat }) {
           type="button"
           tabIndex={-1}
           aria-label="Закрыть меню сообщения"
-          className="absolute inset-0 z-20 cursor-default bg-foreground/10 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[90] cursor-default bg-foreground/10 backdrop-blur-[2px]"
           onClick={() => setMenuFor(null)}
         />
       ) : null}
 
       <div className="no-scrollbar relative flex-1 overflow-y-auto px-3 py-2 sm:px-6" style={(() => {
-        const preset = chatWallpaper?.wallpaperKey
-        const presetName = preset === 'night' ? 'night' : preset === 'winter' ? 'winter' : preset === 'newyear' ? 'newyear' : preset === 'day' ? 'day' : null
-        const presetBackground = presetName === 'night' ? 'linear-gradient(135deg, #0f172a, #312e81)' : presetName === 'winter' ? 'linear-gradient(135deg, #dbeafe, #e0f2fe, #f8fafc)' : presetName === 'newyear' ? 'linear-gradient(135deg, #14532d, #b45309, #fef3c7)' : presetName === 'day' ? 'linear-gradient(135deg, #dbeafe, #fef3c7)' : null
+        const rawPreset = chatWallpaper?.wallpaperKey
+        const preset = rawPreset === 'day' ? 'light' : rawPreset === 'night' ? 'dark' : rawPreset
+        const rootTheme = typeof document !== 'undefined' ? document.documentElement.dataset.theme : undefined
+        const effectiveTheme = appearance.theme === 'auto' ? (rootTheme === 'dark' ? 'dark' : 'light') : appearance.theme
+        const resolvedPreset = preset === 'auto' ? effectiveTheme : preset === 'brand' ? 'light' : preset
+        const themeWallpapers: Record<string, string> = {
+          light: '/images/wall-day.png',
+          dark: '/images/wall-night.png',
+          winter: '/images/wall-winter.png',
+          newyear: '/images/wall-newyear.png',
+        }
         if (chatWallpaper?.wallpaperUrl) return { backgroundImage: 'linear-gradient(rgba(0,0,0,.10), rgba(0,0,0,.10)), url("' + chatWallpaper.wallpaperUrl + '")', backgroundSize: 'cover', backgroundPosition: 'center' }
-        if (presetBackground) return { background: presetBackground }
+        if (preset && themeWallpapers[resolvedPreset]) return { backgroundImage: 'linear-gradient(rgba(0,0,0,.10), rgba(0,0,0,.10)), url("' + themeWallpapers[resolvedPreset] + '")', backgroundSize: 'cover', backgroundPosition: 'center' }
         return globalWallpaperUrl ? { backgroundImage: 'linear-gradient(rgba(0,0,0,.10), rgba(0,0,0,.10)), url("' + globalWallpaperUrl + '")', backgroundSize: 'cover', backgroundPosition: 'center' } : undefined
       })()}>
         <div className="mx-auto flex max-w-3xl flex-col gap-1.5">
@@ -660,6 +670,7 @@ export function Conversation({ chat }: { chat: Chat }) {
                   selected={selected.includes(m.id)}
                   selectionMode={selectionMode}
                   menuOpen={menuFor === m.id}
+                  readAt={mine && chat.kind === 'personal' && m.createdAt && chat.peerLastReadAt && new Date(chat.peerLastReadAt).getTime() >= new Date(m.createdAt).getTime() ? chat.peerLastReadAt : null}
                   actions={{
                     onToggleMenu: () => setMenuFor((cur) => (cur === m.id ? null : m.id)),
                     onSelect: () => {
