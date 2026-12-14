@@ -93,6 +93,8 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
     if (ttl > 0) await sql`INSERT INTO messenger.message_user_deletions(message_id,user_id)
       SELECT id,${session.user.id} FROM messenger.messages WHERE chat_id=${chatId}::uuid AND deleted_at IS NULL
       AND created_at < now() - (${ttl} * interval '1 second') ON CONFLICT DO NOTHING`
+    const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${session.user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
+    const hasPlus = plus.length > 0
     const rows = await sql`
       SELECT m.id::text AS id, m.author_id AS "authorId", m.body AS text,
         m.attachment AS attachment, m.created_at AS "createdAt",
@@ -121,6 +123,7 @@ export async function GET(request: Request, context: { params: Promise<{ chatId:
     return Response.json({
       messages: rows.reverse().map((row: any) => {
         const attachment = normalizeAttachment(row.attachment, new Date(row.createdAt).toISOString())
+        if (!hasPlus && attachment) delete attachment.transcript
         return { ...row, attachment, kind: row.poll ? 'poll' : (attachment?.type ?? 'text') }
       }),
     })
