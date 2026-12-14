@@ -22,14 +22,14 @@ export async function GET() {
       SELECT s.id::text AS id, s.author_id AS "userId",
         COALESCE(NULLIF(p.display_name,''),u.name,'Сотрудник') AS "authorName",
         p.avatar_url AS "avatarUrl", s.body AS text, s.caption, s.created_at AS "createdAt",
-        s.expires_at AS "expiresAt", (s.is_priority AND sub.plan='plus' AND sub.status IN ('active','grace')) AS "priority",
+        s.expires_at AS "expiresAt", (s.is_priority AND sub.plan='plus' AND sub.status IN ('active','grace') AND (sub.expires_at IS NULL OR sub.expires_at>now())) AS "priority",
         s.media AS media, s.visibility AS visibility
       FROM messenger.stories s
       JOIN neon_auth."user" u ON u.id::text=s.author_id
       LEFT JOIN messenger.profiles p ON p.user_id=s.author_id
       LEFT JOIN messenger.user_subscriptions sub ON sub.user_id=s.author_id
       WHERE COALESCE(u.banned,false)=false AND s.expires_at>now()
-      ORDER BY (s.is_priority AND sub.plan='plus' AND sub.status IN ('active','grace')) DESC, s.created_at DESC
+      ORDER BY (s.is_priority AND sub.plan='plus' AND sub.status IN ('active','grace') AND (sub.expires_at IS NULL OR sub.expires_at>now())) DESC, s.created_at DESC
       LIMIT ${limit}
     `
     return Response.json({ stories: rows, hasPlus })
