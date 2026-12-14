@@ -164,6 +164,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(timer)
   }, [userId, activeChatId, refreshChats, fetchMessages])
 
+  useEffect(() => {
+    if (!userId) return
+    const ping = () => {
+      if (document.visibilityState !== 'visible') return
+      void fetch('/api/presence', { method: 'POST', cache: 'no-store', keepalive: true }).catch(() => undefined)
+    }
+    ping()
+    const timer = window.setInterval(ping, 30_000)
+    document.addEventListener('visibilitychange', ping)
+    window.addEventListener('focus', ping)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', ping)
+      window.removeEventListener('focus', ping)
+    }
+  }, [userId])
+
   const openChat = useCallback((id: string | null) => {
     setActiveChatId(id)
     activeTopicRef.current = undefined
