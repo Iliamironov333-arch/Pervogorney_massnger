@@ -64,7 +64,9 @@ export async function GET() {
         canSeeLastSeen(row.peerPrivacySettings, session.user.id) &&
         (hasPlus || canSeeLastSeen(row.ownPrivacySettings, row.personId ? String(row.personId) : null))
       const { peerPrivacySettings: _peerPrivacySettings, ownPrivacySettings: _ownPrivacySettings, ...safeRow } = row
-      return { ...safeRow, peerPresenceVisible: allowed, peerLastSeenAt: allowed ? row.peerLastSeenAt : null, peerLastReadAt: allowed ? row.peerLastReadAt : null }
+      const lastSeenMs = row.peerLastSeenAt ? new Date(row.peerLastSeenAt).getTime() : 0
+      const hiddenPresenceLabel = lastSeenMs && Date.now() - lastSeenMs < 7 * 24 * 60 * 60 * 1000 ? 'был(а) недавно' : 'был(а) давно'
+      return { ...safeRow, peerPresenceVisible: allowed, peerPresenceLabel: allowed ? null : hiddenPresenceLabel, peerLastSeenAt: allowed ? row.peerLastSeenAt : null, peerLastReadAt: allowed ? row.peerLastReadAt : null }
     })
     return Response.json({ chats: visibleChats })
   } catch (error) {
