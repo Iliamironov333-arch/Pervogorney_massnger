@@ -17,6 +17,16 @@ export async function PATCH(request: Request, context: Context) {
     if (!member.length) return Response.json({ error: 'Чат не найден или нет доступа' }, { status: 404 })
 
     if (typeof body.pinned === 'boolean') {
+      if (body.pinned) {
+        const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${session.user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
+        const maxPinned = plus.length ? 10 : 5
+        const current = await sql`SELECT pinned FROM messenger.chat_members WHERE chat_id=${chatId}::uuid AND user_id=${session.user.id} LIMIT 1`
+        if (!current[0]?.pinned) {
+          const count = await sql`SELECT count(*)::int AS count FROM messenger.chat_members WHERE user_id=${session.user.id} AND pinned=true`
+          if (Number(count[0]?.count || 0) >= maxPinned)
+            return Response.json({ error: `На вашем тарифе можно закрепить не более ${maxPinned} чатов. PLUS открывает до 10.`, limit: maxPinned }, { status: 403 })
+        }
+      }
       await sql`UPDATE messenger.chat_members SET pinned=${body.pinned} WHERE chat_id=${chatId}::uuid AND user_id=${session.user.id}`
     }
     if (typeof body.muted === 'boolean') {
