@@ -67,7 +67,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ chatI
       const currentChat = await sql`SELECT username FROM messenger.chats WHERE id=${chatId}::uuid AND created_by=${data.user.id} LIMIT 1`
       if (currentChat.length && !currentChat[0].username) {
         const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${data.user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
-        const maxLinks = plus.length ? 20 : 5
+        const maxLinks = plus.length ? 20 : 10
         const chatLinks = await sql`SELECT count(*)::int AS count FROM messenger.chats WHERE created_by=${data.user.id} AND username IS NOT NULL AND username<>''`
         const profileLink = await sql`SELECT 1 FROM messenger.profiles WHERE user_id=${data.user.id} AND username IS NOT NULL AND username<>'' LIMIT 1`
         if (Number(chatLinks[0]?.count || 0) + profileLink.length >= maxLinks)
