@@ -31,6 +31,12 @@ export async function POST(request: Request) {
     const isStoryMedia = body.purpose === 'story-media' && (resourceType === 'image' || resourceType === 'video')
     if (body.purpose === 'plus-wallpaper' && !isPlusWallpaper) return Response.json({ error: 'Для обоев поддерживаются только изображения' }, { status: 400 })
     if (body.purpose === 'story-media' && !isStoryMedia) return Response.json({ error: 'Для истории поддерживаются фото и видео' }, { status: 400 })
+    let storyMaxBytes = resourceType === 'image' ? 10 * 1024 * 1024 : 25 * 1024 * 1024
+    if (isStoryMedia) {
+      const sql = neon(process.env.DATABASE_URL!)
+      const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${session.user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
+      if (resourceType === 'video' && plus.length) storyMaxBytes = 100 * 1024 * 1024
+    }
     if (isPlusWallpaper) {
       const sql = neon(process.env.DATABASE_URL!)
       const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${session.user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
@@ -60,6 +66,7 @@ export async function POST(request: Request) {
       tags,
       signature: hex(digest),
       resourceType,
+      maxBytes: isStoryMedia ? storyMaxBytes : undefined,
     }, {
       headers: { 'Cache-Control': 'no-store' },
     })
