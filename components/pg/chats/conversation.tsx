@@ -23,6 +23,7 @@ import {
   Sparkles,
   X,
   ListPlus,
+  Paintbrush,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ME_ID, people } from '@/lib/pg/data'
@@ -37,6 +38,7 @@ import { GroupProfileOverlay } from './group-profile-overlay'
 import { VoiceRoomOverlay } from './voice-room-overlay'
 import { previewText } from './chat-row'
 import { uploadCloudinaryAttachment } from '@/lib/pg/cloudinary-upload'
+import { ChatPersonalizationPage } from './chat-personalization-page'
 
 function subtitle(chat: Chat) {
   if (chat.kind === 'personal' && chat.personId) {
@@ -61,6 +63,7 @@ export function Conversation({ chat }: { chat: Chat }) {
   const [topicCreateOpen, setTopicCreateOpen] = useState(false)
   const [topicTitle, setTopicTitle] = useState('')
   const [chatMenu, setChatMenu] = useState(false)
+  const [personalizationOpen, setPersonalizationOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchMatches, setSearchMatches] = useState<string[] | null>(null)
@@ -495,7 +498,7 @@ export function Conversation({ chat }: { chat: Chat }) {
                         void fetch(`/api/chats/${encodeURIComponent(chat.id)}/features?action=settings`, { cache: 'no-store' }).then((response) => response.json()).then((data) => setAutoDeleteSeconds(Number(data.settings?.autoDeleteSeconds || 0))).catch(() => undefined)
                         setAutoDeleteOpen(true)
                       } },
-                      ...(chat.kind === 'personal' ? [{ icon: UserRound, label: 'Открыть профиль', run: () => setProfileOpen(true) }] : [{ icon: Users, label: 'Профиль группы', run: () => setGroupProfileOpen(true) }]),
+                      ...(chat.kind === 'personal' ? [{ icon: UserRound, label: 'Открыть профиль', run: () => setProfileOpen(true) }, { icon: Paintbrush, label: 'Персональное оформление · PLUS', run: () => setPersonalizationOpen(true) }] : [{ icon: Users, label: 'Профиль группы', run: () => setGroupProfileOpen(true) }]),
                       { icon: Pin, label: chat.pinned ? 'Открепить чат' : 'Закрепить чат', run: () => void saveChatPreference({ pinned: !chat.pinned }) },
                       { icon: chat.muted ? Bell : BellOff, label: chat.muted ? 'Включить звук' : 'Без звука', run: () => void saveChatPreference({ muted: !chat.muted }) },
                       {
@@ -896,6 +899,7 @@ export function Conversation({ chat }: { chat: Chat }) {
           </section>
         </div>
       ) : null}
+      {personalizationOpen && chat.kind === 'personal' ? <ChatPersonalizationPage chatId={chat.id} chatTitle={chat.title} onClose={() => setPersonalizationOpen(false)} /> : null}
       {profileOpen && chat.personId ? <ProfileOverlay userId={chat.personId} onClose={() => setProfileOpen(false)} /> : null}
       {voiceRoomOpen && chat.kind === 'group' ? <VoiceRoomOverlay chat={chat} onClose={()=>setVoiceRoomOpen(false)} /> : null}
       {groupProfileOpen && (chat.kind === 'group' || chat.kind === 'channel') ? <GroupProfileOverlay chat={chat} onClose={() => setGroupProfileOpen(false)} onSaved={(patch) => updateChat(chat.id, patch)} /> : null}
