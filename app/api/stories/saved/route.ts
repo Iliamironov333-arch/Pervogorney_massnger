@@ -13,6 +13,8 @@ export async function GET(request: Request) {
   const storyId = new URL(request.url).searchParams.get('storyId')
   try {
     const sql = db()
+    const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${data.user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
+    const maxSaved = plus.length ? 200 : 50
     if (storyId) {
       if (!validId(storyId)) return Response.json({ error: 'Некорректная история' }, { status: 400 })
       const rows = await sql`SELECT 1 FROM messenger.saved_stories WHERE user_id=${data.user.id} AND story_id=${storyId}::uuid LIMIT 1`
@@ -43,9 +45,9 @@ export async function GET(request: Request) {
         AND NOT EXISTS (SELECT 1 FROM messenger.user_blocks b WHERE
           (b.blocker_id=${data.user.id} AND b.blocked_id=s.author_id) OR
           (b.blocker_id=s.author_id AND b.blocked_id=${data.user.id}))
-      ORDER BY ss.saved_at DESC LIMIT 200
+      ORDER BY ss.saved_at DESC LIMIT ${maxSaved}
     `
-    return Response.json({ stories: rows })
+    return Response.json({ stories: rows, limit: maxSaved, hasPlus: plus.length > 0 })
   } catch (error) {
     console.error('GET saved stories failed', error)
     return Response.json({ error: 'Не удалось загрузить сохранённые истории' }, { status: 500 })
@@ -65,6 +67,14 @@ export async function POST(request: Request) {
     }
     const exists = await sql`SELECT 1 FROM messenger.stories WHERE id=${body.storyId}::uuid LIMIT 1`
     if (!exists.length) return Response.json({ error: 'История не найдена' }, { status: 404 })
+    const already = await sql`SELECT 1 FROM messenger.saved_stories WHERE user_id=${data.user.id} AND story_id=${body.storyId}::uuid LIMIT 1`
+    if (!already.length) {
+      const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${data.user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
+      const maxSaved = plus.length ? 200 : 50
+      const count = await sql`SELECT count(*)::int AS count FROM messenger.saved_stories WHERE user_id=${data.user.id}`
+      if (Number(count[0]?.count || 0) >= maxSaved)
+        return Response.json({ error: `На вашем тарифе можно сохранить не более ${maxSaved} историй. PLUS открывает до 200.`, limit: maxSaved }, { status: 403 })
+    }
     await sql`INSERT INTO messenger.saved_stories(story_id,user_id) VALUES(${body.storyId}::uuid,${data.user.id}) ON CONFLICT DO NOTHING`
     return Response.json({ ok: true, isSaved: true })
   } catch (error) {
