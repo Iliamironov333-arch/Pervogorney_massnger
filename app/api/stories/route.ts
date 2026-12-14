@@ -6,7 +6,7 @@ const db = () => neon(process.env.DATABASE_URL!)
 
 type StoryMedia = { type: 'image' | 'video'; url: string; publicId: string; format?: string; bytes?: number }
 
-function parseStoryMedia(value: unknown): StoryMedia | null {
+function parseStoryMedia(value: unknown, hasPlus: boolean): StoryMedia | null {
   if (!value || typeof value !== 'object') return null
   const media = value as Record<string, unknown>
   if (media.type !== 'image' && media.type !== 'video') return null
@@ -16,7 +16,7 @@ function parseStoryMedia(value: unknown): StoryMedia | null {
     const expectedPath = media.type === 'image' ? '/image/upload/' : '/video/upload/'
     if (url.protocol !== 'https:' || url.hostname !== 'res.cloudinary.com' || !url.pathname.includes(expectedPath)) return null
   } catch { return null }
-  const maxBytes = media.type === 'image' ? 10 * 1024 * 1024 : 100 * 1024 * 1024
+  const maxBytes = media.type === 'image' ? 10 * 1024 * 1024 : (hasPlus ? 100 : 25) * 1024 * 1024
   if (media.publicId.length > 300 || (typeof media.bytes === 'number' && (!Number.isFinite(media.bytes) || media.bytes < 1 || media.bytes > maxBytes))) return null
   return { type: media.type, url: media.url, publicId: media.publicId, format: typeof media.format === 'string' ? media.format.slice(0, 20) : undefined, bytes: typeof media.bytes === 'number' ? media.bytes : undefined }
 }
@@ -74,14 +74,20 @@ export async function POST(request: Request) {
     const body = await request.json() as { text?: unknown; caption?: unknown; media?: unknown; visibility?: unknown }
     const text = typeof body.text === 'string' ? body.text.trim() : ''
     const caption = typeof body.caption === 'string' ? body.caption.trim() : ''
-    const media = body.media == null ? null : parseStoryMedia(body.media)
+    const sql = db()
+    const plus = await hasPlus(sql, data.user.id)
+    const media = body.media == null ? null : parseStoryMedia(body.media, plus)
     const visibility = body.visibility === 'contacts' ? 'contacts' : 'everyone'
     if (body.media != null && !media) return Response.json({ error: 'Файл истории не прошёл проверку. Загрузите фото или видео ещё раз.' }, { status: 400 })
     if (!text && !media) return Response.json({ error: 'Добавьте текст, фото или видео' }, { status: 400 })
     if (text.length > 500) return Response.json({ error: 'Текст истории не должен превышать 500 символов' }, { status: 400 })
     if (caption.length > 80) return Response.json({ error: 'Подпись не должна превышать 80 символов' }, { status: 400 })
-    const sql = db()
-    const plus = await hasPlus(sql, data.user.id)
+    if (!plus) {
+      const recent = await sql`SELECT count(*)::int AS count FROM messenger.stories
+        WHERE author_id=${data.user.id} AND created_at>now()-interval '24 hours'`
+      if (Number(recent[0]?.count || 0) >= 1)
+        return Response.json({ error: 'На бесплатном тарифе можно публиковать 1 историю за 24 часа. PLUS снимает это ограничение.' , limit: 1, resetInHours: 24 }, { status: 403 })
+    }
     const rows = await sql`
       INSERT INTO messenger.stories(author_id,body,caption,is_priority,media,visibility)
       VALUES(${data.user.id},${text},${caption},${plus},${media ? JSON.stringify(media) : null}::jsonb,${visibility})
