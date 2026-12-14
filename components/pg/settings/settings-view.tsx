@@ -23,7 +23,8 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { openPlusGate } from '@/lib/pg/plus-gate'
-import type { MotionMode, ThemeId } from '@/lib/pg/types'
+import type { MotionMode } from '@/lib/pg/types'
+import { themePresets } from '@/lib/pg/theme-presets'
 import { people } from '@/lib/pg/data'
 import { authClient } from '@/lib/auth/client'
 import { useApp } from '../app-provider'
@@ -344,15 +345,6 @@ function AccountSettings() {
   </>
 }
 
-const themes: { id: ThemeId; label: string; swatch: string }[] = [
-  { id: 'light', label: 'Светлая', swatch: 'bg-[url(/images/wall-day.png)]' },
-  { id: 'dark', label: 'Тёмная', swatch: 'bg-[url(/images/wall-night.png)]' },
-  { id: 'auto', label: 'Авто', swatch: 'bg-[linear-gradient(135deg,var(--background)_50%,var(--foreground)_50%)]' },
-  { id: 'brand', label: 'Фирменная', swatch: 'bg-[url(/images/wall-day.png)]' },
-  { id: 'winter', label: 'Зимняя', swatch: 'bg-[url(/images/wall-winter.png)]' },
-  { id: 'newyear', label: 'Новогодняя', swatch: 'bg-[url(/images/wall-newyear.png)]' },
-]
-
 const accents: { label: string; value: string | null }[] = [
   { label: 'Ледниковый', value: null },
   { label: 'Хвоя', value: 'oklch(0.58 0.13 160)' },
@@ -374,7 +366,7 @@ function AppearanceSettings() {
       <div>
         <SectionLabel>Тема</SectionLabel>
         <div role="radiogroup" aria-label="Тема" className="grid grid-cols-3 gap-3">
-          {themes.map((t) => {
+          {themePresets.map((t) => {
             const selected = appearance.theme === t.id
             return (
               <button
