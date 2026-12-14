@@ -41,6 +41,8 @@ export async function PATCH(request:Request){
   if(hasChatFolders&&!Array.isArray(body.chatFolders))return Response.json({error:'Некорректный список папок'},{status:400})
   if(hasChatFolders&&(body.chatFolders as unknown[]).length>limits.maxFolders)
    return Response.json({error:`На вашем тарифе доступно не более ${limits.maxFolders} папок. PLUS открывает до 30.`},{status:403})
+  if(hasChatFolders&&(body.chatFolders as unknown[]).some((folder:any)=>Array.isArray(folder?.chatIds)&&folder.chatIds.length>limits.maxChatsPerFolder))
+   return Response.json({error:`В одной папке можно разместить не более ${limits.maxChatsPerFolder} чатов на вашем тарифе.`},{status:403})
   const chatFolders=hasChatFolders?(body.chatFolders as unknown[]).map((item:any)=>({
     id:typeof item?.id==='string'&&uuidPattern.test(item.id)?item.id:'',
     title:typeof item?.title==='string'?item.title.trim().slice(0,24):'',
