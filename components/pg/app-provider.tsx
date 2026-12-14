@@ -124,6 +124,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
           id: String(row.id), kind: row.kind as Chat['kind'], title,
           initials: initials(title), tone: row.kind === 'agent' || row.kind === 'saved' ? 'primary' : 'accent',
           personId: row.personId ? String(row.personId) : undefined,
+          peerLastSeenAt: row.peerLastSeenAt ? new Date(row.peerLastSeenAt).toISOString() : null,
+          peerLastReadAt: row.peerLastReadAt ? new Date(row.peerLastReadAt).toISOString() : null,
+          peerPresenceVisible: row.peerPresenceVisible === true,
           pinned: !!row.pinned, muted: !!row.muted, archived: !!row.archived,
           unread: Number(row.unread || 0), members: Number(row.members || 0),
           description: row.description || undefined, avatarUrl: row.avatar_url || undefined, username: row.username || undefined,
@@ -135,7 +138,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         for (const row of data.chats) {
           if (String(row.id) === activeChatRef.current) continue
           const last = row.last_message as (Message | null)
-          if (last) next[String(row.id)] = [{ ...last, authorId: last.authorId === userId ? ME_ID : last.authorId }]
+          if (last) {
+            const peerReadAt = row.peerLastReadAt ? new Date(row.peerLastReadAt).getTime() : 0
+            const messageAt = last.createdAt ? new Date(last.createdAt).getTime() : Number.POSITIVE_INFINITY
+            const read = last.authorId === userId && peerReadAt > 0 && peerReadAt >= messageAt
+            next[String(row.id)] = [{ ...last, authorId: last.authorId === userId ? ME_ID : last.authorId, status: last.authorId === userId ? (read ? 'read' : 'delivered') : undefined }]
+          }
           else if (!next[String(row.id)]) next[String(row.id)] = []
         }
         return next
