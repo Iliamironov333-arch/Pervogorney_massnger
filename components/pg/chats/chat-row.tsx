@@ -93,7 +93,7 @@ export function ChatRow({
           ) : null}
           {chat.muted ? <BellOff aria-label="Без звука" className="size-3.5 shrink-0 opacity-60" /> : null}
           <span className={cn('ml-auto flex shrink-0 items-center gap-1 text-xs', active ? 'opacity-80' : 'text-muted-foreground')}>
-            {mine && last?.status ? <MessageStatusIcon status={last.status} inverted={active} /> : null}
+            {mine && last?.status ? <MessageStatusIcon status={last.status} inverted={active} readAt={chat.peerLastReadAt} /> : null}
             {last?.time}
           </span>
         </span>
