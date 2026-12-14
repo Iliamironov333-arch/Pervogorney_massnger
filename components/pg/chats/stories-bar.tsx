@@ -13,6 +13,8 @@ type StoryItem = {
   text: string
   caption?: string | null
   createdAt: string
+  priority?: boolean
+  expiresAt?: string
 }
 
 export function StoriesBar() {
@@ -134,7 +136,7 @@ export function StoriesBar() {
       {highlightCreateOpen ? <div className="fixed inset-0 z-[112] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Создать подборку"><div className="glass-strong glass-sheen w-full max-w-md rounded-3xl p-5 shadow-2xl"><div className="flex items-center justify-between"><h2 className="text-xl font-bold">Новая подборка</h2><IconButton label="Закрыть" onClick={()=>setHighlightCreateOpen(false)}><X className="size-5"/></IconButton></div><label className="mt-4 block text-sm font-medium">Название<input value={highlightTitle} onChange={e=>setHighlightTitle(e.target.value)} maxLength={40} placeholder="Например, важные моменты" className="mt-2 h-11 w-full rounded-xl border border-border bg-background/60 px-3"/></label><p className="mt-4 text-sm font-semibold">Мои истории</p><div className="mt-2 max-h-56 space-y-2 overflow-y-auto rounded-xl bg-foreground/5 p-3">{stories.filter(item=>item.userId===currentUserId).length?stories.filter(item=>item.userId===currentUserId).map(item=><label key={item.id} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={selectedStoryIds.includes(item.id)} onChange={e=>setSelectedStoryIds(prev=>e.target.checked?[...prev,item.id]:prev.filter(id=>id!==item.id))} className="mt-1 size-4 accent-primary"/><span className="min-w-0 flex-1"><span className="block line-clamp-2">{item.text}</span><span className="text-xs text-muted-foreground">{new Date(item.createdAt).toLocaleDateString('ru-RU')}</span></span></label>):<p className="text-xs text-muted-foreground">Сначала опубликуйте историю — затем её можно добавить в подборку.</p>}</div>{highlightError?<p role="alert" className="mt-3 text-sm text-destructive">{highlightError}</p>:null}<button type="button" disabled={highlightBusy||highlightTitle.trim().length<2||selectedStoryIds.length===0} onClick={()=>void createHighlight()} className="mt-4 h-11 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-40">{highlightBusy?'Сохраняем…':'Создать подборку'}</button></div></div>:null}
 
       {highlightOpen ? <div className="fixed inset-0 z-[111] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Подборка историй"><div className="glass-strong glass-sheen max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-3xl p-5 shadow-2xl"><div className="flex items-center justify-between"><h2 className="text-xl font-bold">{highlights.find(item=>item.id===highlightOpen)?.title||'Подборка'}</h2><IconButton label="Закрыть" onClick={()=>setHighlightOpen(null)}><X className="size-5"/></IconButton></div><div className="mt-4 space-y-2">{(highlights.find(item=>item.id===highlightOpen)?.stories||[]).map(item=><button key={item.id} type="button" onClick={()=>setHighlightStory({id:item.id,userId:currentUserId||'',authorName:myName,avatarUrl:myAvatar,text:item.text,caption:item.caption,createdAt:item.createdAt})} className="w-full rounded-2xl bg-foreground/5 p-3 text-left"><p className="line-clamp-3 text-sm">{item.text}</p>{item.caption?<p className="mt-1 text-xs text-muted-foreground">{item.caption}</p>:null}<p className="mt-1 text-[10px] text-muted-foreground">{new Date(item.createdAt).toLocaleDateString('ru-RU')}</p></button>)}</div><button type="button" onClick={()=>void deleteHighlight(highlightOpen)} className="mt-4 rounded-full bg-destructive/10 px-4 py-2 text-xs font-semibold text-destructive">Удалить подборку</button></div></div>:null}
-      {highlightStory ? <StoryViewer story={highlightStory} onClose={()=>setHighlightStory(null)} onPrevious={()=>setHighlightStory(null)} onNext={()=>setHighlightStory(null)}/> : null}
+      {highlightStory ? <StoryViewer story={highlightStory} viewerId={currentUserId} onClose={()=>setHighlightStory(null)} onPrevious={()=>setHighlightStory(null)} onNext={()=>setHighlightStory(null)}/> : null}
 
       {createOpen ? <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Создать историю">
         <div className="glass-strong glass-sheen w-full max-w-md rounded-3xl p-5 shadow-2xl">
@@ -147,21 +149,67 @@ export function StoriesBar() {
         </div>
       </div> : null}
 
-      {active !== null && stories[active] ? <StoryViewer story={stories[active]} onClose={()=>setActive(null)} onPrevious={()=>setActive((value)=>value!==null&&value>0?value-1:null)} onNext={()=>setActive((value)=>value!==null&&value<stories.length-1?value+1:null)}/> : null}
+      {active !== null && stories[active] ? <StoryViewer story={stories[active]} viewerId={currentUserId} onClose={()=>setActive(null)} onPrevious={()=>setActive((value)=>value!==null&&value>0?value-1:null)} onNext={()=>setActive((value)=>value!==null&&value<stories.length-1?value+1:null)}/> : null}
     </>
   )
 }
 
-function StoryViewer({ story, onClose, onPrevious, onNext }: { story: StoryItem; onClose: () => void; onPrevious: () => void; onNext: () => void }) {
+function StoryViewer({ story, viewerId, onClose, onPrevious, onNext }: { story: StoryItem; viewerId?: string; onClose: () => void; onPrevious: () => void; onNext: () => void }) {
+  const [viewsOpen, setViewsOpen] = useState(false)
+  const [viewers, setViewers] = useState<Array<{ viewerName: string; avatarUrl?: string | null; viewedAt: string }>>([])
+  const [hiddenCount, setHiddenCount] = useState(0)
+  const [viewsLoading, setViewsLoading] = useState(false)
+  const [viewsError, setViewsError] = useState('')
+
+  useEffect(() => {
+    setViewsOpen(false)
+    setViewers([])
+    setHiddenCount(0)
+    setViewsError('')
+    if (!viewerId || viewerId === story.userId) return
+    void fetch('/api/stories/' + encodeURIComponent(story.id) + '/views', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    }).catch(() => undefined)
+  }, [story.id, story.userId, viewerId])
+
+  async function loadViews() {
+    setViewsLoading(true)
+    setViewsError('')
+    try {
+      const response = await fetch('/api/stories/' + encodeURIComponent(story.id) + '/views', { cache: 'no-store' })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось загрузить просмотры')
+      setViewers(data.viewers || [])
+      setHiddenCount(Number(data.hiddenCount || 0))
+      setViewsOpen(true)
+    } catch (error) {
+      setViewsError(error instanceof Error ? error.message : 'Ошибка загрузки просмотров')
+    } finally {
+      setViewsLoading(false)
+    }
+  }
+
   return <div className="fixed inset-0 z-[105] flex items-center justify-center bg-foreground/70 p-0 backdrop-blur-xl sm:p-5" role="dialog" aria-modal="true" aria-label="История">
     <div className="relative flex h-full w-full max-w-md flex-col justify-between overflow-hidden bg-gradient-to-br from-primary to-accent p-5 text-primary-foreground sm:h-[86dvh] sm:rounded-4xl">
       <div className="flex items-center gap-3 pt-[max(env(safe-area-inset-top),0.5rem)]">
         <Avatar initials={(story.authorName||'С').split(/\s+/).slice(0,2).map((part)=>part[0]).join('').toUpperCase()} tone="ink" size={40} src={story.avatarUrl}/>
         <div className="min-w-0 flex-1"><p className="font-semibold">{story.authorName}</p><p className="text-xs text-primary-foreground/70">{new Date(story.createdAt).toLocaleString('ru-RU')}</p></div>
+        {story.priority ? <span className="rounded-full bg-primary-foreground/20 px-2 py-1 text-[10px] font-bold">PLUS</span> : null}
+        {viewerId === story.userId ? <button type="button" onClick={()=>void loadViews()} disabled={viewsLoading} className="rounded-full bg-primary-foreground/15 px-3 py-2 text-xs font-semibold disabled:opacity-50">{viewsLoading?'…':'Просмотры'}</button> : null}
         <IconButton label="Закрыть историю" onClick={onClose} className="text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><X className="size-5"/></IconButton>
       </div>
       <div className="flex flex-1 items-center justify-center px-6 text-center"><div><p className="font-display text-3xl font-bold leading-tight">{story.text}</p>{story.caption?<p className="mt-4 inline-flex rounded-full bg-primary-foreground/20 px-4 py-2 text-sm">{story.caption}</p>:null}</div></div>
       <div className="flex items-center justify-between pb-[max(env(safe-area-inset-bottom),0.5rem)]"><button type="button" onClick={onPrevious} className="flex items-center gap-1 rounded-full bg-primary-foreground/15 px-4 py-2 text-sm"><ChevronLeft className="size-4"/>Назад</button><button type="button" onClick={onNext} className="flex items-center gap-1 rounded-full bg-primary-foreground/15 px-4 py-2 text-sm">Далее<ChevronRight className="size-4"/></button></div>
     </div>
+    {viewsError ? <div role="alert" className="absolute bottom-5 left-4 right-4 mx-auto max-w-md rounded-xl bg-black/70 p-3 text-sm text-white">{viewsError}</div> : null}
+    {viewsOpen ? <div className="absolute inset-0 z-10 flex items-end justify-center bg-black/55 p-3 backdrop-blur-sm sm:items-center" onClick={()=>setViewsOpen(false)}>
+      <section role="dialog" aria-modal="true" aria-label="История просмотров" className="w-full max-w-md rounded-3xl border border-white/15 bg-background p-4 text-foreground shadow-2xl" onClick={(event)=>event.stopPropagation()}>
+        <div className="flex items-center justify-between"><div><h2 className="text-lg font-bold">Просмотры истории</h2><p className="text-xs text-muted-foreground">Видимые просмотры: {viewers.length}</p></div><button type="button" onClick={()=>setViewsOpen(false)} className="rounded-full p-2 hover:bg-foreground/8" aria-label="Закрыть"><X className="size-5"/></button></div>
+        {hiddenCount>0 ? <p className="mt-3 rounded-xl bg-primary/10 px-3 py-2 text-xs text-primary">Ещё {hiddenCount} скрытых просмотров в режиме инкогнито. Имена пользователей не раскрываются.</p> : null}
+        <div className="mt-3 max-h-[45dvh] space-y-2 overflow-y-auto">{viewers.length ? viewers.map((item,index)=><div key={item.viewerName+'-'+item.viewedAt+'-'+index} className="flex items-center gap-3 rounded-xl bg-foreground/5 p-2"><Avatar initials={(item.viewerName||'П').slice(0,1).toUpperCase()} tone="accent" size={36} src={item.avatarUrl}/><span className="min-w-0 flex-1 truncate text-sm font-medium">{item.viewerName}</span><span className="text-[10px] text-muted-foreground">{new Date(item.viewedAt).toLocaleString('ru-RU')}</span></div>) : <p className="py-6 text-center text-sm text-muted-foreground">Пока нет видимых просмотров.</p>}</div>
+      </section>
+    </div> : null}
   </div>
 }
