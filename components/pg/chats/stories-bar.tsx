@@ -26,6 +26,8 @@ export function StoriesBar() {
   const [savedStories, setSavedStories] = useState<StoryItem[]>([])
   const [savedLimit, setSavedLimit] = useState(50)
   const [hasPlus, setHasPlus] = useState(false)
+  const [canPostStory, setCanPostStory] = useState(true)
+  const [storiesUsed, setStoriesUsed] = useState(0)
   const [savedOpen, setSavedOpen] = useState(false)
   const [myName, setMyName] = useState(session?.user?.name || 'Моя история')
   const [myAvatar, setMyAvatar] = useState<string | null>(null)
@@ -61,7 +63,7 @@ export function StoriesBar() {
     try {
       const response = await fetch('/api/stories', { cache: 'no-store' })
       const data = await response.json()
-      if (response.ok) setStories(data.stories || [])
+      if (response.ok) { setStories(data.stories || []); setCanPostStory(data.storyQuota?.canPost !== false); setStoriesUsed(Number(data.storyQuota?.used || 0)) }
     } catch { /* история остаётся доступной для повторной загрузки */ }
   }
 
@@ -184,12 +186,12 @@ export function StoriesBar() {
   return (
     <>
       <div className="no-scrollbar -mx-3 flex gap-3 overflow-x-auto px-3 pt-1 pb-2" aria-label="Истории">
-        <button type="button" onClick={() => setCreateOpen(true)} className="flex w-16 shrink-0 flex-col items-center gap-1.5 text-xs">
+        <button type="button" disabled={!canPostStory} onClick={() => setCreateOpen(true)} className="flex w-16 shrink-0 flex-col items-center gap-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-45">
           <span className="relative">
             <Avatar initials={(myName || 'П').split(/\s+/).slice(0,2).map((part)=>part[0]).join('').toUpperCase()} tone="accent" size={60} ring="seen" src={myAvatar} />
             <span className="absolute right-0 bottom-0 flex size-5 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground"><Plus className="size-3" strokeWidth={3}/></span>
           </span>
-          <span className="w-full truncate text-center font-medium">Создать историю</span>
+          <span className="w-full truncate text-center font-medium">{canPostStory ? 'Создать историю' : 'Лимит на сегодня'}</span>
         </button>
         {stories.filter((item) => item.userId !== currentUserId).map((item) => (
           <button key={item.id} type="button" onClick={() => setActive(stories.findIndex((story) => story.id === item.id))} className="flex w-16 shrink-0 flex-col items-center gap-1.5 text-xs">
@@ -205,6 +207,7 @@ export function StoriesBar() {
         ) : null}
       </div>
 
+      {!hasPlus && !canPostStory ? <p className="px-1 text-right text-[10px] text-muted-foreground">Бесплатный тариф: использовано {storiesUsed}/1 публикация за 24 часа.</p> : null}
       <div className="mt-1 flex justify-end"><button type="button" onClick={()=>{void loadSavedStories();setSavedOpen(true)}} className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-background/60 px-3 py-2 text-xs font-semibold text-muted-foreground transition duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:text-primary active:scale-[0.98]"><Bookmark className="size-3.5"/>Сохранённые истории{savedStories.length ? <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-primary">{savedStories.length}</span> : null}</button></div>
 
       {savedOpen ? <div className="fixed inset-0 z-[113] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Сохранённые истории" onClick={()=>setSavedOpen(false)}><section className="glass-strong glass-sheen max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-3xl p-5 shadow-2xl" onClick={event=>event.stopPropagation()}><div className="flex items-center justify-between"><div><h2 className="text-xl font-bold">Сохранённые истории</h2><p className="mt-1 text-xs text-muted-foreground">Сохранено {savedStories.length} из {savedLimit}</p></div><IconButton label="Закрыть" onClick={()=>setSavedOpen(false)}><X className="size-5"/></IconButton></div><div className="mt-4 space-y-2">{savedStories.length ? savedStories.map(item=><button key={item.id} type="button" onClick={()=>{setSavedOpen(false);setHighlightStory(item)}} className="pg-dialog-enter flex w-full items-center gap-3 rounded-2xl border border-border/60 bg-background/55 p-3 text-left transition hover:-translate-y-0.5 hover:border-primary/40">{item.media ? <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-foreground/5">{item.media.type==='image'?<img src={item.media.url} alt="" className="size-full object-cover"/>:<span className="text-lg">▶</span>}</span> : <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Bookmark className="size-5"/></span>}<span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.authorName}</span><span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">{item.caption || item.text || (item.media?.type==='video'?'Видеоистория':'Фотоистория')}</span><span className="mt-1 block text-[10px] text-muted-foreground">Сохранено {new Date((item as StoryItem & {savedAt?:string}).savedAt || item.createdAt).toLocaleDateString('ru-RU')}</span></span></button>) : <div className="py-10 text-center"><span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Bookmark className="size-6"/></span><p className="mt-3 text-sm font-semibold">Пока ничего не сохранено</p><p className="mt-1 text-xs text-muted-foreground">Откройте историю и нажмите на значок закладки.</p></div>}</div></section></div> : null}
