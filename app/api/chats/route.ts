@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     if (body.kind === 'group' || body.kind === 'channel') {
       const isGroup = body.kind === 'group'
       const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${session.user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
-      const maxCommunities = plus.length ? 1000 : 250
+      const maxCommunities = plus.length ? 1000 : 500
       const joinedCount = await sql`SELECT count(DISTINCT cm.chat_id)::int AS count
         FROM messenger.chat_members cm JOIN messenger.chats c ON c.id=cm.chat_id
         WHERE cm.user_id=${session.user.id} AND c.kind IN ('group','channel')`
