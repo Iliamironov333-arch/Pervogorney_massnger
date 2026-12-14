@@ -39,6 +39,7 @@ import { VoiceRoomOverlay } from './voice-room-overlay'
 import { previewText } from './chat-row'
 import { uploadCloudinaryAttachment } from '@/lib/pg/cloudinary-upload'
 import { ChatPersonalizationPage } from './chat-personalization-page'
+import { getThemeWallpaper } from '@/lib/pg/theme-presets'
 
 function formatPresenceTime(value: string) {
   const date = new Date(value)
@@ -610,19 +611,13 @@ export function Conversation({ chat }: { chat: Chat }) {
       ) : null}
 
       <div className="no-scrollbar relative flex-1 overflow-y-auto px-3 py-2 sm:px-6" style={(() => {
-        const rawPreset = chatWallpaper?.wallpaperKey
-        const preset = rawPreset === 'day' ? 'light' : rawPreset === 'night' ? 'dark' : rawPreset
         const rootTheme = typeof document !== 'undefined' ? document.documentElement.dataset.theme : undefined
-        const effectiveTheme = appearance.theme === 'auto' ? (rootTheme === 'dark' ? 'dark' : 'light') : appearance.theme
-        const resolvedPreset = preset === 'auto' ? effectiveTheme : preset === 'brand' ? 'light' : preset
-        const themeWallpapers: Record<string, string> = {
-          light: '/images/wall-day.png',
-          dark: '/images/wall-night.png',
-          winter: '/images/wall-winter.png',
-          newyear: '/images/wall-newyear.png',
-        }
+        const effectiveTheme = appearance.theme === 'auto' || appearance.theme === 'custom'
+          ? (rootTheme === 'dark' ? 'dark' : 'light')
+          : appearance.theme
+        const presetWallpaper = getThemeWallpaper(chatWallpaper?.wallpaperKey, effectiveTheme)
         if (chatWallpaper?.wallpaperUrl) return { backgroundImage: 'linear-gradient(rgba(0,0,0,.10), rgba(0,0,0,.10)), url("' + chatWallpaper.wallpaperUrl + '")', backgroundSize: 'cover', backgroundPosition: 'center' }
-        if (preset && themeWallpapers[resolvedPreset]) return { backgroundImage: 'linear-gradient(rgba(0,0,0,.10), rgba(0,0,0,.10)), url("' + themeWallpapers[resolvedPreset] + '")', backgroundSize: 'cover', backgroundPosition: 'center' }
+        if (presetWallpaper) return { backgroundImage: 'linear-gradient(rgba(0,0,0,.10), rgba(0,0,0,.10)), url("' + presetWallpaper + '")', backgroundSize: 'cover', backgroundPosition: 'center' }
         return globalWallpaperUrl ? { backgroundImage: 'linear-gradient(rgba(0,0,0,.10), rgba(0,0,0,.10)), url("' + globalWallpaperUrl + '")', backgroundSize: 'cover', backgroundPosition: 'center' } : undefined
       })()}>
         <div className="mx-auto flex max-w-3xl flex-col gap-1.5">
