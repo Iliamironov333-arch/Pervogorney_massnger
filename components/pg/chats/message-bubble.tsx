@@ -85,7 +85,7 @@ export function MessageBubble({
   const author = people[message.authorId]
 
   return (
-    <div className={cn('animate-rise flex items-start gap-2', mine ? 'flex-row-reverse' : 'flex-row', menuOpen && 'relative z-[91]')}>
+    <div className={cn('animate-rise flex items-start gap-2', mine ? 'flex-row-reverse' : 'flex-row', menuOpen && 'relative z-[151]')}>
       {selectionMode ? (
         <button
           type="button"
@@ -330,9 +330,9 @@ function MessageBody({ message, mine, onReupload, onPollVote, chatId, hasPlus }:
         />
         {message.text ? <span className="mt-1 block text-sm">{renderMessageText(message.text)}</span> : null}
         {transcript ? <span className="mt-3 block rounded-2xl bg-primary/8 p-3 text-sm"><span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-primary"><Languages aria-hidden className="size-3.5"/>Расшифровка</span><span className="whitespace-pre-wrap">{renderMessageText(transcript)}</span></span> : null}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {!mine && !transcript && chatId ? <button type="button" disabled={transcribing} onClick={e=>{e.stopPropagation();if(!hasPlus){openPlusGate('Расшифровка голосовых сообщений');return}void transcribeVoice()}} className="inline-flex h-9 items-center gap-2 rounded-full bg-primary/10 px-3.5 text-xs font-semibold text-primary transition hover:bg-primary/15 disabled:opacity-60">{transcribing ? <Loader2 className="size-3.5 animate-spin"/> : <Languages className="size-3.5"/>}{transcribing ? 'Расшифровываем…' : 'Расшифровать'}</button> : null}
-          <a href={message.attachment.url} download={message.attachment.name} target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()} className="inline-flex h-9 items-center gap-2 rounded-full border border-border/70 bg-background/45 px-3.5 text-xs font-semibold text-foreground/85 transition hover:border-primary/40 hover:bg-primary/8 hover:text-primary"><Download className="size-3.5"/>Скачать аудио</a>
+        <div className="mt-3 flex w-full items-center gap-2">
+          {!mine && !transcript && chatId ? <button type="button" disabled={transcribing} onClick={e=>{e.stopPropagation();if(!hasPlus){openPlusGate('Расшифровка голосовых сообщений');return}void transcribeVoice()}} className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-primary/10 px-3 text-xs font-semibold text-primary transition hover:bg-primary/15 disabled:opacity-60">{transcribing ? <Loader2 className="size-3.5 animate-spin"/> : <Languages className="size-3.5"/>}{transcribing ? 'Расшифровываем…' : 'Расшифровать'}</button> : null}
+          <a href={message.attachment.url} download={message.attachment.name} target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()} className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-2 rounded-full border border-border/70 bg-background/45 px-3 text-xs font-semibold text-foreground/85 transition hover:border-primary/40 hover:bg-primary/8 hover:text-primary"><Download className="size-3.5"/>Скачать аудио</a>
         </div>
         {transcriptionError ? <span role="alert" className="mt-2 block text-xs text-destructive">{transcriptionError}</span> : null}
       </span>
