@@ -592,8 +592,10 @@ export function Conversation({ chat }: { chat: Chat }) {
       <div className="no-scrollbar relative flex-1 overflow-y-auto px-3 py-2 sm:px-6" style={(() => {
         const preset = chatWallpaper?.wallpaperKey
         const presetName = preset === 'night' ? 'night' : preset === 'winter' ? 'winter' : preset === 'newyear' ? 'newyear' : preset === 'day' ? 'day' : null
-        const image = chatWallpaper?.wallpaperUrl || (presetName ? '/images/wall-' + presetName + '.png' : globalWallpaperUrl)
-        return image ? { backgroundImage: 'linear-gradient(rgba(0,0,0,.10), rgba(0,0,0,.10)), url("' + image + '")', backgroundSize: 'cover', backgroundPosition: 'center' } : undefined
+        const presetBackground = presetName === 'night' ? 'linear-gradient(135deg, #0f172a, #312e81)' : presetName === 'winter' ? 'linear-gradient(135deg, #dbeafe, #e0f2fe, #f8fafc)' : presetName === 'newyear' ? 'linear-gradient(135deg, #14532d, #b45309, #fef3c7)' : presetName === 'day' ? 'linear-gradient(135deg, #dbeafe, #fef3c7)' : null
+        if (chatWallpaper?.wallpaperUrl) return { backgroundImage: 'linear-gradient(rgba(0,0,0,.10), rgba(0,0,0,.10)), url("' + chatWallpaper.wallpaperUrl + '")', backgroundSize: 'cover', backgroundPosition: 'center' }
+        if (presetBackground) return { background: presetBackground }
+        return globalWallpaperUrl ? { backgroundImage: 'linear-gradient(rgba(0,0,0,.10), rgba(0,0,0,.10)), url("' + globalWallpaperUrl + '")', backgroundSize: 'cover', backgroundPosition: 'center' } : undefined
       })()}>
         <div className="mx-auto flex max-w-3xl flex-col gap-1.5">
           {chat.kind === 'agent' ? (
