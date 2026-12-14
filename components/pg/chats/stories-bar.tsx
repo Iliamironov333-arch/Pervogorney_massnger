@@ -1,9 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { Plus, X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Plus, X, ChevronLeft, ChevronRight, Images } from 'lucide-react'
 import { Avatar, IconButton } from '../ui'
 import { authClient } from '@/lib/auth/client'
+
+type StoryMedia = { type: 'image' | 'video'; url: string; publicId: string; format?: string; bytes?: number }
 
 type StoryItem = {
   id: string
@@ -15,6 +17,7 @@ type StoryItem = {
   createdAt: string
   priority?: boolean
   expiresAt?: string
+  media?: StoryMedia | null
 }
 
 export function StoriesBar() {
@@ -25,7 +28,11 @@ export function StoriesBar() {
   const [createOpen, setCreateOpen] = useState(false)
   const [text, setText] = useState('')
   const [caption, setCaption] = useState('')
+  const [mediaFile, setMediaFile] = useState<File | null>(null)
+  const [mediaPreview, setMediaPreview] = useState<string | null>(null)
+  const [uploadingMedia, setUploadingMedia] = useState(false)
   const [busy, setBusy] = useState(false)
+  const mediaInputRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
   const [active, setActive] = useState<number | null>(null)
   const [highlights,setHighlights]=useState<Array<{id:string;title:string;stories:Array<{id:string;text:string;caption?:string;createdAt:string}>}>>([])
@@ -89,21 +96,64 @@ export function StoriesBar() {
     if(response.ok){setHighlights(prev=>prev.filter(item=>item.id!==id));setHighlightOpen(null)}
   }
 
+  function chooseStoryMedia(file: File) {
+    const isImage = file.type.startsWith('image/')
+    const isVideo = file.type.startsWith('video/')
+    if (!isImage && !isVideo) { setError('Выберите изображение или видео.'); return }
+    const limit = isImage ? 10 * 1024 * 1024 : 100 * 1024 * 1024
+    if (file.size > limit) { setError(isImage ? 'Фото должно быть не больше 10 МБ.' : 'Видео должно быть не больше 100 МБ.'); return }
+    if (mediaPreview) URL.revokeObjectURL(mediaPreview)
+    setMediaFile(file)
+    setMediaPreview(URL.createObjectURL(file))
+    setError('')
+  }
+
+  function clearStoryMedia() {
+    if (mediaPreview) URL.revokeObjectURL(mediaPreview)
+    setMediaFile(null)
+    setMediaPreview(null)
+    if (mediaInputRef.current) mediaInputRef.current.value = ''
+  }
+
+  async function uploadStoryMedia(file: File): Promise<StoryMedia> {
+    const resourceType = file.type.startsWith('image/') ? 'image' : 'video'
+    const signatureResponse = await fetch('/api/uploads/signature', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resourceType, purpose: 'story-media' }), cache: 'no-store',
+    })
+    const signature = await signatureResponse.json()
+    if (!signatureResponse.ok) throw new Error(signature.error || 'Не удалось подготовить загрузку')
+    const form = new FormData()
+    form.append('file', file)
+    form.append('backup', 'false')
+    form.append('api_key', signature.apiKey)
+    form.append('timestamp', String(signature.timestamp))
+    form.append('folder', signature.folder)
+    form.append('tags', signature.tags)
+    form.append('signature', signature.signature)
+    const uploadResponse = await fetch(`https://api.cloudinary.com/v1_1/${signature.cloudName}/${resourceType}/upload`, { method: 'POST', body: form })
+    const uploaded = await uploadResponse.json()
+    if (!uploadResponse.ok || !uploaded.secure_url || !uploaded.public_id) throw new Error(uploaded.error?.message || 'Не удалось загрузить медиа')
+    return { type: resourceType, url: uploaded.secure_url, publicId: uploaded.public_id, format: uploaded.format, bytes: uploaded.bytes ?? file.size }
+  }
+
   async function publish() {
     setBusy(true); setError('')
     try {
+      let media: StoryMedia | null = null
+      if (mediaFile) { setUploadingMedia(true); media = await uploadStoryMedia(mediaFile); setUploadingMedia(false) }
       const response = await fetch('/api/stories', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, caption }),
+        body: JSON.stringify({ text, caption, media }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Не удалось опубликовать историю')
-      setCreateOpen(false); setText(''); setCaption('')
+      setCreateOpen(false); setText(''); setCaption(''); clearStoryMedia()
       await loadStories()
       await loadHighlights()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Ошибка публикации')
-    } finally { setBusy(false) }
+    } finally { setBusy(false); setUploadingMedia(false) }
   }
 
   const currentUserId = session?.user?.id
@@ -141,11 +191,20 @@ export function StoriesBar() {
       {createOpen ? <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Создать историю">
         <div className="glass-strong glass-sheen w-full max-w-md rounded-3xl p-5 shadow-2xl">
           <div className="flex items-center justify-between"><h2 className="text-xl font-bold">Создать историю</h2><IconButton label="Закрыть" onClick={() => setCreateOpen(false)}><X className="size-5"/></IconButton></div>
-          <label className="mt-4 block text-sm font-medium">Текст истории<textarea value={text} onChange={(e)=>setText(e.target.value)} maxLength={500} rows={5} placeholder="Что хотите рассказать?" className="mt-2 w-full resize-none rounded-2xl border border-border bg-background/60 p-3 outline-none focus:border-primary"/></label>
+          <input ref={mediaInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={(event)=>{const file=event.currentTarget.files?.[0];if(file)chooseStoryMedia(file)}} />
+          {mediaPreview && mediaFile ? <div className="pg-dialog-enter relative mt-4 overflow-hidden rounded-2xl border border-border/70 bg-foreground/5">
+            {mediaFile.type.startsWith('video/') ? <video src={mediaPreview} controls playsInline className="max-h-64 w-full bg-black object-contain"/> : <img src={mediaPreview} alt="Предпросмотр истории" className="max-h-64 w-full object-contain"/>}
+            <button type="button" onClick={clearStoryMedia} aria-label="Убрать медиа" className="absolute right-2 top-2 flex size-9 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur transition hover:scale-105"><X className="size-4"/></button>
+            <p className="px-3 py-2 text-xs text-muted-foreground">{mediaFile.name} · {(mediaFile.size/1024/1024).toFixed(1)} МБ</p>
+          </div> : <button type="button" onClick={()=>mediaInputRef.current?.click()} className="mt-4 flex w-full items-center gap-3 rounded-2xl border border-dashed border-primary/35 bg-primary/[0.045] p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-primary hover:bg-primary/10 active:scale-[0.99]">
+            <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary"><Images className="size-5"/></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Добавить фото или видео</span><span className="mt-0.5 block text-xs text-muted-foreground">Фото до 10 МБ · видео до 100 МБ</span></span><ChevronRight className="size-4 text-muted-foreground"/>
+          </button>}
+          <label className="mt-4 block text-sm font-medium">Текст истории (необязательно)<textarea value={text} onChange={(e)=>setText(e.target.value)} maxLength={500} rows={3} placeholder="Что хотите рассказать?" className="mt-2 w-full resize-none rounded-2xl border border-border bg-background/60 p-3 outline-none focus:border-primary"/></label>
           <div className="mt-1 text-right text-xs text-muted-foreground">{text.length}/500</div>
           <label className="mt-3 block text-sm font-medium">Подпись (необязательно)<input value={caption} onChange={(e)=>setCaption(e.target.value)} maxLength={80} placeholder="Короткая подпись" className="mt-2 h-11 w-full rounded-xl border border-border bg-background/60 px-3 outline-none focus:border-primary"/></label>
           {error ? <p role="alert" className="mt-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p> : null}
-          <button type="button" disabled={busy || !text.trim()} onClick={()=>void publish()} className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground disabled:opacity-40">{busy?'Публикуем…':'Опубликовать историю'}</button>
+          {uploadingMedia ? <div className="mt-3 flex items-center gap-2 rounded-xl bg-primary/8 px-3 py-2 text-xs text-primary"><span className="size-2 animate-pulse rounded-full bg-primary"/>Загружаем медиа в защищённое хранилище…</div> : null}
+          <button type="button" disabled={busy || (!text.trim() && !mediaFile)} onClick={()=>void publish()} className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition duration-200 hover:brightness-110 active:scale-[0.99] disabled:opacity-40">{busy?'Публикуем…':'Опубликовать историю'}</button>
         </div>
       </div> : null}
 
@@ -200,7 +259,7 @@ function StoryViewer({ story, viewerId, onClose, onPrevious, onNext }: { story: 
         {viewerId === story.userId ? <button type="button" onClick={()=>void loadViews()} disabled={viewsLoading} className="rounded-full bg-primary-foreground/15 px-3 py-2 text-xs font-semibold disabled:opacity-50">{viewsLoading?'…':'Просмотры'}</button> : null}
         <IconButton label="Закрыть историю" onClick={onClose} className="text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><X className="size-5"/></IconButton>
       </div>
-      <div className="flex flex-1 items-center justify-center px-6 text-center"><div><p className="font-display text-3xl font-bold leading-tight">{story.text}</p>{story.caption?<p className="mt-4 inline-flex rounded-full bg-primary-foreground/20 px-4 py-2 text-sm">{story.caption}</p>:null}</div></div>
+      <div className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-5 text-center">{story.media ? <div className="pg-dialog-enter flex max-h-[58dvh] w-full items-center justify-center overflow-hidden rounded-3xl bg-black/15 shadow-2xl ring-1 ring-white/15">{story.media.type === 'video' ? <video src={story.media.url} controls playsInline className="max-h-[58dvh] w-full object-contain"/> : <img src={story.media.url} alt="Фото в истории" className="max-h-[58dvh] w-full object-contain"/>}</div> : null}<div className="max-w-full">{story.text ? <p className="font-display text-3xl font-bold leading-tight">{story.text}</p> : null}{story.caption?<p className="mt-4 inline-flex rounded-full bg-primary-foreground/20 px-4 py-2 text-sm backdrop-blur">{story.caption}</p>:null}</div></div>
       <div className="flex items-center justify-between pb-[max(env(safe-area-inset-bottom),0.5rem)]"><button type="button" onClick={onPrevious} className="flex items-center gap-1 rounded-full bg-primary-foreground/15 px-4 py-2 text-sm"><ChevronLeft className="size-4"/>Назад</button><button type="button" onClick={onNext} className="flex items-center gap-1 rounded-full bg-primary-foreground/15 px-4 py-2 text-sm">Далее<ChevronRight className="size-4"/></button></div>
     </div>
     {viewsError ? <div role="alert" className="absolute bottom-5 left-4 right-4 mx-auto max-w-md rounded-xl bg-black/70 p-3 text-sm text-white">{viewsError}</div> : null}
