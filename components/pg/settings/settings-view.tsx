@@ -222,6 +222,10 @@ function AccountSettings() {
   const [publicProfile, setPublicProfile] = useState(true)
   const [contactWebsite, setContactWebsite] = useState('')
   const [contactLocation, setContactLocation] = useState('')
+  const [businessEnabled, setBusinessEnabled] = useState(false)
+  const [businessHours, setBusinessHours] = useState('')
+  const [quickRepliesText, setQuickRepliesText] = useState('')
+  const [businessHasPlus, setBusinessHasPlus] = useState(false)
   const [gallery, setGallery] = useState<Array<{id:string;mediaUrl:string;mediaType:'image'|'video';caption:string}>>([])
   const [galleryBusy, setGalleryBusy] = useState(false)
   const [currentPassword, setCurrentPassword] = useState('')
@@ -243,15 +247,19 @@ function AccountSettings() {
         setPublicProfile(data.profile.public_profile !== false)
         setContactWebsite(data.profile.contact_website || '')
         setContactLocation(data.profile.contact_location || '')
+        setBusinessEnabled(data.profile.business_enabled === true)
+        setBusinessHours(data.profile.business_hours || '')
+        setQuickRepliesText(Array.isArray(data.profile.business_quick_replies) ? data.profile.business_quick_replies.map((item: {shortcut:string;text:string}) => `${item.shortcut} | ${item.text}`).join('\n') : '')
       }
     }).catch(() => undefined)
     fetch('/api/profile/gallery').then(r=>r.ok?r.json():null).then(data=>setGallery(Array.isArray(data?.items)?data.items:[])).catch(()=>undefined)
+    fetch('/api/plus/settings',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>setBusinessHasPlus(data?.hasPlus===true)).catch(()=>setBusinessHasPlus(false))
   }, [session?.user?.id])
 
   async function saveProfile(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setStatus('')
     try {
-      const r = await fetch('/api/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: name, statusText: description, avatarUrl, contactEmail, phone, username, profileVideoUrl, publicProfile, contactWebsite, contactLocation }) })
+      const r = await fetch('/api/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: name, statusText: description, avatarUrl, contactEmail, phone, username, profileVideoUrl, publicProfile, contactWebsite, contactLocation, ...(businessHasPlus ? { businessEnabled, businessHours, businessQuickReplies: quickRepliesText.split('\n').map(line=>line.trim()).filter(Boolean).map(line=>{const separator=line.indexOf('|');return {shortcut:separator>=0?line.slice(0,separator).trim():'',text:separator>=0?line.slice(separator+1).trim():''}}) } : {}) }) })
       const data = await r.json()
       if (!r.ok) throw new Error(data.error || 'Не удалось сохранить')
       try { await authClient.updateUser({ name: name.trim() }) } catch {}
@@ -298,6 +306,16 @@ function AccountSettings() {
       <label className="flex flex-col gap-1.5 text-sm font-medium">Имя пользователя для публичной ссылки<input value={username} onChange={e=>setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,''))} minLength={4} maxLength={32} placeholder="например ilya_01" className="h-11 rounded-xl border border-border bg-background/60 px-3" /><span className="text-xs text-muted-foreground">Ссылка: /u/{username || 'username'} · 4–32 символа, латиница, цифры и _</span></label>
       <label className="flex flex-col gap-1.5 text-sm font-medium">Сайт<input type="url" maxLength={300} value={contactWebsite} onChange={e=>setContactWebsite(e.target.value)} placeholder="https://example.com" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
       <label className="flex flex-col gap-1.5 text-sm font-medium">Местоположение<input maxLength={120} value={contactLocation} onChange={e=>setContactLocation(e.target.value)} placeholder="Город или подразделение" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
+      <div className="rounded-2xl border border-primary/20 bg-primary/[0.04] p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0"><p className="font-semibold">Инструменты бизнеса <span className="text-primary">· PLUS</span></p><p className="mt-1 text-xs text-muted-foreground">Часы работы и быстрые ответы для клиентов.</p></div>
+          <input type="checkbox" aria-label="Включить бизнес-профиль" checked={businessEnabled} disabled={!businessHasPlus} onChange={e=>setBusinessEnabled(e.target.checked)} className="size-5 shrink-0 accent-primary" />
+        </div>
+        {businessHasPlus ? <div className="mt-4 flex flex-col gap-3">
+          <label className="flex flex-col gap-1.5 text-sm font-medium">Часы работы<textarea value={businessHours} onChange={e=>setBusinessHours(e.target.value)} maxLength={500} rows={3} placeholder={'Пн–Пт: 09:00–18:00\\nСб: 10:00–15:00\\nВс: выходной'} className="rounded-xl border border-border bg-background/60 px-3 py-2" /></label>
+          <label className="flex flex-col gap-1.5 text-sm font-medium">Быстрые ответы<textarea value={quickRepliesText} onChange={e=>setQuickRepliesText(e.target.value)} rows={4} placeholder={'!hello | Здравствуйте! Чем могу помочь?\\n!hours | Мы работаем с 09:00 до 18:00.'} className="rounded-xl border border-border bg-background/60 px-3 py-2 font-mono text-xs" /><span className="text-xs text-muted-foreground">Один ответ на строку: команда, затем символ | и текст. До 20 ответов.</span></label>
+        </div> : <p className="mt-3 text-xs text-muted-foreground">Эти инструменты доступны при активной подписке Первогорный PLUS.</p>}
+      </div>
       <ToggleRow label="Публичный профиль" checked={publicProfile} onChange={setPublicProfile} />
       <label className="flex flex-col gap-1.5 text-sm font-medium">Видео профиля
         <input type="file" accept="video/*" className="block w-full text-sm" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;setBusy(true);setStatus('');try{setProfileVideoUrl(await uploadProfileAsset(file,'video','profile-video'));setStatus('Видео загружено. Сохраните профиль, чтобы применить.')}catch(err){setStatus(err instanceof Error?err.message:'Не удалось загрузить видео')}finally{setBusy(false);e.target.value=''}}}/>
