@@ -32,6 +32,7 @@ export async function GET() {
       ) SELECT count(*)::int AS delivered FROM inserted`
     const rows = await sql`
       SELECT c.id::text AS id,c.kind,c.description,CASE WHEN c.kind='personal' THEN op.avatar_url ELSE c.avatar_url END AS avatar_url,c.username,cm.pinned,cm.muted,cm.archived,
+        other.last_read_at AS "peerLastReadAt",other.last_seen_at AS "peerLastSeenAt",other.privacy_settings AS "peerPrivacySettings",selfp.privacy_settings AS "ownPrivacySettings",
         (SELECT count(*)::int FROM messenger.chat_members x WHERE x.chat_id=c.id) AS members,
         other.id AS "personId",
         CASE WHEN c.kind='personal' THEN COALESCE(NULLIF(op.display_name,''),other.name,c.title) ELSE c.title END AS title,
@@ -39,12 +40,32 @@ export async function GET() {
         (SELECT json_build_object('id',m.id::text,'authorId',m.author_id,'text',m.body,'time',to_char(m.created_at AT TIME ZONE 'UTC','HH24:MI'),'createdAt',m.created_at) FROM messenger.messages m WHERE m.chat_id=c.id AND m.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM messenger.message_user_deletions mud WHERE mud.message_id=m.id AND mud.user_id=${session.user.id}) ORDER BY m.created_at DESC LIMIT 1) AS last_message
       FROM messenger.chats c
       JOIN messenger.chat_members cm ON cm.chat_id=c.id AND cm.user_id=${session.user.id}
-      LEFT JOIN LATERAL (SELECT u.id,u.name FROM messenger.chat_members x JOIN neon_auth."user" u ON u.id::text=x.user_id WHERE x.chat_id=c.id AND x.user_id<>${session.user.id} LIMIT 1) other ON true
+      LEFT JOIN LATERAL (SELECT u.id,u.name,x.last_read_at,p.last_seen_at,p.privacy_settings FROM messenger.chat_members x JOIN neon_auth."user" u ON u.id::text=x.user_id LEFT JOIN messenger.profiles p ON p.user_id=x.user_id WHERE x.chat_id=c.id AND x.user_id<>${session.user.id} LIMIT 1) other ON true
       LEFT JOIN messenger.profiles op ON op.user_id=other.id::text
+      LEFT JOIN messenger.profiles selfp ON selfp.user_id=${session.user.id}
       WHERE c.kind IN ('personal','group','channel','saved','agent')
       ORDER BY CASE c.kind WHEN 'saved' THEN 0 WHEN 'agent' THEN 1 ELSE 2 END,cm.pinned DESC,c.updated_at DESC
     `
-    return Response.json({ chats: rows })
+    const plusRows = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${session.user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
+    const hasPlus = plusRows.length > 0
+    const canSeeLastSeen = (privacy: any, viewerId: string | null) => {
+      if (!viewerId) return false
+      const audiences = privacy?.audiences && typeof privacy.audiences === 'object' ? privacy.audiences : {}
+      const mode = audiences.lastSeen
+      if (mode === 'none' || privacy?.lastSeen === false) return false
+      if (mode === 'selected') {
+        const selected = privacy?.audienceUsers?.lastSeen
+        return Array.isArray(selected) && selected.includes(viewerId)
+      }
+      return true
+    }
+    const visibleChats = rows.map((row: any) => {
+      const allowed = row.kind === 'personal' &&
+        canSeeLastSeen(row.peerPrivacySettings, session.user.id) &&
+        (hasPlus || canSeeLastSeen(row.ownPrivacySettings, row.personId ? String(row.personId) : null))
+      return { ...row, peerLastSeenAt: allowed ? row.peerLastSeenAt : null, peerLastReadAt: allowed ? row.peerLastReadAt : null }
+    })
+    return Response.json({ chats: visibleChats })
   } catch (error) {
     console.error('GET /api/chats failed', error)
     return Response.json({ error: 'Не удалось загрузить чаты' }, { status: 500 })
