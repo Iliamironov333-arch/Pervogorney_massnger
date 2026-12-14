@@ -29,7 +29,10 @@ export async function GET() {
         emoji_status AS "emojiStatus",
         default_chat_folder AS "defaultChatFolder",
         incognito_story_views AS "incognitoStoryViews"`
-    return Response.json({ hasPlus: subscription.active, subscription, settings: rows[0] })
+    const limits = subscription.active
+      ? { communities: 1000, folders: 30, chatsPerFolder: 200, pinnedChats: 10, publicLinks: 20, storiesPer24Hours: null, storyVideoBytes: 100 * 1024 * 1024, savedStories: 200, highlights: 20, storiesPerHighlight: 100 }
+      : { communities: 500, folders: 10, chatsPerFolder: 100, pinnedChats: 5, publicLinks: 10, storiesPer24Hours: 1, storyVideoBytes: 25 * 1024 * 1024, savedStories: 50, highlights: 5, storiesPerHighlight: 25 }
+    return Response.json({ hasPlus: subscription.active, subscription, limits, settings: rows[0] })
   } catch (error) {
     console.error('GET /api/plus/settings failed', error)
     return Response.json({ error: 'Не удалось загрузить настройки PLUS' }, { status: 500 })
