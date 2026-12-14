@@ -26,7 +26,7 @@ export async function GET(request: Request) {
       ) AS allowed
     `
     if (!access[0]?.allowed) return Response.json({ error: 'Профиль недоступен' }, { status: 403 })
-    const [rows, workdays, ledger, tasks, taskItems, subscriptionRows] = await Promise.all([
+    const [rows, workdays, ledger, tasks, taskItems, subscriptionRows, businessSubscriptionRows] = await Promise.all([
       sql`SELECT u.id::text AS user_id, COALESCE(NULLIF(p.display_name,''),u.name,'Сотрудник') AS display_name,
         p.username,p.avatar_url,p.status_text,p.phone,p.privacy_settings,p.profile_video_url,p.public_profile,p.contact_website,p.contact_location,p.business_enabled,p.business_hours,
         COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) AS profession,
@@ -48,7 +48,8 @@ export async function GET(request: Request) {
       sql`SELECT a.id::text, t.title, a.status, a.reviewed_at, t.due_at
         FROM messenger.company_task_assignments a JOIN messenger.company_tasks t ON t.id=a.task_id
         WHERE a.user_id=${targetId} ORDER BY COALESCE(a.reviewed_at,t.due_at) DESC LIMIT 30`,
-      sql`SELECT request_type,payload,created_at FROM messenger.company_requests WHERE requester_id=${targetId} AND status='approved' AND request_type IN ('subscription_activation','subscription_topup') ORDER BY created_at DESC LIMIT 20`
+      sql`SELECT request_type,payload,created_at FROM messenger.company_requests WHERE requester_id=${targetId} AND status='approved' AND request_type IN ('subscription_activation','subscription_topup') ORDER BY created_at DESC LIMIT 20`,
+      sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${targetId} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
     ])
     if (!rows.length) return Response.json({ error: 'Пользователь не найден' }, { status: 404 })
     const p = rows[0], own = targetId === data.user.id
@@ -83,8 +84,8 @@ export async function GET(request: Request) {
       profileVideoUrl: p.profile_video_url,
       contactWebsite: p.contact_website,
       contactLocation: p.contact_location,
-      businessEnabled: p.business_enabled === true,
-      businessHours: p.business_enabled === true ? p.business_hours : null,
+      businessEnabled: p.business_enabled === true && businessSubscriptionRows.length > 0,
+      businessHours: p.business_enabled === true && businessSubscriptionRows.length > 0 ? p.business_hours : null,
       publicProfile: own ? p.public_profile : undefined,
       profession: p.profession,
       status: show('status') ? 'Сотрудник' : null,
