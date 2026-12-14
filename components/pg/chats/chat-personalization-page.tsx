@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Check, ImagePlus, LoaderCircle, Paintbrush, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, Check, ImagePlus, LoaderCircle, Paintbrush, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 type Personalization = { wallpaperUrl: string | null; wallpaperKey: string | null }
