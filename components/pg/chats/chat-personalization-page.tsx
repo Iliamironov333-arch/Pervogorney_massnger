@@ -111,7 +111,7 @@ export function ChatPersonalizationPage({ chatId, chatTitle, onClose }: { chatId
   const effectiveTheme = appearance.theme === 'auto' || appearance.theme === 'custom'
     ? (rootTheme === 'dark' ? 'dark' : 'light')
     : appearance.theme
-  const selectedTheme = normalizeChatThemeKey(personalization.wallpaperKey)
+  const selectedTheme = normalizeChatThemeKey(personalization.wallpaperKey) ?? normalizeChatThemeKey(appearance.theme)
   const selectedWallpaper = getThemeWallpaper(selectedTheme, effectiveTheme)
   const selectedPreset = themePresets.find((preset) => preset.id === selectedTheme)
   const previewStyle = personalization.wallpaperUrl
@@ -154,7 +154,7 @@ export function ChatPersonalizationPage({ chatId, chatTitle, onClose }: { chatId
               {themePresets.map((preset) => {
                 const selected = selectedTheme === preset.id && !personalization.wallpaperUrl
                 return <button key={preset.id} type="button" disabled={loading || saving} onClick={() => {if(!hasPlus){openPlusGate('Персональные обои для личных чатов');return}void choosePreset(preset)}} className={cn('overflow-hidden rounded-2xl border bg-card text-left transition active:scale-[0.98] disabled:opacity-45', selected ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
-                  <span className={cn('relative block aspect-[4/3] w-full rounded-2xl bg-cover bg-center', preset.swatch)}>{selected ? <span className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="size-4" /></span> : null}</span>
+                  <span className="relative block aspect-[4/3] w-full rounded-2xl bg-cover bg-center" style={(() => { const wallpaper = getThemeWallpaper(preset.id, effectiveTheme); return wallpaper ? { backgroundImage: 'url("' + wallpaper + '")' } : { background: 'linear-gradient(135deg, var(--background), var(--foreground))' } })()}>{selected ? <span className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="size-4" /></span> : null}</span>
                   <span className="block px-3 py-2 text-sm font-semibold">{preset.label}</span>
                 </button>
               })}
