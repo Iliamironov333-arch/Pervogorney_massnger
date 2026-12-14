@@ -4,16 +4,10 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check, ImagePlus, LoaderCircle, Paintbrush, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { openPlusGate } from '@/lib/pg/plus-gate'
+import { useApp } from '../app-provider'
+import { getThemeWallpaper, normalizeChatThemeKey, themePresets } from '@/lib/pg/theme-presets'
 
 type Personalization = { wallpaperUrl: string | null; wallpaperKey: string | null }
-type Preset = { key: string; label: string; background: string }
-
-const presets: Preset[] = [
-  { key: 'day', label: 'Дневные', background: 'linear-gradient(135deg, #dbeafe, #fef3c7)' },
-  { key: 'night', label: 'Ночные', background: 'linear-gradient(135deg, #0f172a, #312e81)' },
-  { key: 'winter', label: 'Зимние', background: 'linear-gradient(135deg, #dbeafe, #e0f2fe, #f8fafc)' },
-  { key: 'newyear', label: 'Новогодние', background: 'linear-gradient(135deg, #14532d, #b45309, #fef3c7)' },
-]
 
 async function uploadWallpaper(file: File): Promise<string> {
   if (!file.type.startsWith('image/')) throw new Error('Выберите изображение')
@@ -41,6 +35,7 @@ async function uploadWallpaper(file: File): Promise<string> {
 }
 
 export function ChatPersonalizationPage({ chatId, chatTitle, onClose }: { chatId: string; chatTitle: string; onClose: () => void }) {
+  const { appearance } = useApp()
   const [hasPlus, setHasPlus] = useState(false)
   const [personalization, setPersonalization] = useState<Personalization>({ wallpaperUrl: null, wallpaperKey: null })
   const [loading, setLoading] = useState(true)
@@ -87,8 +82,8 @@ export function ChatPersonalizationPage({ chatId, chatTitle, onClose }: { chatId
     }
   }
 
-  async function choosePreset(preset: Preset) {
-    await save({ wallpaperUrl: null, wallpaperKey: preset.key })
+  async function choosePreset(preset: { id: string }) {
+    await save({ wallpaperUrl: null, wallpaperKey: preset.id })
   }
 
   async function chooseFile(file?: File) {
@@ -112,8 +107,18 @@ export function ChatPersonalizationPage({ chatId, chatTitle, onClose }: { chatId
     await save({ wallpaperUrl: null, wallpaperKey: null })
   }
 
-  const selectedPreset = presets.find((preset) => preset.key === personalization.wallpaperKey)
-  const previewStyle = personalization.wallpaperUrl ? { backgroundImage: 'url("' + personalization.wallpaperUrl + '")' } : selectedPreset ? { background: selectedPreset.background } : undefined
+  const rootTheme = typeof document !== 'undefined' ? document.documentElement.dataset.theme : undefined
+  const effectiveTheme = appearance.theme === 'auto' || appearance.theme === 'custom'
+    ? (rootTheme === 'dark' ? 'dark' : 'light')
+    : appearance.theme
+  const selectedTheme = normalizeChatThemeKey(personalization.wallpaperKey)
+  const selectedWallpaper = getThemeWallpaper(selectedTheme, effectiveTheme)
+  const selectedPreset = themePresets.find((preset) => preset.id === selectedTheme)
+  const previewStyle = personalization.wallpaperUrl
+    ? { backgroundImage: 'url("' + personalization.wallpaperUrl + '")', backgroundSize: 'cover', backgroundPosition: 'center' }
+    : selectedWallpaper
+      ? { backgroundImage: 'linear-gradient(rgba(0,0,0,.10), rgba(0,0,0,.10)), url("' + selectedWallpaper + '")', backgroundSize: 'cover', backgroundPosition: 'center' }
+      : selectedPreset?.id === 'auto' ? { background: 'linear-gradient(135deg, var(--background), var(--foreground))' } : undefined
 
   return (
     <div className="fixed inset-0 z-[160] flex flex-col bg-background">
@@ -146,10 +151,10 @@ export function ChatPersonalizationPage({ chatId, chatTitle, onClose }: { chatId
           <section>
             <h2 className="mb-3 text-sm font-bold">Готовые варианты</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {presets.map((preset) => {
-                const selected = personalization.wallpaperKey === preset.key && !personalization.wallpaperUrl
-                return <button key={preset.key} type="button" disabled={loading || saving} onClick={() => {if(!hasPlus){openPlusGate('Персональные обои для личных чатов');return}void choosePreset(preset)}} className={cn('overflow-hidden rounded-2xl border bg-card text-left transition active:scale-[0.98] disabled:opacity-45', selected ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
-                  <span className="relative block aspect-[4/3] bg-cover bg-center" style={{ background: preset.background }}>{selected ? <span className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="size-4" /></span> : null}</span>
+              {themePresets.map((preset) => {
+                const selected = selectedTheme === preset.id && !personalization.wallpaperUrl
+                return <button key={preset.id} type="button" disabled={loading || saving} onClick={() => {if(!hasPlus){openPlusGate('Персональные обои для личных чатов');return}void choosePreset(preset)}} className={cn('overflow-hidden rounded-2xl border bg-card text-left transition active:scale-[0.98] disabled:opacity-45', selected ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
+                  <span className="relative block aspect-[4/3] bg-cover bg-center" className={cn('relative block aspect-[4/3] w-full rounded-2xl bg-cover bg-center', preset.swatch)}>{selected ? <span className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="size-4" /></span> : null}</span>
                   <span className="block px-3 py-2 text-sm font-semibold">{preset.label}</span>
                 </button>
               })}
