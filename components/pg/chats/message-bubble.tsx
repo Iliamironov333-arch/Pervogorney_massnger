@@ -493,7 +493,7 @@ function MessageBody({ message, mine, onReupload, onPollVote, chatId, hasPlus }:
       <span>{message.announcement ? <strong className="mb-1 block text-xs uppercase tracking-wide text-primary">Объявление</strong> : null}{renderMessageText(message.text)}</span>
       {message.text.trim() && message.kind !== 'service' ? (
         <span className="flex flex-col items-start gap-1">
-          <button type="button" disabled={translating} onClick={(event) => { event.stopPropagation(); if (translatedText !== null) setTranslatedText(null); else void translateMessage() }} className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-primary/15 disabled:opacity-60">
+          <button type="button" disabled={translating} onPointerDown={(event) => event.stopPropagation()} onPointerUp={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); if (translatedText !== null) setTranslatedText(null); else void translateMessage() }} className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-primary/15 disabled:opacity-60">
             {translating ? <Loader2 className="size-3.5 animate-spin" /> : <Languages className="size-3.5" />}
             {translating ? 'Переводим…' : translatedText !== null ? 'Скрыть перевод' : 'Перевести'}
           </button>
