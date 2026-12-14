@@ -15,9 +15,13 @@ export async function POST(_request: Request, context: Context) {
       WHERE id=${storyId}::uuid AND expires_at>now() LIMIT 1`
     if (!story.length) return Response.json({ error: 'История не найдена или уже истекла' }, { status: 404 })
     if (story[0].author_id === session.user.id) return Response.json({ ok: true, ownStory: true })
-    const preferences = await sql`SELECT incognito_story_views FROM messenger.plus_account_settings
-      WHERE user_id=${session.user.id} LIMIT 1`
-    const incognito = preferences[0]?.incognito_story_views === true
+    const preferences = await sql`SELECT s.incognito_story_views,
+        (sub.plan='plus' AND sub.status IN ('active','grace') AND (sub.expires_at IS NULL OR sub.expires_at>now())) AS has_plus
+      FROM (SELECT user_id FROM messenger.plus_account_settings WHERE user_id=${session.user.id}) p
+      JOIN messenger.plus_account_settings s ON s.user_id=p.user_id
+      LEFT JOIN messenger.user_subscriptions sub ON sub.user_id=p.user_id
+      LIMIT 1`
+    const incognito = preferences[0]?.has_plus === true && preferences[0]?.incognito_story_views === true
     await sql`INSERT INTO messenger.story_views(story_id,viewer_id,hidden_from_author)
       VALUES(${storyId}::uuid,${session.user.id},${incognito})
       ON CONFLICT(story_id,viewer_id) DO UPDATE SET
