@@ -63,6 +63,17 @@ export async function PATCH(request: Request, context: { params: Promise<{ chatI
     const username = typeof body.username === 'string' ? body.username.trim().replace(/^@/,'').toLowerCase() : undefined
     if (title !== undefined && title.length < 1) return Response.json({ error: 'Название не может быть пустым' }, { status: 400 })
     if (username && !/^[a-z0-9_]{4,32}$/.test(username)) return Response.json({ error: 'Юзернейм: 4–32 символа, латиница, цифры и _' }, { status: 400 })
+    if (username) {
+      const currentChat = await sql`SELECT username FROM messenger.chats WHERE id=${chatId}::uuid AND created_by=${data.user.id} LIMIT 1`
+      if (currentChat.length && !currentChat[0].username) {
+        const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${data.user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
+        const maxLinks = plus.length ? 20 : 5
+        const chatLinks = await sql`SELECT count(*)::int AS count FROM messenger.chats WHERE created_by=${data.user.id} AND username IS NOT NULL AND username<>''`
+        const profileLink = await sql`SELECT 1 FROM messenger.profiles WHERE user_id=${data.user.id} AND username IS NOT NULL AND username<>'' LIMIT 1`
+        if (Number(chatLinks[0]?.count || 0) + profileLink.length >= maxLinks)
+          return Response.json({ error: `Лимит публичных ссылок достигнут: ${maxLinks}. PLUS открывает до 20.`, limit: maxLinks }, { status: 403 })
+      }
+    }
     if (avatarUrl && (!avatarUrl.startsWith('https://res.cloudinary.com/') || avatarUrl.length > 2000)) return Response.json({ error: 'Недопустимая ссылка на аватар' }, { status: 400 })
     const rows = await sql`UPDATE messenger.chats SET
       title=COALESCE(${title ?? null},title),
