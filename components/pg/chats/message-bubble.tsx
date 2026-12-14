@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   CheckCircle2,
   Circle,
@@ -9,6 +9,8 @@ import {
   Eye,
   FileText,
   Forward,
+  Languages,
+  Loader2,
   Pause,
   Pencil,
   Pin,
@@ -50,6 +52,8 @@ export function MessageBubble({
   menuOpen,
   actions,
   onReupload,
+  chatId,
+  hasPlus,
 }: {
   message: Message
   mine: boolean
@@ -61,6 +65,8 @@ export function MessageBubble({
   menuOpen: boolean
   actions: BubbleActions
   onReupload?: (file: File) => Promise<void>
+  chatId: string
+  hasPlus: boolean
 }) {
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   if (message.kind === 'service') {
@@ -153,7 +159,7 @@ export function MessageBubble({
             </span>
           ) : null}
 
-          <MessageBody message={message} mine={mine} onReupload={onReupload} onPollVote={actions.onVote} />
+          <MessageBody message={message} mine={mine} onReupload={onReupload} onPollVote={actions.onVote} chatId={chatId} hasPlus={hasPlus} />
 
           <span className={cn('float-right mt-1.5 ml-3 flex items-center gap-1 text-[11px] tabular-nums', mine ? 'opacity-80' : 'text-muted-foreground')}>
             {channel && message.views ? (
@@ -195,8 +201,27 @@ export function MessageBubble({
   )
 }
 
-function MessageBody({ message, mine, onReupload, onPollVote }: { message: Message; mine: boolean; onReupload?: (file: File) => Promise<void>; onPollVote: (pollId: string, optionId: string) => void }) {
+function MessageBody({ message, mine, onReupload, onPollVote, chatId, hasPlus }: { message: Message; mine: boolean; onReupload?: (file: File) => Promise<void>; onPollVote: (pollId: string, optionId: string) => void; chatId: string; hasPlus: boolean }) {
   const [playing, setPlaying] = useState(false)
+  const [transcript, setTranscript] = useState<string | null>(message.attachment?.transcript ?? null)
+  const [transcribing, setTranscribing] = useState(false)
+  const [transcriptionError, setTranscriptionError] = useState<string | null>(null)
+  useEffect(() => setTranscript(message.attachment?.transcript ?? null), [message.id, message.attachment?.transcript])
+  async function transcribeVoice() {
+    if (transcribing) return
+    setTranscribing(true)
+    setTranscriptionError(null)
+    try {
+      const response = await fetch('/api/voice/transcribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatId, messageId: message.id }) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Не удалось расшифровать голосовое сообщение')
+      setTranscript(typeof data.transcript === 'string' ? data.transcript : '')
+    } catch (error) {
+      setTranscriptionError(error instanceof Error ? error.message : 'Не удалось расшифровать голосовое сообщение')
+    } finally {
+      setTranscribing(false)
+    }
+  }
   const [speed, setSpeed] = useState(1)
   const [voted, setVoted] = useState<number[]>(() => message.poll?.options.map((option,index)=>option.mine?index:-1).filter(index=>index>=0) ?? [])
   const reuploadInputRef = useRef<HTMLInputElement>(null)
@@ -296,6 +321,9 @@ function MessageBody({ message, mine, onReupload, onPollVote }: { message: Messa
           className="max-w-full"
         />
         {message.text ? <span className="mt-1 block text-sm">{renderMessageText(message.text)}</span> : null}
+        {transcript ? <span className="mt-3 block rounded-2xl bg-primary/8 p-3 text-sm"><span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-primary"><Languages aria-hidden className="size-3.5"/>Расшифровка</span><span className="whitespace-pre-wrap">{renderMessageText(transcript)}</span></span> : null}
+        {!mine && hasPlus && !transcript && chatId ? <button type="button" disabled={transcribing} onClick={e=>{e.stopPropagation();void transcribeVoice()}} className="mt-2 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary/15 disabled:opacity-60">{transcribing ? <Loader2 className="size-3.5 animate-spin"/> : <Languages className="size-3.5"/>}{transcribing ? 'Расшифровываем…' : 'Расшифровать · PLUS'}</button> : null}
+        {transcriptionError ? <span role="alert" className="mt-2 block text-xs text-destructive">{transcriptionError}</span> : null}
       </span>
     )
   }
