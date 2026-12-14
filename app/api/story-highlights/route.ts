@@ -47,7 +47,9 @@ export async function POST(request:Request){
    return Response.json({ok:true})
   }
   const title=typeof body.title==='string'?body.title.trim().slice(0,40):''
-  const ids=Array.isArray(body.storyIds)?Array.from(new Set(body.storyIds.filter(validId))).slice(0,maxItems) as string[]:[]
+  const rawIds=Array.isArray(body.storyIds)?Array.from(new Set(body.storyIds.filter(validId))) as string[]:[]
+  if(rawIds.length>maxItems)return Response.json({error:`На вашем тарифе в подборке может быть не более ${maxItems} историй.`},{status:403})
+  const ids=rawIds
   if(title.length<2)return Response.json({error:'Название подборки должно содержать минимум 2 символа'},{status:400})
   if(!ids.length)return Response.json({error:'Добавьте хотя бы одну свою историю'},{status:400})
   const count=await sql`SELECT count(*)::int AS count FROM messenger.story_highlights WHERE user_id=${data.user.id}`
