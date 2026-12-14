@@ -9,7 +9,7 @@ export async function GET(request:Request){
  try{
   if(userId!==data.user.id){const p=await db()`SELECT public_profile FROM messenger.profiles WHERE user_id=${userId} LIMIT 1`;if(!p[0]?.public_profile)return Response.json({error:'Подборки закрыты'},{status:403})}
   const rows=await db()`SELECT h.id::text AS id,h.title,h.cover_url AS "coverUrl",h.created_at AS "createdAt",
-    COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id::text,'userId',s.author_id,'text',s.body,'caption',s.caption,'createdAt',s.created_at) ORDER BY hi.added_at DESC)
+    COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id::text,'userId',s.author_id,'text',s.body,'caption',s.caption,'createdAt',s.created_at,'media',s.media) ORDER BY hi.added_at DESC)
       FROM messenger.story_highlight_items hi JOIN messenger.stories s ON s.id=hi.story_id WHERE hi.highlight_id=h.id),'[]'::jsonb) AS stories
     FROM messenger.story_highlights h WHERE h.user_id=${userId} ORDER BY h.created_at DESC LIMIT 20`
   return Response.json({highlights:rows})
