@@ -17,7 +17,7 @@ function parseStoryMedia(value: unknown, hasPlus: boolean): StoryMedia | null {
     if (url.protocol !== 'https:' || url.hostname !== 'res.cloudinary.com' || !url.pathname.includes(expectedPath)) return null
   } catch { return null }
   const maxBytes = media.type === 'image' ? 10 * 1024 * 1024 : (hasPlus ? 100 : 25) * 1024 * 1024
-  if (media.publicId.length > 300 || (typeof media.bytes === 'number' && (!Number.isFinite(media.bytes) || media.bytes < 1 || media.bytes > maxBytes))) return null
+  if (media.publicId.length > 300 || typeof media.bytes !== 'number' || !Number.isFinite(media.bytes) || media.bytes < 1 || media.bytes > maxBytes) return null
   return { type: media.type, url: media.url, publicId: media.publicId, format: typeof media.format === 'string' ? media.format.slice(0, 20) : undefined, bytes: typeof media.bytes === 'number' ? media.bytes : undefined }
 }
 
