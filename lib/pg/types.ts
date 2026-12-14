@@ -59,6 +59,7 @@ export interface MessageAttachment {
   uploadedAt?: string
   expiresAt?: string
   expired?: boolean
+  transcript?: string
 }
 
 export interface Message {
