@@ -46,6 +46,17 @@ export async function GET() {
       LEFT JOIN messenger.profiles p ON p.user_id=s.author_id
       LEFT JOIN messenger.user_subscriptions sub ON sub.user_id=s.author_id
       WHERE COALESCE(u.banned,false)=false AND s.expires_at>now()
+        AND (s.author_id=${data.user.id} OR s.visibility='everyone' OR (
+          s.visibility='contacts' AND EXISTS (
+            SELECT 1 FROM messenger.chats c
+            JOIN messenger.chat_members mine ON mine.chat_id=c.id AND mine.user_id=${data.user.id}
+            JOIN messenger.chat_members author ON author.chat_id=c.id AND author.user_id=s.author_id
+            WHERE c.kind='personal'
+          )
+        ))
+        AND NOT EXISTS (SELECT 1 FROM messenger.user_blocks b WHERE
+          (b.blocker_id=${data.user.id} AND b.blocked_id=s.author_id) OR
+          (b.blocker_id=s.author_id AND b.blocked_id=${data.user.id}))
       ORDER BY (s.is_priority AND sub.plan='plus' AND sub.status IN ('active','grace') AND (sub.expires_at IS NULL OR sub.expires_at>now())) DESC, s.created_at DESC
       LIMIT ${limit}
     `
@@ -60,10 +71,11 @@ export async function POST(request: Request) {
   const { data } = await auth.getSession()
   if (!data?.user) return Response.json({ error: 'Необходима авторизация' }, { status: 401 })
   try {
-    const body = await request.json() as { text?: unknown; caption?: unknown; media?: unknown }
+    const body = await request.json() as { text?: unknown; caption?: unknown; media?: unknown; visibility?: unknown }
     const text = typeof body.text === 'string' ? body.text.trim() : ''
     const caption = typeof body.caption === 'string' ? body.caption.trim() : ''
     const media = body.media == null ? null : parseStoryMedia(body.media)
+    const visibility = body.visibility === 'contacts' ? 'contacts' : 'everyone'
     if (body.media != null && !media) return Response.json({ error: 'Файл истории не прошёл проверку. Загрузите фото или видео ещё раз.' }, { status: 400 })
     if (!text && !media) return Response.json({ error: 'Добавьте текст, фото или видео' }, { status: 400 })
     if (text.length > 500) return Response.json({ error: 'Текст истории не должен превышать 500 символов' }, { status: 400 })
@@ -71,8 +83,8 @@ export async function POST(request: Request) {
     const sql = db()
     const plus = await hasPlus(sql, data.user.id)
     const rows = await sql`
-      INSERT INTO messenger.stories(author_id,body,caption,is_priority,media)
-      VALUES(${data.user.id},${text},${caption},${plus},${media ? JSON.stringify(media) : null}::jsonb)
+      INSERT INTO messenger.stories(author_id,body,caption,is_priority,media,visibility)
+      VALUES(${data.user.id},${text},${caption},${plus},${media ? JSON.stringify(media) : null}::jsonb,${visibility})
       RETURNING id::text AS id, author_id AS "userId", body AS text, caption, media,
         created_at AS "createdAt", expires_at AS "expiresAt", is_priority AS priority
     `
