@@ -6,7 +6,6 @@ export async function uploadCloudinaryAttachment(file: File): Promise<MessageAtt
   const isImage = file.type.startsWith('image/')
   const isVideo = file.type.startsWith('video/')
   const isAudio = file.type.startsWith('audio/')
-  const isFile = !isImage && !isVideo && !isAudio
   const limit = isImage ? 10 * 1024 * 1024 : 100 * 1024 * 1024
   if (file.size > limit) {
     throw new Error(isImage ? 'Фото должно быть не больше 10 МБ' : 'Аудио, видео или файл должен быть не больше 100 МБ')
