@@ -208,35 +208,7 @@ function MessageBody({ message, mine, onReupload, onPollVote, chatId, hasPlus }:
   const [transcript, setTranscript] = useState<string | null>(message.attachment?.transcript ?? null)
   const [transcribing, setTranscribing] = useState(false)
   const [transcriptionError, setTranscriptionError] = useState<string | null>(null)
-  const [translatedText, setTranslatedText] = useState<string | null>(null)
-  const [translating, setTranslating] = useState(false)
-  const [translationError, setTranslationError] = useState<string | null>(null)
   useEffect(() => setTranscript(message.attachment?.transcript ?? null), [message.id, message.attachment?.transcript])
-  useEffect(() => { setTranslatedText(null); setTranslationError(null) }, [message.id, message.text])
-  async function translateMessage() {
-    if (translating) return
-    if (!hasPlus) { openPlusGate('Перевод сообщений'); return }
-    setTranslating(true)
-    setTranslationError(null)
-    try {
-      const targetLanguage = (navigator.language || 'ru').split('-')[0].toLowerCase()
-      const response = await fetch('/api/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chatId, messageId: message.id, targetLanguage }),
-      })
-      const data = await response.json().catch(() => ({}))
-      if (!response.ok) {
-        if (response.status === 403 && data.code === 'PLUS_REQUIRED') { openPlusGate('Перевод сообщений'); return }
-        throw new Error(data.error || 'Не удалось перевести сообщение')
-      }
-      setTranslatedText(typeof data.translatedText === 'string' ? data.translatedText : '')
-    } catch (error) {
-      setTranslationError(error instanceof Error ? error.message : 'Не удалось перевести сообщение')
-    } finally {
-      setTranslating(false)
-    }
-  }
   async function transcribeVoice() {
     if (transcribing) return
     setTranscribing(true)
@@ -488,21 +460,7 @@ function MessageBody({ message, mine, onReupload, onPollVote, chatId, hasPlus }:
     )
   }
 
-  return (
-    <span className="flex flex-col items-start gap-2 text-pretty whitespace-pre-wrap">
-      <span>{message.announcement ? <strong className="mb-1 block text-xs uppercase tracking-wide text-primary">Объявление</strong> : null}{renderMessageText(message.text)}</span>
-      {message.text.trim() && message.kind !== 'service' ? (
-        <span className="flex flex-col items-start gap-1">
-          <button type="button" disabled={translating} onPointerDown={(event) => event.stopPropagation()} onPointerUp={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); if (translatedText !== null) setTranslatedText(null); else void translateMessage() }} className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-primary/15 disabled:opacity-60">
-            {translating ? <Loader2 className="size-3.5 animate-spin" /> : <Languages className="size-3.5" />}
-            {translating ? 'Переводим…' : translatedText !== null ? 'Скрыть перевод' : 'Перевести'}
-          </button>
-          {translatedText !== null ? <span className="block rounded-xl bg-primary/8 px-3 py-2 text-sm">{renderMessageText(translatedText)}</span> : null}
-          {translationError ? <span role="alert" className="text-xs text-destructive">{translationError}</span> : null}
-        </span>
-      ) : null}
-    </span>
-  )
+  return <span className="text-pretty whitespace-pre-wrap">{message.announcement ? <strong className="mb-1 block text-xs uppercase tracking-wide text-primary">Объявление</strong> : null}{renderMessageText(message.text)}</span>
 }
 
 function renderMessageText(text: string) {
