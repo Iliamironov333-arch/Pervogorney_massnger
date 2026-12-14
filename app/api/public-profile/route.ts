@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     if (!access[0]?.allowed) return Response.json({ error: 'Профиль недоступен' }, { status: 403 })
     const [rows, workdays, ledger, tasks, taskItems, subscriptionRows] = await Promise.all([
       sql`SELECT u.id::text AS user_id, COALESCE(NULLIF(p.display_name,''),u.name,'Сотрудник') AS display_name,
-        p.username,p.avatar_url,p.status_text,p.phone,p.privacy_settings,p.profile_video_url,p.public_profile,p.contact_website,p.contact_location,
+        p.username,p.avatar_url,p.status_text,p.phone,p.privacy_settings,p.profile_video_url,p.public_profile,p.contact_website,p.contact_location,p.business_enabled,p.business_hours,
         COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) AS profession,
         COALESCE(e.cups,0)::int AS cups,COALESCE(e.work_percent,100)::int AS work_percent,
         COALESCE(e.emeralds,0)::int AS emeralds,COALESCE(e.pro_points,0)::int AS pro_points,COALESCE(e.fruits,0)::int AS fruits,
@@ -83,6 +83,8 @@ export async function GET(request: Request) {
       profileVideoUrl: p.profile_video_url,
       contactWebsite: p.contact_website,
       contactLocation: p.contact_location,
+      businessEnabled: p.business_enabled === true,
+      businessHours: p.business_enabled === true ? p.business_hours : null,
       publicProfile: own ? p.public_profile : undefined,
       profession: p.profession,
       status: show('status') ? 'Сотрудник' : null,
