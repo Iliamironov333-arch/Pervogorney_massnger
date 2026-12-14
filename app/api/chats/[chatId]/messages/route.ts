@@ -8,8 +8,8 @@ const RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 function validateAttachment(raw: unknown, userId: string) {
   if (!raw || typeof raw !== 'object') return null
   const value = raw as Record<string, unknown>
-  const type = value.type as 'image' | 'video' | 'audio' | undefined
-  const resourceType = value.resourceType as 'image' | 'video' | undefined
+  const type = value.type as 'image' | 'video' | 'audio' | 'file' | undefined
+  const resourceType = value.resourceType as 'image' | 'video' | 'raw' | undefined
   const url = typeof value.url === 'string' ? value.url : ''
   const publicId = typeof value.publicId === 'string' ? value.publicId : ''
   const assetFolder = typeof value.assetFolder === 'string' ? value.assetFolder : ''
@@ -19,14 +19,15 @@ function validateAttachment(raw: unknown, userId: string) {
   try { parsedUrl = new URL(url) } catch { parsedUrl = null }
 
   const expectedFolder = `pervogorny-messenger/${userId}/`
-  const allowedType = type === 'image' || type === 'video' || type === 'audio'
-  const allowedResource = resourceType === 'image' || resourceType === 'video'
+  const allowedType = type === 'image' || type === 'video' || type === 'audio' || type === 'file'
+  const allowedResource = resourceType === 'image' || resourceType === 'video' || resourceType === 'raw'
   const ownsAsset = publicId.startsWith(expectedFolder) || assetFolder === expectedFolder.slice(0, -1)
   if (!allowedType || !allowedResource || !parsedUrl || parsedUrl.protocol !== 'https:' ||
     parsedUrl.hostname !== 'res.cloudinary.com' || !ownsAsset ||
     !parsedUrl.pathname.includes(`/${publicId}`) ||
     (type === 'image' && resourceType !== 'image') ||
     ((type === 'video' || type === 'audio') && resourceType !== 'video') ||
+    (type === 'file' && resourceType !== 'raw') ||
     !Number.isFinite(bytes) || bytes < 1 || bytes > 104857600) return null
 
   const uploadedAt = new Date().toISOString()

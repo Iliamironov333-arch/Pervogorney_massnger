@@ -19,7 +19,7 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json() as { resourceType?: unknown; purpose?: unknown }
-    const resourceType = body.resourceType === 'image' ? 'image' : body.resourceType === 'video' ? 'video' : null
+    const resourceType = body.resourceType === 'image' ? 'image' : body.resourceType === 'video' ? 'video' : body.resourceType === 'raw' ? 'raw' : null
     if (!resourceType) return Response.json({ error: 'Неподдерживаемый тип медиа' }, { status: 400 })
 
     const isAvatar = body.purpose === 'avatar' && resourceType === 'image'

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { openPlusGate } from '@/lib/pg/plus-gate'
+import { cloudinaryDeliveryUrl } from '@/lib/pg/cloudinary-delivery'
 import { people } from '@/lib/pg/data'
 import type { Message } from '@/lib/pg/types'
 import { MessageStatusIcon } from './message-status'
@@ -231,7 +232,7 @@ function MessageBody({ message, mine, onReupload, onPollVote, chatId, hasPlus }:
 
   if (message.attachment?.expired) {
     const attachmentType = message.attachment.type
-    const accept = attachmentType === 'image' ? 'image/*' : attachmentType === 'video' ? 'video/*' : 'audio/*'
+    const accept = attachmentType === 'image' ? 'image/*' : attachmentType === 'video' ? 'video/*' : attachmentType === 'file' ? '*/*' : 'audio/*'
     return (
       <span className="flex min-w-56 flex-col gap-2 py-2">
         <span className="text-sm font-semibold">Вложение больше не хранится</span>
@@ -283,9 +284,10 @@ function MessageBody({ message, mine, onReupload, onPollVote, chatId, hasPlus }:
     return (
       <span className="block max-w-[min(70vw,420px)] py-1">
         <img
-          src={message.attachment.url}
+          src={cloudinaryDeliveryUrl(message.attachment.url, 'image')}
           alt="Фото"
           loading="lazy"
+          decoding="async"
           className="max-h-80 w-full rounded-2xl object-cover"
         />
         {message.text ? <span className="mt-1 block text-sm">{renderMessageText(message.text)}</span> : null}
@@ -297,7 +299,7 @@ function MessageBody({ message, mine, onReupload, onPollVote, chatId, hasPlus }:
     return (
       <span className="block w-[min(70vw,420px)] py-1">
         <video
-          src={message.attachment.url}
+          src={cloudinaryDeliveryUrl(message.attachment.url, 'video')}
           controls
           playsInline
           preload="metadata"
@@ -306,6 +308,7 @@ function MessageBody({ message, mine, onReupload, onPollVote, chatId, hasPlus }:
           className="max-h-80 w-full rounded-2xl bg-black"
         />
         {message.text ? <span className="mt-1 block text-sm">{renderMessageText(message.text)}</span> : null}
+        <a href={message.attachment.url} download={message.attachment.name} target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()} className="mt-2 inline-flex text-xs font-semibold text-primary underline underline-offset-2">Скачать видео</a>
       </span>
     )
   }
@@ -325,8 +328,16 @@ function MessageBody({ message, mine, onReupload, onPollVote, chatId, hasPlus }:
         {transcript ? <span className="mt-3 block rounded-2xl bg-primary/8 p-3 text-sm"><span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-primary"><Languages aria-hidden className="size-3.5"/>Расшифровка</span><span className="whitespace-pre-wrap">{renderMessageText(transcript)}</span></span> : null}
         {!mine && !transcript && chatId ? <button type="button" disabled={transcribing} onClick={e=>{e.stopPropagation();if(!hasPlus){openPlusGate('Расшифровка голосовых сообщений');return}void transcribeVoice()}} className="mt-2 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary/15 disabled:opacity-60">{transcribing ? <Loader2 className="size-3.5 animate-spin"/> : <Languages className="size-3.5"/>}{transcribing ? 'Расшифровываем…' : 'Расшифровать'}</button> : null}
         {transcriptionError ? <span role="alert" className="mt-2 block text-xs text-destructive">{transcriptionError}</span> : null}
+        <a href={message.attachment.url} download={message.attachment.name} target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()} className="mt-2 inline-flex text-xs font-semibold text-primary underline underline-offset-2">Скачать аудио</a>
       </span>
     )
+  }
+
+  if (message.attachment?.type === 'file') {
+    return <a href={message.attachment.url} download={message.attachment.name} target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()} className="flex min-w-56 items-center gap-3 rounded-2xl bg-foreground/5 p-3 transition hover:bg-foreground/10">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"><FileText aria-hidden className="size-5"/></span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{message.attachment.name}</span><span className="mt-0.5 block text-xs text-muted-foreground">{(message.attachment.bytes/1024/1024).toFixed(2)} МБ · Скачать</span></span>
+    </a>
   }
 
   if (message.kind === 'file' && message.file) {

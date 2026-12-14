@@ -5,6 +5,7 @@ import { Plus, X, ChevronLeft, ChevronRight, Images, Bookmark } from 'lucide-rea
 import { Avatar, IconButton } from '../ui'
 import { authClient } from '@/lib/auth/client'
 import { openPlusGate } from '@/lib/pg/plus-gate'
+import { cloudinaryDeliveryUrl } from '@/lib/pg/cloudinary-delivery'
 
 type StoryMedia = { type: 'image' | 'video'; url: string; publicId: string; format?: string; bytes?: number }
 
@@ -320,7 +321,7 @@ function StoryViewer({ story, viewerId, onClose, onPrevious, onNext }: { story: 
         {viewerId === story.userId ? <button type="button" onClick={()=>void loadViews()} disabled={viewsLoading} className="rounded-full bg-primary-foreground/15 px-3 py-2 text-xs font-semibold disabled:opacity-50">{viewsLoading?'…':'Просмотры'}</button> : null}
         <IconButton label="Закрыть историю" onClick={onClose} className="text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><X className="size-5"/></IconButton>
       </div>
-      <div className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-5 text-center">{story.media ? <div className="pg-dialog-enter flex max-h-[58dvh] w-full items-center justify-center overflow-hidden rounded-3xl bg-black/15 shadow-2xl ring-1 ring-white/15">{story.media.type === 'video' ? <video src={story.media.url} controls playsInline className="max-h-[58dvh] w-full object-contain"/> : <img src={story.media.url} alt="Фото в истории" className="max-h-[58dvh] w-full object-contain"/>}</div> : null}<div className="max-w-full">{story.text ? <p className="font-display text-3xl font-bold leading-tight">{story.text}</p> : null}{story.caption?<p className="mt-4 inline-flex rounded-full bg-primary-foreground/20 px-4 py-2 text-sm backdrop-blur">{story.caption}</p>:null}</div></div>
+      <div className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-5 text-center">{story.media ? <div className="pg-dialog-enter flex max-h-[58dvh] w-full items-center justify-center overflow-hidden rounded-3xl bg-black/15 shadow-2xl ring-1 ring-white/15">{story.media.type === 'video' ? <video src={cloudinaryDeliveryUrl(story.media.url, 'video')} controls playsInline preload="metadata" className="max-h-[58dvh] w-full object-contain"/> : <img src={cloudinaryDeliveryUrl(story.media.url, 'image')} loading="lazy" decoding="async" alt="Фото в истории" className="max-h-[58dvh] w-full object-contain"/>}</div> : null}<div className="max-w-full">{story.text ? <p className="font-display text-3xl font-bold leading-tight">{story.text}</p> : null}{story.caption?<p className="mt-4 inline-flex rounded-full bg-primary-foreground/20 px-4 py-2 text-sm backdrop-blur">{story.caption}</p>:null}</div></div>
       <div className="flex items-center justify-between pb-[max(env(safe-area-inset-bottom),0.5rem)]"><button type="button" onClick={onPrevious} className="flex items-center gap-1 rounded-full bg-primary-foreground/15 px-4 py-2 text-sm"><ChevronLeft className="size-4"/>Назад</button><button type="button" onClick={onNext} className="flex items-center gap-1 rounded-full bg-primary-foreground/15 px-4 py-2 text-sm">Далее<ChevronRight className="size-4"/></button></div>
     </div>
     {viewsError ? <div role="alert" className="absolute bottom-5 left-4 right-4 mx-auto max-w-md rounded-xl bg-black/70 p-3 text-sm text-white">{viewsError}</div> : null}

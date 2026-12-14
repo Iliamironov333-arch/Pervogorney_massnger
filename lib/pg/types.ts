@@ -48,11 +48,11 @@ export interface Reaction {
 export type MessageKind = 'text' | 'voice' | 'file' | 'poll' | 'service' | 'image' | 'video' | 'audio'
 
 export interface MessageAttachment {
-  type: 'image' | 'video' | 'audio'
+  type: 'image' | 'video' | 'audio' | 'file'
   url?: string
   publicId: string
   assetFolder?: string
-  resourceType: 'image' | 'video'
+  resourceType: 'image' | 'video' | 'raw'
   format?: string
   name: string
   bytes: number

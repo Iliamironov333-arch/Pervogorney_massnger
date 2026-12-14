@@ -6,16 +6,13 @@ export async function uploadCloudinaryAttachment(file: File): Promise<MessageAtt
   const isImage = file.type.startsWith('image/')
   const isVideo = file.type.startsWith('video/')
   const isAudio = file.type.startsWith('audio/')
-  if (!isImage && !isVideo && !isAudio) {
-    throw new Error('Можно прикрепить фото, аудио или видео')
-  }
-
+  const isFile = !isImage && !isVideo && !isAudio
   const limit = isImage ? 10 * 1024 * 1024 : 100 * 1024 * 1024
   if (file.size > limit) {
-    throw new Error(isImage ? 'Фото должно быть не больше 10 МБ' : 'Аудио или видео должно быть не больше 100 МБ')
+    throw new Error(isImage ? 'Фото должно быть не больше 10 МБ' : 'Аудио, видео или файл должен быть не больше 100 МБ')
   }
 
-  const resourceType = isImage ? 'image' : 'video'
+  const resourceType = isImage ? 'image' : (isVideo || isAudio) ? 'video' : 'raw'
   const signatureResponse = await fetch('/api/uploads/signature', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -44,7 +41,7 @@ export async function uploadCloudinaryAttachment(file: File): Promise<MessageAtt
   }
 
   return {
-    type: isImage ? 'image' : isAudio ? 'audio' : 'video',
+    type: isImage ? 'image' : isAudio ? 'audio' : isVideo ? 'video' : 'file',
     url: uploaded.secure_url,
     publicId: uploaded.public_id,
     assetFolder: uploaded.asset_folder || signature.folder,
