@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { BellOff, Camera, FileUp, ImagePlus, ListPlus, Mic, Paperclip, Reply, SendHorizontal, Square, X } from 'lucide-react'
+import { BellOff, Camera, FileUp, ImagePlus, ListPlus, Mic, Paperclip, Reply, SendHorizontal, Square, X, Zap } from 'lucide-react'
 import { people } from '@/lib/pg/data'
 import type { Message, MessageAttachment } from '@/lib/pg/types'
 import { IconButton } from '../ui'
@@ -38,6 +38,8 @@ export function Composer({
   const [recordingSeconds, setRecordingSeconds] = useState(0)
   const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false)
   const [sendMenuOpen, setSendMenuOpen] = useState(false)
+  const [quickReplies, setQuickReplies] = useState<Array<{shortcut:string;text:string}>>([])
+  const [quickRepliesOpen, setQuickRepliesOpen] = useState(false)
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const longPressTriggered = useRef(false)
   const recorderRef = useRef<MediaRecorder | null>(null)
@@ -135,6 +137,16 @@ export function Composer({
     return () => window.clearInterval(timer)
   }, [recording])
 
+  useEffect(() => {
+    let alive = true
+    fetch('/api/profile', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(data => {
+      if (!alive) return
+      const profile = data?.profile
+      setQuickReplies(profile?.business_enabled === true && Array.isArray(profile.business_quick_replies) ? profile.business_quick_replies.filter((item: any) => typeof item?.shortcut === 'string' && typeof item?.text === 'string') : [])
+    }).catch(() => undefined)
+    return () => { alive = false }
+  }, [])
+
   useEffect(() => () => {
     if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop()
     streamRef.current?.getTracks().forEach((track) => track.stop())
@@ -188,6 +200,15 @@ export function Composer({
         <label htmlFor="composer" className="sr-only">
           Сообщение
         </label>
+        {quickReplies.length ? <div className="relative shrink-0">
+          <IconButton type="button" label="Быстрые ответы бизнеса" aria-expanded={quickRepliesOpen} onClick={() => setQuickRepliesOpen(value=>!value)}><Zap className="size-4.5 text-primary"/></IconButton>
+          {quickRepliesOpen ? <>
+            <button type="button" aria-label="Закрыть быстрые ответы" className="fixed inset-0 z-20 cursor-default" onClick={() => setQuickRepliesOpen(false)} />
+            <div role="menu" className="glass-strong glass-sheen absolute bottom-14 left-0 z-30 flex max-h-72 w-72 flex-col overflow-y-auto rounded-3xl py-1 shadow-xl">
+              {quickReplies.map(reply=><button key={reply.shortcut} type="button" role="menuitem" onClick={()=>{setText(reply.text);setQuickRepliesOpen(false);requestAnimationFrame(()=>{ref.current?.focus();resize()})}} className="flex flex-col gap-1 px-4 py-3 text-left hover:bg-foreground/6"><span className="text-xs font-bold text-primary">{reply.shortcut}</span><span className="line-clamp-2 text-sm">{reply.text}</span></button>)}
+            </div>
+          </> : null}
+        </div> : null}
         <textarea
           id="composer"
           ref={ref}
