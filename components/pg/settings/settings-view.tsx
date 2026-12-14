@@ -262,7 +262,7 @@ function AccountSettings() {
     try {
       const r = await fetch('/api/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: name, statusText: description, avatarUrl, contactEmail, phone, username, profileVideoUrl, publicProfile, contactWebsite, contactLocation, ...(businessHasPlus ? { businessEnabled, businessHours, businessQuickReplies: quickRepliesText.split('\n').map(line=>line.trim()).filter(Boolean).map(line=>{const separator=line.indexOf('|');return {shortcut:separator>=0?line.slice(0,separator).trim():'',text:separator>=0?line.slice(separator+1).trim():''}}) } : {}) }) })
       const data = await r.json()
-      if (!r.ok) throw new Error(data.error || 'Не удалось сохранить')
+      if (!r.ok) { if (r.status === 403 && data.code === 'PLUS_REQUIRED') { openPlusGate('Дополнительные возможности профиля'); return } throw new Error(data.error || 'Не удалось сохранить') }
       try { await authClient.updateUser({ name: name.trim() }) } catch {}
       setStatus('Профиль сохранён')
     } catch (e) { setStatus(e instanceof Error ? e.message : 'Ошибка сохранения') }
@@ -737,7 +737,7 @@ function PrivacySettings() {
     <Group label="Дополнительная приватность">
       {audienceRules.slice(profilePrivacyFields.length).map(([key, label]) => renderRule(key, label))}
     </Group>
-    <GlassCard className="p-4 text-xs leading-relaxed text-muted-foreground">Первогорный PLUS позволяет видеть время последнего посещения и прочтения сообщений собеседников, которые разрешили вам это, даже если вы скрыли собственное время посещения. Чужие настройки приватности при этом продолжают действовать.</GlassCard>
+    <GlassCard className="p-4 text-xs leading-relaxed text-muted-foreground">Отображение времени посещения и прочтения зависит от взаимных настроек приватности. Настройки собеседника всегда соблюдаются.</GlassCard>
     {(loading || saving || message) ? <p role="status" className="px-1 text-xs text-muted-foreground">{loading ? 'Загружаем настройки…' : saving ? 'Сохраняем…' : message}</p> : null}
     <BlockedUsers />
   </>

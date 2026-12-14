@@ -290,6 +290,7 @@ function MessageBody({ message, mine, onReupload, onPollVote, chatId, hasPlus }:
           decoding="async"
           className="max-h-80 w-full rounded-2xl object-cover"
         />
+        <a href={message.attachment.url} download={message.attachment.name} target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()} className="mt-2 inline-flex text-xs font-semibold text-primary underline underline-offset-2">Скачать фото</a>
         {message.text ? <span className="mt-1 block text-sm">{renderMessageText(message.text)}</span> : null}
       </span>
     )
