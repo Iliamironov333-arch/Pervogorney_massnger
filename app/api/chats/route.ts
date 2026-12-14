@@ -60,6 +60,13 @@ export async function POST(request: Request) {
     const sql=database()
     if (body.kind === 'group' || body.kind === 'channel') {
       const isGroup = body.kind === 'group'
+      const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${session.user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
+      const maxCommunities = plus.length ? 1000 : 250
+      const joinedCount = await sql`SELECT count(DISTINCT cm.chat_id)::int AS count
+        FROM messenger.chat_members cm JOIN messenger.chats c ON c.id=cm.chat_id
+        WHERE cm.user_id=${session.user.id} AND c.kind IN ('group','channel')`
+      if (Number(joinedCount[0]?.count || 0) >= maxCommunities)
+        return Response.json({ error: `Лимит сообществ достигнут: ${maxCommunities}. PLUS открывает до 1000 каналов и групп.`, limit: maxCommunities }, { status: 403 })
       if ((isGroup && ids.length > 50) || (!isGroup && ids.length > 100)) {
         return Response.json({error:isGroup?'В группе может быть не более 50 выбранных участников':'В канале может быть не более 100 выбранных подписчиков'},{status:400})
       }
