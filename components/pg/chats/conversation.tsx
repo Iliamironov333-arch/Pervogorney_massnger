@@ -40,10 +40,26 @@ import { previewText } from './chat-row'
 import { uploadCloudinaryAttachment } from '@/lib/pg/cloudinary-upload'
 import { ChatPersonalizationPage } from './chat-personalization-page'
 
+function formatPresenceTime(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'неизвестно'
+  const time = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+  const now = new Date()
+  if (date.toDateString() === now.toDateString()) return `сегодня в ${time}`
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  if (date.toDateString() === yesterday.toDateString()) return `вчера в ${time}`
+  return date.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+}
+
 function subtitle(chat: Chat) {
   if (chat.kind === 'personal' && chat.personId) {
-    const p = people[chat.personId]
-    return p?.online ? 'в сети' : (p?.lastSeen ?? 'был(а) недавно')
+    const presence = chat.peerPresenceVisible === undefined
+      ? (people[chat.personId]?.online ? 'в сети' : (people[chat.personId]?.lastSeen ?? 'был(а) недавно'))
+      : chat.peerPresenceVisible
+        ? chat.peerLastSeenAt ? `был(а) ${formatPresenceTime(chat.peerLastSeenAt)}` : 'ещё не заходил(а)'
+        : 'время посещения скрыто'
+    return chat.peerLastReadAt ? `${presence} · прочитано ${formatPresenceTime(chat.peerLastReadAt)}` : presence
   }
   if (chat.kind === 'group') return `${chat.members} участников`
   if (chat.kind === 'channel') return `${chat.subscribers?.toLocaleString('ru-RU')} подписчиков`
