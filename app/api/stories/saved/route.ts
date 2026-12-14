@@ -32,6 +32,17 @@ export async function GET(request: Request) {
       LEFT JOIN messenger.profiles p ON p.user_id=s.author_id
       LEFT JOIN messenger.user_subscriptions sub ON sub.user_id=s.author_id
       WHERE ss.user_id=${data.user.id}
+        AND (s.author_id=${data.user.id} OR s.visibility='everyone' OR (
+          s.visibility='contacts' AND EXISTS (
+            SELECT 1 FROM messenger.chats c
+            JOIN messenger.chat_members mine ON mine.chat_id=c.id AND mine.user_id=${data.user.id}
+            JOIN messenger.chat_members author ON author.chat_id=c.id AND author.user_id=s.author_id
+            WHERE c.kind='personal'
+          )
+        ))
+        AND NOT EXISTS (SELECT 1 FROM messenger.user_blocks b WHERE
+          (b.blocker_id=${data.user.id} AND b.blocked_id=s.author_id) OR
+          (b.blocker_id=s.author_id AND b.blocked_id=${data.user.id}))
       ORDER BY ss.saved_at DESC LIMIT 200
     `
     return Response.json({ stories: rows })
