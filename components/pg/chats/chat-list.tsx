@@ -35,7 +35,7 @@ export function ChatList() {
   const [actionError, setActionError] = useState('')
   const [customFolders, setCustomFolders] = useState<CustomChatFolder[]>([])
   const [folderLimit, setFolderLimit] = useState(10)
-  const [chatsPerFolderLimit, setChatsPerFolderLimit] = useState(50)
+  const [chatsPerFolderLimit, setChatsPerFolderLimit] = useState(100)
   const [folderDialogOpen, setFolderDialogOpen] = useState(false)
   const [newFolderTitle, setNewFolderTitle] = useState('')
   const [newFolderChatIds, setNewFolderChatIds] = useState<string[]>([])
