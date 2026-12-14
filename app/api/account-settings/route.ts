@@ -5,9 +5,14 @@ const db=()=>neon(process.env.DATABASE_URL!)
 export async function GET(){
  const {data}=await auth.getSession();if(!data?.user)return Response.json({error:'Необходима авторизация'},{status:401})
  try{
-  const rows=await db()`INSERT INTO messenger.account_settings(user_id) VALUES(${data.user.id}) ON CONFLICT(user_id) DO UPDATE SET user_id=EXCLUDED.user_id
+  const sql=db()
+  const planRows=await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${data.user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
+  const hasPlus=planRows.length>0
+  const maxFolders=hasPlus?30:10
+  const maxChatsPerFolder=hasPlus?200:50
+  const rows=await sql`INSERT INTO messenger.account_settings(user_id) VALUES(${data.user.id}) ON CONFLICT(user_id) DO UPDATE SET user_id=EXCLUDED.user_id
    RETURNING notifications,storage,language,chat_folders`
-  return Response.json({settings:rows[0]})
+  return Response.json({settings:rows[0],subscription:{plan:hasPlus?'plus':'free'},limits:{folders:maxFolders,chatsPerFolder:maxChatsPerFolder}})
  }catch(e){console.error('account settings GET',e);return Response.json({error:'Не удалось загрузить настройки'},{status:500})}
 }
 export async function PATCH(request:Request){
@@ -21,14 +26,14 @@ export async function PATCH(request:Request){
   const hasChatFolders=Object.prototype.hasOwnProperty.call(body,'chatFolders')
   const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
   if(hasChatFolders&&!Array.isArray(body.chatFolders))return Response.json({error:'Некорректный список папок'},{status:400})
-  const chatFolders=hasChatFolders?(body.chatFolders as unknown[]).slice(0,10).map((item:any)=>({
+  const chatFolders=hasChatFolders?(body.chatFolders as unknown[]).slice(0,maxFolders).map((item:any)=>({
     id:typeof item?.id==='string'&&uuidPattern.test(item.id)?item.id:'',
     title:typeof item?.title==='string'?item.title.trim().slice(0,24):'',
-    chatIds:Array.isArray(item?.chatIds)?Array.from(new Set(item.chatIds.filter((id:any)=>typeof id==='string'&&uuidPattern.test(id)))).slice(0,100):[]
+    chatIds:Array.isArray(item?.chatIds)?Array.from(new Set(item.chatIds.filter((id:any)=>typeof id==='string'&&uuidPattern.test(id)) )).slice(0,maxChatsPerFolder):[]
   })):undefined
   if(hasChatFolders&&chatFolders!.some((folder:any)=>!folder.id||folder.title.length<2))return Response.json({error:'У каждой папки должно быть название от 2 символов'},{status:400})
-  if(hasChatFolders&&((body.chatFolders as unknown[]).length>10))return Response.json({error:'Можно создать не более 10 папок'},{status:400})
-  const rows=await db()`INSERT INTO messenger.account_settings(user_id,notifications,storage,language,chat_folders)
+  if(hasChatFolders&&((body.chatFolders as unknown[]).length>maxFolders))return Response.json({error:'Для тарифа '${hasPlus?'PLUS':'без подписки'}' доступно не более ${maxFolders} папок'},{status:400})
+  const rows=await sql`INSERT INTO messenger.account_settings(user_id,notifications,storage,language,chat_folders)
    VALUES(${data.user.id},${JSON.stringify(notifications)}::jsonb,${JSON.stringify(storage)}::jsonb,COALESCE(${language??null},'ru'),${JSON.stringify(chatFolders??[])}::jsonb)
    ON CONFLICT(user_id) DO UPDATE SET
     notifications=CASE WHEN ${Object.keys(notifications).length>0} THEN messenger.account_settings.notifications || EXCLUDED.notifications ELSE messenger.account_settings.notifications END,
