@@ -10,11 +10,11 @@ const labels: Record<MessageStatus, string> = {
   error: 'Ошибка отправки',
 }
 
-export function MessageStatusIcon({ status, inverted }: { status: MessageStatus; inverted?: boolean }) {
+export function MessageStatusIcon({ status, inverted, readAt }: { status: MessageStatus; inverted?: boolean; readAt?: string | null }) {
   const cls = cn('size-4 shrink-0', !inverted && status === 'read' && 'text-primary')
-  const label = labels[status]
-  if (status === 'sending') return <Clock3 aria-label={label} className={cn(cls, 'size-3.5')} />
-  if (status === 'sent') return <Check aria-label={label} className={cls} />
-  if (status === 'error') return <AlertCircle aria-label={label} className={cn(cls, 'text-destructive')} />
-  return <CheckCheck aria-label={label} className={cn(cls, status === 'delivered' && 'opacity-70')} />
+  const label = status === 'read' && readAt ? `Прочитано ${new Date(readAt).toLocaleString('ru-RU', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}` : labels[status]
+  if (status === 'sending') return <Clock3 aria-label={label} title={label} className={cn(cls, 'size-3.5')} />
+  if (status === 'sent') return <Check aria-label={label} title={label} className={cls} />
+  if (status === 'error') return <AlertCircle aria-label={label} title={label} className={cn(cls, 'text-destructive')} />
+  return <CheckCheck aria-label={label} title={label} className={cn(cls, status === 'delivered' && 'opacity-70')} />
 }
