@@ -7,6 +7,8 @@ export async function GET(request:Request){
  const {data}=await auth.getSession();if(!data?.user)return Response.json({error:'Необходима авторизация'},{status:401})
  const userId=new URL(request.url).searchParams.get('userId')||data.user.id
  try{
+  const plan=await db()`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${data.user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
+  const ownLimit=userId===data.user.id?(plan.length?20:5):20
   if(userId!==data.user.id){const p=await db()`SELECT public_profile FROM messenger.profiles WHERE user_id=${userId} LIMIT 1`;if(!p[0]?.public_profile)return Response.json({error:'Подборки закрыты'},{status:403})}
   const rows=await db()`SELECT h.id::text AS id,h.title,h.cover_url AS "coverUrl",h.created_at AS "createdAt",
     COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id::text,'userId',s.author_id,'text',s.body,'caption',s.caption,'createdAt',s.created_at,'media',s.media) ORDER BY hi.added_at DESC)
