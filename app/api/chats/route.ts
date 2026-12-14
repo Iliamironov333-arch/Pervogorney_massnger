@@ -63,7 +63,8 @@ export async function GET() {
       const allowed = row.kind === 'personal' &&
         canSeeLastSeen(row.peerPrivacySettings, session.user.id) &&
         (hasPlus || canSeeLastSeen(row.ownPrivacySettings, row.personId ? String(row.personId) : null))
-      return { ...row, peerPresenceVisible: allowed, peerLastSeenAt: allowed ? row.peerLastSeenAt : null, peerLastReadAt: allowed ? row.peerLastReadAt : null }
+      const { peerPrivacySettings: _peerPrivacySettings, ownPrivacySettings: _ownPrivacySettings, ...safeRow } = row
+      return { ...safeRow, peerPresenceVisible: allowed, peerLastSeenAt: allowed ? row.peerLastSeenAt : null, peerLastReadAt: allowed ? row.peerLastReadAt : null }
     })
     return Response.json({ chats: visibleChats })
   } catch (error) {
