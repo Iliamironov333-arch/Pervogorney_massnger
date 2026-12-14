@@ -442,6 +442,90 @@ function AppearanceSettings() {
   )
 }
 
+function PlusGlobalWallpaperSettings() {
+  const [hasPlus, setHasPlus] = useState(false)
+  const [wallpaperUrl, setWallpaperUrl] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    let alive = true
+    fetch('/api/plus/settings', { cache: 'no-store' })
+      .then(async (response) => {
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || 'Не удалось загрузить PLUS-настройки')
+        if (alive) {
+          setHasPlus(data.hasPlus === true)
+          setWallpaperUrl(data.settings?.globalWallpaperUrl || null)
+        }
+      })
+      .catch((error) => { if (alive) setMessage(error instanceof Error ? error.message : 'Ошибка загрузки') })
+      .finally(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
+  }, [])
+
+  async function save(url: string | null) {
+    setBusy(true); setMessage('')
+    try {
+      const response = await fetch('/api/plus/settings', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ globalWallpaperUrl: url }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Не удалось сохранить обои')
+      setWallpaperUrl(data.settings?.globalWallpaperUrl || null)
+      setMessage('Обои сохранены')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Ошибка сохранения')
+    } finally { setBusy(false) }
+  }
+
+  async function upload(file?: File) {
+    if (!file) return
+    if (!file.type.startsWith('image/')) { setMessage('Выберите изображение'); return }
+    if (file.size > 10 * 1024 * 1024) { setMessage('Размер изображения не должен превышать 10 МБ'); return }
+    setBusy(true); setMessage('')
+    try {
+      const signatureResponse = await fetch('/api/uploads/signature', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resourceType: 'image', purpose: 'plus-wallpaper' }), cache: 'no-store',
+      })
+      const signature = await signatureResponse.json()
+      if (!signatureResponse.ok) throw new Error(signature.error || 'Не удалось подготовить загрузку')
+      const form = new FormData()
+      form.append('file', file); form.append('backup', 'false')
+      form.append('api_key', signature.apiKey); form.append('timestamp', String(signature.timestamp))
+      form.append('folder', signature.folder); form.append('tags', signature.tags); form.append('signature', signature.signature)
+      const response = await fetch(`https://api.cloudinary.com/v1_1/${signature.cloudName}/image/upload`, { method: 'POST', body: form })
+      const uploaded = await response.json()
+      if (!response.ok || !uploaded.secure_url) throw new Error(uploaded.error?.message || 'Не удалось загрузить изображение')
+      await save(uploaded.secure_url as string)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Не удалось загрузить обои')
+      setBusy(false)
+    } finally {
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  return <div>
+    <SectionLabel>Глобальные обои · Первогорный PLUS</SectionLabel>
+    <GlassCard className="overflow-hidden">
+      {wallpaperUrl ? <div className="aspect-[16/7] w-full bg-cover bg-center" style={{ backgroundImage: `url("${wallpaperUrl}")` }} /> : <div className="flex aspect-[16/7] items-center justify-center bg-gradient-to-br from-primary/15 via-background to-accent/20"><ImageIcon className="size-10 text-primary/60" /></div>}
+      <div className="flex flex-wrap items-center gap-2 p-4">
+        <div className="min-w-0 flex-1"><p className="font-semibold">Обои для интерфейса чатов</p><p className="text-xs text-muted-foreground">Ваш личный фон для переписок</p></div>
+        <button type="button" disabled={!hasPlus || loading || busy} onClick={() => fileRef.current?.click()} className="rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-40">Выбрать фото</button>
+        {wallpaperUrl ? <button type="button" disabled={!hasPlus || busy} onClick={() => void save(null)} className="rounded-full border border-border px-3 py-2.5 text-sm font-semibold disabled:opacity-40">Убрать</button> : null}
+        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(event) => void upload(event.target.files?.[0])} />
+      </div>
+      {!loading && !hasPlus ? <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Загрузка собственных глобальных обоев доступна с активной подпиской Первогорный PLUS.</p> : null}
+      {loading || busy || message ? <p role="status" className="border-t border-border px-4 py-3 text-xs text-muted-foreground">{loading ? 'Загружаем настройки…' : busy ? 'Сохраняем…' : message}</p> : null}
+    </GlassCard>
+  </div>
+}
+
 function Slider({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (v: number) => void }) {
   return (
     <label className="flex flex-col gap-2">
