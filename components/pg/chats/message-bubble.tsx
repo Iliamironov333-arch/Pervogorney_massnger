@@ -52,6 +52,7 @@ export function MessageBubble({
   selected,
   selectionMode,
   menuOpen,
+  readAt,
   actions,
   onReupload,
   chatId,
@@ -65,6 +66,7 @@ export function MessageBubble({
   selected: boolean
   selectionMode: boolean
   menuOpen: boolean
+  readAt?: string | null
   actions: BubbleActions
   onReupload?: (file: File) => Promise<void>
   chatId: string
@@ -82,7 +84,7 @@ export function MessageBubble({
   const author = people[message.authorId]
 
   return (
-    <div className={cn('animate-rise flex items-start gap-2', mine ? 'flex-row-reverse' : 'flex-row', menuOpen && 'relative z-30')}>
+    <div className={cn('animate-rise flex items-start gap-2', mine ? 'flex-row-reverse' : 'flex-row', menuOpen && 'relative z-[91]')}>
       {selectionMode ? (
         <button
           type="button"
@@ -197,7 +199,7 @@ export function MessageBubble({
           </div>
         ) : null}
 
-        {menuOpen ? <MessageMenu message={message} actions={actions} mine={mine} /> : null}
+        {menuOpen ? <MessageMenu message={message} actions={actions} mine={mine} readAt={readAt} /> : null}
       </div>
     </div>
   )
@@ -327,9 +329,11 @@ function MessageBody({ message, mine, onReupload, onPollVote, chatId, hasPlus }:
         />
         {message.text ? <span className="mt-1 block text-sm">{renderMessageText(message.text)}</span> : null}
         {transcript ? <span className="mt-3 block rounded-2xl bg-primary/8 p-3 text-sm"><span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-primary"><Languages aria-hidden className="size-3.5"/>Расшифровка</span><span className="whitespace-pre-wrap">{renderMessageText(transcript)}</span></span> : null}
-        {!mine && !transcript && chatId ? <button type="button" disabled={transcribing} onClick={e=>{e.stopPropagation();if(!hasPlus){openPlusGate('Расшифровка голосовых сообщений');return}void transcribeVoice()}} className="mt-2 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary/15 disabled:opacity-60">{transcribing ? <Loader2 className="size-3.5 animate-spin"/> : <Languages className="size-3.5"/>}{transcribing ? 'Расшифровываем…' : 'Расшифровать'}</button> : null}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {!mine && !transcript && chatId ? <button type="button" disabled={transcribing} onClick={e=>{e.stopPropagation();if(!hasPlus){openPlusGate('Расшифровка голосовых сообщений');return}void transcribeVoice()}} className="inline-flex h-9 items-center gap-2 rounded-full bg-primary/10 px-3.5 text-xs font-semibold text-primary transition hover:bg-primary/15 disabled:opacity-60">{transcribing ? <Loader2 className="size-3.5 animate-spin"/> : <Languages className="size-3.5"/>}{transcribing ? 'Расшифровываем…' : 'Расшифровать'}</button> : null}
+          <a href={message.attachment.url} download={message.attachment.name} target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()} className="inline-flex h-9 items-center gap-2 rounded-full border border-border/70 bg-background/45 px-3.5 text-xs font-semibold text-foreground/85 transition hover:border-primary/40 hover:bg-primary/8 hover:text-primary"><FileText className="size-3.5"/>Скачать аудио</a>
+        </div>
         {transcriptionError ? <span role="alert" className="mt-2 block text-xs text-destructive">{transcriptionError}</span> : null}
-        <a href={message.attachment.url} download={message.attachment.name} target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()} className="mt-2 inline-flex text-xs font-semibold text-primary underline underline-offset-2">Скачать аудио</a>
       </span>
     )
   }
@@ -474,7 +478,7 @@ function renderMessageText(text: string) {
   })
 }
 
-function MessageMenu({ message, actions, mine }: { message: Message; actions: BubbleActions; mine: boolean }) {
+function MessageMenu({ message, actions, mine, readAt }: { message: Message; actions: BubbleActions; mine: boolean; readAt?: string | null }) {
   const items = [
     { icon: Reply, label: 'Ответить', run: actions.onReply },
     ...(mine && !message.attachment && message.kind !== 'service' ? [{ icon: Pencil, label: 'Изменить', run: actions.onEdit }] : []),
@@ -501,6 +505,12 @@ function MessageMenu({ message, actions, mine }: { message: Message; actions: Bu
           </button>
         ))}
       </div>
+      {mine && readAt && message.createdAt && (() => {
+        const sentAt = new Date(message.createdAt).getTime()
+        const readTime = new Date(readAt).getTime()
+        const recent = Number.isFinite(sentAt) && Number.isFinite(readTime) && readTime >= sentAt && Date.now() - sentAt <= 5 * 24 * 60 * 60 * 1000
+        return recent ? <div className="border-b border-border/70 px-4 py-2.5 text-[11px] font-medium text-muted-foreground"><span className="inline-flex items-center gap-2"><Eye className="size-3.5 text-primary"/>Прочитано {new Date(readAt).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></div> : null
+      })()}
       {items.map(({ icon: Icon, label, run, danger }) => (
         <button
           key={label}
