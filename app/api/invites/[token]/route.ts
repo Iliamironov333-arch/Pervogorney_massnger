@@ -29,7 +29,7 @@ export async function POST(_request: Request, context: { params: Promise<{ token
   const { token } = await context.params
   try {
     const sql = db()
-    const existing = await sql`SELECT chat_id::text AS "chatId" FROM messenger.chat_invites WHERE token=${token} AND revoked_at IS NULL
+    const existing = await sql`SELECT i.chat_id::text AS "chatId",c.kind FROM messenger.chat_invites i JOIN messenger.chats c ON c.id=i.chat_id WHERE i.token=${token} AND i.revoked_at IS NULL
       AND (expires_at IS NULL OR expires_at>now()) AND (max_uses IS NULL OR use_count<max_uses) LIMIT 1`
     if (!existing.length) return Response.json({ error: 'Ссылка недействительна или срок её действия истёк' }, { status: 404 })
     if (['group','channel'].includes(String(existing[0].kind))) {
