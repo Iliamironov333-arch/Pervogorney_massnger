@@ -4,7 +4,7 @@ import { auth } from '@/lib/auth/server'
 
 export const runtime = 'edge'
 
-const MAX_AUDIO_BYTES = 25 * 1024 * 1024
+const MAX_AUDIO_BYTES = 10 * 1024 * 1024
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 type AiBinding = {
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
     if (!expiresAt || Date.now() >= expiresAt) return Response.json({ error: 'Срок хранения аудио истёк' }, { status: 410 })
     const declaredBytes = Number(attachment.bytes)
     if (!Number.isFinite(declaredBytes) || declaredBytes < 1 || declaredBytes > MAX_AUDIO_BYTES) {
-      return Response.json({ error: 'Для расшифровки размер аудио не должен превышать 25 МБ' }, { status: 413 })
+      return Response.json({ error: 'Для расшифровки размер аудио не должен превышать 10 МБ' }, { status: 413 })
     }
 
     const audioUrl = new URL(attachment.url)
@@ -69,10 +69,10 @@ export async function POST(request: Request) {
     const audioResponse = await fetch(audioUrl, { redirect: 'follow' })
     if (!audioResponse.ok) return Response.json({ error: 'Не удалось получить аудиофайл' }, { status: 502 })
     const contentLength = Number(audioResponse.headers.get('content-length') || 0)
-    if (contentLength > MAX_AUDIO_BYTES) return Response.json({ error: 'Аудиофайл превышает лимит 25 МБ' }, { status: 413 })
+    if (contentLength > MAX_AUDIO_BYTES) return Response.json({ error: 'Аудиофайл превышает лимит 10 МБ' }, { status: 413 })
     const audioBuffer = await audioResponse.arrayBuffer()
     if (audioBuffer.byteLength < 1 || audioBuffer.byteLength > MAX_AUDIO_BYTES) {
-      return Response.json({ error: 'Аудиофайл превышает лимит 25 МБ' }, { status: 413 })
+      return Response.json({ error: 'Аудиофайл превышает лимит 10 МБ' }, { status: 413 })
     }
 
     const ai = (env as unknown as { AI?: AiBinding }).AI
