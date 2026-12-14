@@ -4,6 +4,22 @@ import { auth } from '@/lib/auth/server'
 export const runtime = 'edge'
 const db = () => neon(process.env.DATABASE_URL!)
 
+type StoryMedia = { type: 'image' | 'video'; url: string; publicId: string; format?: string; bytes?: number }
+
+function parseStoryMedia(value: unknown): StoryMedia | null {
+  if (!value || typeof value !== 'object') return null
+  const media = value as Record<string, unknown>
+  if (media.type !== 'image' && media.type !== 'video') return null
+  if (typeof media.url !== 'string' || typeof media.publicId !== 'string') return null
+  try {
+    const url = new URL(media.url)
+    const expectedPath = media.type === 'image' ? '/image/upload/' : '/video/upload/'
+    if (url.protocol !== 'https:' || url.hostname !== 'res.cloudinary.com' || !url.pathname.includes(expectedPath)) return null
+  } catch { return null }
+  if (media.publicId.length > 300 || (typeof media.bytes === 'number' && (!Number.isFinite(media.bytes) || media.bytes < 1))) return null
+  return { type: media.type, url: media.url, publicId: media.publicId, format: typeof media.format === 'string' ? media.format.slice(0, 20) : undefined, bytes: typeof media.bytes === 'number' ? media.bytes : undefined }
+}
+
 async function hasPlus(sql: ReturnType<typeof db>, userId: string) {
   const rows = await sql`SELECT 1 FROM messenger.user_subscriptions
     WHERE user_id=${userId} AND plan='plus' AND status IN ('active','grace')
@@ -43,17 +59,20 @@ export async function POST(request: Request) {
   const { data } = await auth.getSession()
   if (!data?.user) return Response.json({ error: 'Необходима авторизация' }, { status: 401 })
   try {
-    const body = await request.json() as { text?: unknown; caption?: unknown }
+    const body = await request.json() as { text?: unknown; caption?: unknown; media?: unknown }
     const text = typeof body.text === 'string' ? body.text.trim() : ''
     const caption = typeof body.caption === 'string' ? body.caption.trim() : ''
-    if (!text || text.length > 500) return Response.json({ error: 'Текст истории должен содержать от 1 до 500 символов' }, { status: 400 })
+    const media = body.media == null ? null : parseStoryMedia(body.media)
+    if (body.media != null && !media) return Response.json({ error: 'Файл истории не прошёл проверку. Загрузите фото или видео ещё раз.' }, { status: 400 })
+    if (!text && !media) return Response.json({ error: 'Добавьте текст, фото или видео' }, { status: 400 })
+    if (text.length > 500) return Response.json({ error: 'Текст истории не должен превышать 500 символов' }, { status: 400 })
     if (caption.length > 80) return Response.json({ error: 'Подпись не должна превышать 80 символов' }, { status: 400 })
     const sql = db()
     const plus = await hasPlus(sql, data.user.id)
     const rows = await sql`
-      INSERT INTO messenger.stories(author_id,body,caption,is_priority)
-      VALUES(${data.user.id},${text},${caption},${plus})
-      RETURNING id::text AS id, author_id AS "userId", body AS text, caption,
+      INSERT INTO messenger.stories(author_id,body,caption,is_priority,media)
+      VALUES(${data.user.id},${text},${caption},${plus},${media ? JSON.stringify(media) : null}::jsonb)
+      RETURNING id::text AS id, author_id AS "userId", body AS text, caption, media,
         created_at AS "createdAt", expires_at AS "expiresAt", is_priority AS priority
     `
     return Response.json({ story: { ...rows[0], authorName: data.user.name || 'Профиль', avatarUrl: null } }, { status: 201 })
