@@ -30,6 +30,7 @@ export function StoriesBar() {
   const [createOpen, setCreateOpen] = useState(false)
   const [text, setText] = useState('')
   const [caption, setCaption] = useState('')
+  const [visibility, setVisibility] = useState<'everyone'|'contacts'>('everyone')
   const [mediaFile, setMediaFile] = useState<File | null>(null)
   const [mediaPreview, setMediaPreview] = useState<string | null>(null)
   const [uploadingMedia, setUploadingMedia] = useState(false)
@@ -155,11 +156,11 @@ export function StoriesBar() {
       if (mediaFile) { setUploadingMedia(true); media = await uploadStoryMedia(mediaFile); setUploadingMedia(false) }
       const response = await fetch('/api/stories', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, caption, media }),
+        body: JSON.stringify({ text, caption, media, visibility }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Не удалось опубликовать историю')
-      setCreateOpen(false); setText(''); setCaption(''); clearStoryMedia()
+      setCreateOpen(false); setText(''); setCaption(''); setVisibility('everyone'); clearStoryMedia()
       await loadStories()
       await loadHighlights()
     } catch (cause) {
@@ -217,6 +218,18 @@ export function StoriesBar() {
           <label className="mt-4 block text-sm font-medium">Текст истории (необязательно)<textarea value={text} onChange={(e)=>setText(e.target.value)} maxLength={500} rows={3} placeholder="Что хотите рассказать?" className="mt-2 w-full resize-none rounded-2xl border border-border bg-background/60 p-3 outline-none focus:border-primary"/></label>
           <div className="mt-1 text-right text-xs text-muted-foreground">{text.length}/500</div>
           <label className="mt-3 block text-sm font-medium">Подпись (необязательно)<input value={caption} onChange={(e)=>setCaption(e.target.value)} maxLength={80} placeholder="Короткая подпись" className="mt-2 h-11 w-full rounded-xl border border-border bg-background/60 px-3 outline-none focus:border-primary"/></label>
+          <div className="mt-4 rounded-2xl border border-border/70 bg-background/45 p-3">
+            <p className="text-sm font-semibold">Кто увидит историю?</p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button type="button" onClick={()=>setVisibility('everyone')} aria-pressed={visibility==='everyone'} className={`rounded-xl border px-3 py-2.5 text-left text-xs transition duration-200 ${visibility==='everyone'?'border-primary bg-primary/10 text-primary shadow-sm':'border-border bg-background/50 text-muted-foreground hover:border-primary/40'}`}>
+                <span className="block font-semibold">Все</span><span className="mt-1 block opacity-75">История видна всем</span>
+              </button>
+              <button type="button" onClick={()=>setVisibility('contacts')} aria-pressed={visibility==='contacts'} className={`rounded-xl border px-3 py-2.5 text-left text-xs transition duration-200 ${visibility==='contacts'?'border-primary bg-primary/10 text-primary shadow-sm':'border-border bg-background/50 text-muted-foreground hover:border-primary/40'}`}>
+                <span className="block font-semibold">Контакты</span><span className="mt-1 block opacity-75">С кем есть личный чат</span>
+              </button>
+            </div>
+            <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">Для режима «Контакты» учитываются участники ваших личных чатов. Заблокированные пользователи не увидят историю.</p>
+          </div>
           {error ? <p role="alert" className="mt-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p> : null}
           {uploadingMedia ? <div className="mt-3 flex items-center gap-2 rounded-xl bg-primary/8 px-3 py-2 text-xs text-primary"><span className="size-2 animate-pulse rounded-full bg-primary"/>Загружаем медиа в защищённое хранилище…</div> : null}
           <button type="button" disabled={busy || (!text.trim() && !mediaFile)} onClick={()=>void publish()} className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition duration-200 hover:brightness-110 active:scale-[0.99] disabled:opacity-40">{busy?'Публикуем…':'Опубликовать историю'}</button>
