@@ -9,7 +9,7 @@ async function planLimits(sql: ReturnType<typeof db>, userId: string) {
   WHERE user_id=${userId} AND plan='plus' AND status IN ('active','grace')
   AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
  const hasPlus=rows.length>0
- return {hasPlus,maxFolders:hasPlus?30:10,maxChatsPerFolder:hasPlus?200:50}
+ return {hasPlus,maxFolders:hasPlus?30:10,maxChatsPerFolder:hasPlus?200:100}
 }
 
 export async function GET(){
