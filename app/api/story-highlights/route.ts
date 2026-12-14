@@ -42,7 +42,7 @@ export async function POST(request:Request){
    const story=await sql`SELECT 1 FROM messenger.stories WHERE id=${body.storyId}::uuid AND author_id=${data.user.id} LIMIT 1`
    if(!own.length||!story.length)return Response.json({error:'История или подборка недоступна'},{status:404})
    const count=await sql`SELECT count(*)::int AS count FROM messenger.story_highlight_items WHERE highlight_id=${body.highlightId}::uuid`
-   if(Number(count[0]?.count||0)>=maxItems)return Response.json({error:`На вашем тарифе в подборке может быть не более ${maxItems} историй.`},{status:403})
+   if(Number(count[0]?.count||0)>=maxItems)return Response.json({error:'Требуется подписка',code:'PLUS_REQUIRED',limit:maxItems},{status:403})
    await sql`INSERT INTO messenger.story_highlight_items(highlight_id,story_id) VALUES(${body.highlightId}::uuid,${body.storyId}::uuid) ON CONFLICT DO NOTHING`
    return Response.json({ok:true})
   }
@@ -53,7 +53,7 @@ export async function POST(request:Request){
   if(title.length<2)return Response.json({error:'Название подборки должно содержать минимум 2 символа'},{status:400})
   if(!ids.length)return Response.json({error:'Добавьте хотя бы одну свою историю'},{status:400})
   const count=await sql`SELECT count(*)::int AS count FROM messenger.story_highlights WHERE user_id=${data.user.id}`
-  if(Number(count[0]?.count||0)>=maxHighlights)return Response.json({error:`На вашем тарифе доступно не более ${maxHighlights} подборок.`},{status:403})
+  if(Number(count[0]?.count||0)>=maxHighlights)return Response.json({error:'Требуется подписка',code:'PLUS_REQUIRED',limit:maxHighlights},{status:403})
   const owned=await sql`SELECT id FROM messenger.stories WHERE author_id=${data.user.id} AND id=ANY(${ids}::uuid[])`
   if(owned.length!==ids.length)return Response.json({error:'В подборку можно добавлять только собственные истории'},{status:403})
   const rows=await sql`INSERT INTO messenger.story_highlights(user_id,title) VALUES(${data.user.id},${title}) RETURNING id::text AS id,title,created_at AS "createdAt"`

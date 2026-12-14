@@ -7,6 +7,7 @@ import { people } from '@/lib/pg/data'
 import type { Chat } from '@/lib/pg/types'
 import { useApp } from '../app-provider'
 import { BrandMark, IconButton } from '../ui'
+import { openPlusGate } from '@/lib/pg/plus-gate'
 import { ChatRow } from './chat-row'
 import { StoriesBar } from './stories-bar'
 import { NewChatSheet } from './new-chat-sheet'
@@ -60,7 +61,7 @@ export function ChatList() {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
       })
       const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Не удалось сохранить действие')
+      if (!response.ok) { if (response.status === 403 && data.code === 'PLUS_REQUIRED') { openPlusGate('Дополнительные закреплённые чаты'); return } throw new Error(data.error || 'Не удалось сохранить действие') }
       updateChat(actionChat.id, {
         ...(typeof patch.pinned === 'boolean' ? { pinned: patch.pinned } : {}),
         ...(typeof patch.muted === 'boolean' ? { muted: patch.muted } : {}),
@@ -117,7 +118,7 @@ export function ChatList() {
     try {
       const response = await fetch('/api/account-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatFolders: next }) })
       const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Не удалось сохранить папки')
+      if (!response.ok) { if (response.status === 403 && data.code === 'PLUS_REQUIRED') { openPlusGate('Дополнительные папки чатов'); return false } throw new Error(data.error || 'Не удалось сохранить папки') }
       setCustomFolders(data.settings?.chat_folders || next)
       return true
     } catch (error) {
@@ -234,7 +235,7 @@ export function ChatList() {
               const count = unreadIn(item.id)
               return <button key={item.id} role="tab" type="button" aria-selected={active} onClick={() => setFolder(item.id)} className={cn('flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-all duration-300', active ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25' : 'glass text-foreground/80 hover:text-foreground')}>{item.title}{count > 0 ? <span className={cn('rounded-full px-1.5 text-[11px] font-bold tabular-nums',active?'bg-primary-foreground/25':'bg-foreground/10')}>{count}</span>:null}</button>
             })}
-            <button type="button" onClick={() => { setFolderError(''); setFolderDialogOpen(true) }} aria-label="Создать папку чатов" className="flex size-9 shrink-0 items-center justify-center rounded-full glass text-primary transition hover:bg-primary/10"><FolderPlus className="size-4.5"/></button>
+            <button type="button" onClick={() => { if(customFolders.length>=folderLimit){if(folderLimit===10)openPlusGate('Дополнительные папки чатов');else setFolderError('Достигнут максимальный лимит папок.');return}setFolderError(''); setFolderDialogOpen(true) }} aria-label="Создать папку чатов" className="flex size-9 shrink-0 items-center justify-center rounded-full glass text-primary transition hover:bg-primary/10"><FolderPlus className="size-4.5"/></button>
           </div>
         ) : null}
       </header>
@@ -244,7 +245,7 @@ export function ChatList() {
           {customFolders.length ? <div className="mb-4 space-y-2">{customFolders.map((item) => <div key={item.id} className="flex items-center gap-2 rounded-xl bg-foreground/5 px-3 py-2"><span className="min-w-0 flex-1 truncate text-sm font-medium">{item.title}</span><span className="text-xs text-muted-foreground">{item.chatIds.length} чатов</span><button type="button" disabled={folderBusy} onClick={() => void removeCustomFolder(item.id)} aria-label={'Удалить папку '+item.title} className="rounded-full p-2 text-destructive hover:bg-destructive/10 disabled:opacity-40"><Trash2 className="size-4"/></button></div>)}</div> : null}
           <label className="block text-sm font-semibold">Название новой папки<input value={newFolderTitle} onChange={(event) => setNewFolderTitle(event.target.value)} maxLength={24} placeholder="Например, Компания" className="mt-2 h-11 w-full rounded-xl border border-border bg-background/60 px-3 text-sm"/></label>
           <p className="mt-4 text-sm font-semibold">Выбери переписки</p>
-          <div className="mt-2 max-h-56 space-y-1 overflow-y-auto rounded-xl bg-foreground/5 p-2">{chats.filter((item) => !item.archived).map((item) => <label key={item.id} className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-foreground/5"><input type="checkbox" checked={newFolderChatIds.includes(item.id)} disabled={!newFolderChatIds.includes(item.id) && newFolderChatIds.length>=chatsPerFolderLimit} onChange={(event) => setNewFolderChatIds((prev) => event.target.checked ? [...prev,item.id] : prev.filter((id) => id !== item.id))} className="size-4 accent-primary"/><span className="min-w-0 flex-1 truncate">{item.title}</span><span className="text-[10px] text-muted-foreground">{item.kind==='group'?'Группа':item.kind==='channel'?'Канал':item.kind==='personal'?'Личный':'Другое'}</span></label>)}</div>
+          <div className="mt-2 max-h-56 space-y-1 overflow-y-auto rounded-xl bg-foreground/5 p-2">{chats.filter((item) => !item.archived).map((item) => <label key={item.id} className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-foreground/5"><input type="checkbox" checked={newFolderChatIds.includes(item.id)} onChange={(event) => {if(event.target.checked && newFolderChatIds.length>=chatsPerFolderLimit){if(chatsPerFolderLimit===100)openPlusGate('Больше чатов в одной папке');return}setNewFolderChatIds((prev) => event.target.checked ? [...prev,item.id] : prev.filter((id) => id !== item.id))}} className="size-4 accent-primary"/><span className="min-w-0 flex-1 truncate">{item.title}</span><span className="text-[10px] text-muted-foreground">{item.kind==='group'?'Группа':item.kind==='channel'?'Канал':item.kind==='personal'?'Личный':'Другое'}</span></label>)}</div>
           {folderError ? <p role="alert" className="mt-3 text-xs text-destructive">{folderError}</p> : null}
           <button type="button" disabled={folderBusy || newFolderTitle.trim().length<2 || !newFolderChatIds.length || customFolders.length>=folderLimit || newFolderChatIds.length>chatsPerFolderLimit} onClick={() => void createCustomFolder()} className="mt-4 h-11 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-45">{folderBusy?'Сохраняем…':'Создать папку'}</button>
           <p className="mt-2 text-center text-[11px] text-muted-foreground">До {folderLimit} папок · до {chatsPerFolderLimit} чатов в каждой. Папки синхронизируются между устройствами.</p>

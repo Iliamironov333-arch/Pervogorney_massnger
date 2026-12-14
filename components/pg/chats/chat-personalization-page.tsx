@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check, ImagePlus, LoaderCircle, Paintbrush, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { openPlusGate } from '@/lib/pg/plus-gate'
 
 type Personalization = { wallpaperUrl: string | null; wallpaperKey: string | null }
 type Preset = { key: string; label: string; background: string }
@@ -65,6 +66,7 @@ export function ChatPersonalizationPage({ chatId, chatTitle, onClose }: { chatId
   }, [chatId])
 
   async function save(next: Personalization) {
+    if (!hasPlus) { openPlusGate('Персональные обои для личных чатов'); return }
     setSaving(true)
     setError('')
     setNotice('')
@@ -91,6 +93,7 @@ export function ChatPersonalizationPage({ chatId, chatTitle, onClose }: { chatId
 
   async function chooseFile(file?: File) {
     if (!file) return
+    if (!hasPlus) { openPlusGate('Персональные обои для личных чатов'); return }
     setSaving(true)
     setError('')
     setNotice('')
@@ -120,8 +123,7 @@ export function ChatPersonalizationPage({ chatId, chatTitle, onClose }: { chatId
           <h1 className="truncate text-lg font-bold">Персональное оформление</h1>
           <p className="truncate text-xs text-muted-foreground">{chatTitle}</p>
         </div>
-        <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">PLUS</span>
-      </header>
+        </header>
 
       <main className="no-scrollbar flex-1 overflow-y-auto px-4 py-5 pb-[max(env(safe-area-inset-bottom),1.5rem)]">
         <div className="mx-auto flex max-w-2xl flex-col gap-5">
@@ -136,24 +138,17 @@ export function ChatPersonalizationPage({ chatId, chatTitle, onClose }: { chatId
             </div>
             <div className="flex items-center justify-between gap-3 p-4">
               <div><p className="font-semibold">Обои этого чата</p><p className="text-xs text-muted-foreground">Изменения видны только вам</p></div>
-              <button type="button" disabled={!hasPlus || loading || saving} onClick={() => void reset()} className="rounded-full border border-border px-3 py-2 text-xs font-semibold disabled:opacity-40">Сбросить</button>
+              <button type="button" disabled={loading || saving} onClick={() => {if(!hasPlus){openPlusGate('Персональные обои для личных чатов');return}void reset()}} className="rounded-full border border-border px-3 py-2 text-xs font-semibold disabled:opacity-40">Сбросить</button>
             </div>
           </section>
 
           {loading ? <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" /> Загружаем настройки…</div> : null}
-          {!loading && !hasPlus ? (
-            <section className="rounded-3xl border border-primary/20 bg-primary/[0.06] p-5">
-              <div className="flex items-center gap-2 font-semibold"><Sparkles className="size-5 text-primary" /> Возможность Первогорный PLUS</div>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Персональные обои для каждого личного чата доступны при активной подписке Первогорный PLUS.</p>
-            </section>
-          ) : null}
-
           <section>
             <h2 className="mb-3 text-sm font-bold">Готовые варианты</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {presets.map((preset) => {
                 const selected = personalization.wallpaperKey === preset.key && !personalization.wallpaperUrl
-                return <button key={preset.key} type="button" disabled={!hasPlus || loading || saving} onClick={() => void choosePreset(preset)} className={cn('overflow-hidden rounded-2xl border bg-card text-left transition active:scale-[0.98] disabled:opacity-45', selected ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
+                return <button key={preset.key} type="button" disabled={loading || saving} onClick={() => {if(!hasPlus){openPlusGate('Персональные обои для личных чатов');return}void choosePreset(preset)}} className={cn('overflow-hidden rounded-2xl border bg-card text-left transition active:scale-[0.98] disabled:opacity-45', selected ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
                   <span className="relative block aspect-[4/3] bg-cover bg-center" style={{ background: preset.background }}>{selected ? <span className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="size-4" /></span> : null}</span>
                   <span className="block px-3 py-2 text-sm font-semibold">{preset.label}</span>
                 </button>
@@ -165,7 +160,7 @@ export function ChatPersonalizationPage({ chatId, chatTitle, onClose }: { chatId
             <div className="flex items-center gap-3">
               <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary"><ImagePlus className="size-5" /></span>
               <span className="min-w-0 flex-1"><span className="block font-semibold">Собственное изображение</span><span className="block text-xs text-muted-foreground">JPG, PNG или WebP · до 10 МБ</span></span>
-              <button type="button" disabled={!hasPlus || loading || saving} onClick={() => fileRef.current?.click()} className="rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-40">Выбрать</button>
+              <button type="button" disabled={loading || saving} onClick={() => {if(!hasPlus){openPlusGate('Персональные обои для личных чатов');return}fileRef.current?.click()}} className="rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-40">Выбрать</button>
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(event) => void chooseFile(event.target.files?.[0])} />
             </div>
           </section>

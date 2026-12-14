@@ -42,9 +42,9 @@ export async function PATCH(request:Request){
   const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
   if(hasChatFolders&&!Array.isArray(body.chatFolders))return Response.json({error:'Некорректный список папок'},{status:400})
   if(hasChatFolders&&(body.chatFolders as unknown[]).length>limits.maxFolders)
-   return Response.json({error:`На вашем тарифе доступно не более ${limits.maxFolders} папок. PLUS открывает до 30.`},{status:403})
+   return Response.json({error:'Требуется подписка',code:'PLUS_REQUIRED',limit:limits.maxFolders},{status:403})
   if(hasChatFolders&&(body.chatFolders as unknown[]).some((folder:any)=>Array.isArray(folder?.chatIds)&&folder.chatIds.length>limits.maxChatsPerFolder))
-   return Response.json({error:`В одной папке можно разместить не более ${limits.maxChatsPerFolder} чатов на вашем тарифе.`},{status:403})
+   return Response.json({error:'Требуется подписка',code:'PLUS_REQUIRED',limit:limits.maxChatsPerFolder},{status:403})
   const chatFolders=hasChatFolders?(body.chatFolders as unknown[]).map((item:any)=>({
     id:typeof item?.id==='string'&&uuidPattern.test(item.id)?item.id:'',
     title:typeof item?.title==='string'?item.title.trim().slice(0,24):'',

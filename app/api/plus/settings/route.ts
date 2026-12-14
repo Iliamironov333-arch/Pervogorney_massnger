@@ -45,7 +45,7 @@ export async function PATCH(request: Request) {
   try {
     const sql = db()
     const subscription = await currentPlus(sql, session.user.id)
-    if (!subscription.active) return Response.json({ error: 'Эта настройка доступна с подпиской Первогорный PLUS' }, { status: 403 })
+    if (!subscription.active) return Response.json({ error: 'Требуется подписка', code: 'PLUS_REQUIRED' }, { status: 403 })
 
     const body = await request.json() as {
       globalWallpaperUrl?: unknown

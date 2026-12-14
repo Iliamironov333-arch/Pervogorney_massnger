@@ -6,6 +6,7 @@ import { useApp } from '../app-provider'
 import { Sheet } from '../sheet'
 import { Avatar } from '../ui'
 import { uploadPersistentAvatar } from '@/lib/pg/upload-avatar'
+import { openPlusGate } from '@/lib/pg/plus-gate'
 
 type Contact = { id: string; name: string; avatarUrl?: string | null; statusText?: string | null }
 type CreateMode = 'personal' | 'group' | 'channel'
@@ -51,7 +52,7 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose: () => 
         body: JSON.stringify({ kind: mode, memberIds: selectedIds, title: title.trim(), description: description.trim(), avatarUrl }),
       })
       const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Не удалось создать')
+      if (!response.ok) { if (response.status === 403 && data.code === 'PLUS_REQUIRED') { openPlusGate('Увеличенный лимит групп и каналов'); return } throw new Error(data.error || 'Не удалось создать') }
       onClose()
       window.location.reload()
     } catch (cause) {

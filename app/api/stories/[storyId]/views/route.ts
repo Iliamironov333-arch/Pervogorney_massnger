@@ -45,7 +45,7 @@ export async function GET(_request: Request, context: Context) {
     const plus = await sql`SELECT 1 FROM messenger.user_subscriptions
       WHERE user_id=${session.user.id} AND plan='plus' AND status IN ('active','grace')
         AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
-    if (!plus.length) return Response.json({ error: 'Полная история просмотров доступна с подпиской Первогорный PLUS' }, { status: 403 })
+    if (!plus.length) return Response.json({ error: 'Требуется подписка', code: 'PLUS_REQUIRED' }, { status: 403 })
     const rows = await sql`SELECT v.viewed_at AS "viewedAt",
         COALESCE(NULLIF(p.display_name,''),u.name,'Пользователь') AS "viewerName",
         p.avatar_url AS "avatarUrl"

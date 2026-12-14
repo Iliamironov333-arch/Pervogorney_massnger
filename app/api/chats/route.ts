@@ -88,7 +88,7 @@ export async function POST(request: Request) {
         FROM messenger.chat_members cm JOIN messenger.chats c ON c.id=cm.chat_id
         WHERE cm.user_id=${session.user.id} AND c.kind IN ('group','channel')`
       if (Number(joinedCount[0]?.count || 0) >= maxCommunities)
-        return Response.json({ error: `Лимит сообществ достигнут: ${maxCommunities}. PLUS открывает до 1000 каналов и групп.`, limit: maxCommunities }, { status: 403 })
+        return Response.json({ error: 'Требуется подписка', code: 'PLUS_REQUIRED', limit: maxCommunities }, { status: 403 })
       if ((isGroup && ids.length > 50) || (!isGroup && ids.length > 100)) {
         return Response.json({error:isGroup?'В группе может быть не более 50 выбранных участников':'В канале может быть не более 100 выбранных подписчиков'},{status:400})
       }

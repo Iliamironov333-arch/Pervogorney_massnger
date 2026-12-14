@@ -532,7 +532,7 @@ export function Conversation({ chat }: { chat: Chat }) {
                         void fetch(`/api/chats/${encodeURIComponent(chat.id)}/features?action=settings`, { cache: 'no-store' }).then((response) => response.json()).then((data) => setAutoDeleteSeconds(Number(data.settings?.autoDeleteSeconds || 0))).catch(() => undefined)
                         setAutoDeleteOpen(true)
                       } },
-                      ...(chat.kind === 'personal' ? [{ icon: UserRound, label: 'Открыть профиль', run: () => setProfileOpen(true) }, { icon: Paintbrush, label: 'Персональное оформление · PLUS', run: () => setPersonalizationOpen(true) }] : [{ icon: Users, label: 'Профиль группы', run: () => setGroupProfileOpen(true) }]),
+                      ...(chat.kind === 'personal' ? [{ icon: UserRound, label: 'Открыть профиль', run: () => setProfileOpen(true) }, { icon: Paintbrush, label: 'Персональное оформление', run: () => setPersonalizationOpen(true) }] : [{ icon: Users, label: 'Профиль группы', run: () => setGroupProfileOpen(true) }]),
                       { icon: Pin, label: chat.pinned ? 'Открепить чат' : 'Закрепить чат', run: () => void saveChatPreference({ pinned: !chat.pinned }) },
                       { icon: chat.muted ? Bell : BellOff, label: chat.muted ? 'Включить звук' : 'Без звука', run: () => void saveChatPreference({ muted: !chat.muted }) },
                       {

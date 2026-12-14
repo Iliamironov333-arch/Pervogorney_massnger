@@ -24,7 +24,7 @@ export async function PATCH(request: Request, context: Context) {
         if (!current[0]?.pinned) {
           const count = await sql`SELECT count(*)::int AS count FROM messenger.chat_members WHERE user_id=${session.user.id} AND pinned=true`
           if (Number(count[0]?.count || 0) >= maxPinned)
-            return Response.json({ error: `На вашем тарифе можно закрепить не более ${maxPinned} чатов. PLUS открывает до 10.`, limit: maxPinned }, { status: 403 })
+            return Response.json({ error: 'Требуется подписка', code: 'PLUS_REQUIRED', limit: maxPinned }, { status: 403 })
         }
       }
       await sql`UPDATE messenger.chat_members SET pinned=${body.pinned} WHERE chat_id=${chatId}::uuid AND user_id=${session.user.id}`

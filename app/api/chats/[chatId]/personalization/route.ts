@@ -42,7 +42,7 @@ export async function PATCH(request: Request, context: Context) {
       WHERE chat_id=${chatId}::uuid AND user_id=${session.user.id} LIMIT 1`
     if (!member.length) return Response.json({ error: 'Чат не найден или нет доступа' }, { status: 404 })
     if (!(await hasPlus(sql, session.user.id)))
-      return Response.json({ error: 'Персональное оформление чата доступно с подпиской Первогорный PLUS' }, { status: 403 })
+      return Response.json({ error: 'Требуется подписка', code: 'PLUS_REQUIRED' }, { status: 403 })
 
     const body = await request.json() as { wallpaperUrl?: unknown; wallpaperKey?: unknown }
     const hasUrl = Object.prototype.hasOwnProperty.call(body, 'wallpaperUrl')

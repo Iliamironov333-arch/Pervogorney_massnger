@@ -20,6 +20,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { openPlusGate } from '@/lib/pg/plus-gate'
 import { people } from '@/lib/pg/data'
 import type { Message } from '@/lib/pg/types'
 import { MessageStatusIcon } from './message-status'
@@ -214,7 +215,7 @@ function MessageBody({ message, mine, onReupload, onPollVote, chatId, hasPlus }:
     try {
       const response = await fetch('/api/voice/transcribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatId, messageId: message.id }) })
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error || 'Не удалось расшифровать голосовое сообщение')
+      if (!response.ok) { if (response.status === 403 && data.code === 'PLUS_REQUIRED') { openPlusGate('Расшифровка голосовых сообщений'); return } throw new Error(data.error || 'Не удалось расшифровать голосовое сообщение') }
       setTranscript(typeof data.transcript === 'string' ? data.transcript : '')
     } catch (error) {
       setTranscriptionError(error instanceof Error ? error.message : 'Не удалось расшифровать голосовое сообщение')
@@ -322,7 +323,7 @@ function MessageBody({ message, mine, onReupload, onPollVote, chatId, hasPlus }:
         />
         {message.text ? <span className="mt-1 block text-sm">{renderMessageText(message.text)}</span> : null}
         {transcript ? <span className="mt-3 block rounded-2xl bg-primary/8 p-3 text-sm"><span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-primary"><Languages aria-hidden className="size-3.5"/>Расшифровка</span><span className="whitespace-pre-wrap">{renderMessageText(transcript)}</span></span> : null}
-        {!mine && hasPlus && !transcript && chatId ? <button type="button" disabled={transcribing} onClick={e=>{e.stopPropagation();void transcribeVoice()}} className="mt-2 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary/15 disabled:opacity-60">{transcribing ? <Loader2 className="size-3.5 animate-spin"/> : <Languages className="size-3.5"/>}{transcribing ? 'Расшифровываем…' : 'Расшифровать · PLUS'}</button> : null}
+        {!mine && !transcript && chatId ? <button type="button" disabled={transcribing} onClick={e=>{e.stopPropagation();if(!hasPlus){openPlusGate('Расшифровка голосовых сообщений');return}void transcribeVoice()}} className="mt-2 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary/15 disabled:opacity-60">{transcribing ? <Loader2 className="size-3.5 animate-spin"/> : <Languages className="size-3.5"/>}{transcribing ? 'Расшифровываем…' : 'Расшифровать'}</button> : null}
         {transcriptionError ? <span role="alert" className="mt-2 block text-xs text-destructive">{transcriptionError}</span> : null}
       </span>
     )

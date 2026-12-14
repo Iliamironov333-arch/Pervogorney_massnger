@@ -72,7 +72,7 @@ export async function PATCH(request: Request) {
     const current = await sql`SELECT display_name, status_text, avatar_url, contact_email, phone, username, profile_video_url, public_profile, contact_website, contact_location, privacy_settings, business_enabled, business_hours, business_quick_replies FROM messenger.profiles WHERE user_id = ${user.id}`
     if (hasBusinessFields) {
       const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
-      if (!plus.length) return Response.json({ error: 'Инструменты бизнеса доступны с подпиской Первогорный PLUS' }, { status: 403 })
+      if (!plus.length) return Response.json({ error: 'Требуется подписка', code: 'PLUS_REQUIRED' }, { status: 403 })
     }
     const nextName = displayName ?? current[0]?.display_name ?? user.name ?? user.email?.split('@')[0] ?? 'Новый пользователь'
     const nextStatus = statusText ?? current[0]?.status_text ?? null
@@ -86,7 +86,7 @@ export async function PATCH(request: Request) {
       const chatLinks = await sql`SELECT count(*)::int AS count FROM messenger.chats WHERE created_by=${user.id} AND username IS NOT NULL AND username<>''`
       const currentProfileLink = current[0]?.username ? 1 : 0
       if (Number(chatLinks[0]?.count || 0) + currentProfileLink >= maxLinks)
-        return Response.json({ error: `Лимит публичных ссылок достигнут: ${maxLinks}. PLUS открывает до 20.`, limit: maxLinks }, { status: 403 })
+        return Response.json({ error: 'Требуется подписка', code: 'PLUS_REQUIRED', limit: maxLinks }, { status: 403 })
     }
     const nextVideo = profileVideoUrl ?? current[0]?.profile_video_url ?? null
     const nextPublic = publicProfile ?? current[0]?.public_profile ?? true

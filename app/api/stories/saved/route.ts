@@ -84,7 +84,7 @@ export async function POST(request: Request) {
       const maxSaved = plus.length ? 200 : 50
       const count = await sql`SELECT count(*)::int AS count FROM messenger.saved_stories WHERE user_id=${data.user.id}`
       if (Number(count[0]?.count || 0) >= maxSaved)
-        return Response.json({ error: `На вашем тарифе можно сохранить не более ${maxSaved} историй. PLUS открывает до 200.`, limit: maxSaved }, { status: 403 })
+        return Response.json({ error: 'Требуется подписка', code: 'PLUS_REQUIRED', limit: maxSaved }, { status: 403 })
     }
     await sql`INSERT INTO messenger.saved_stories(story_id,user_id) VALUES(${body.storyId}::uuid,${data.user.id}) ON CONFLICT DO NOTHING`
     return Response.json({ ok: true, isSaved: true })

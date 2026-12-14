@@ -10,11 +10,16 @@ import { CompanyEventsAdmin, CompanyEventsView } from './company-events-view'
 import { CompanyNewsAdmin, CompanyView } from './company-view'
 import { EmployeesView } from './employees-view'
 
-export function MenuView() {
+export function MenuView({ openStoreOnMount = false, onStoreOpened }: { openStoreOnMount?: boolean; onStoreOpened?: () => void }) {
   const { setTab } = useApp()
   const [query, setQuery] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
   const open = menuCategories.find((c) => c.id === openId) ?? null
+  useEffect(() => {
+    if (!openStoreOnMount) return
+    setOpenId('store')
+    onStoreOpened?.()
+  }, [openStoreOnMount, onStoreOpened])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()

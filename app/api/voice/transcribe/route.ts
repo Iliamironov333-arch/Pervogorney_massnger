@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     const plus = await sql`SELECT 1 FROM messenger.user_subscriptions
       WHERE user_id=${session.user.id} AND plan='plus' AND status IN ('active','grace')
       AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
-    if (!plus.length) return Response.json({ error: 'Расшифровка голосовых сообщений доступна с Первогорный PLUS' }, { status: 403 })
+    if (!plus.length) return Response.json({ error: 'Требуется подписка', code: 'PLUS_REQUIRED' }, { status: 403 })
 
     const rows = await sql`SELECT m.author_id AS "authorId", m.attachment AS attachment, c.kind
       FROM messenger.messages m

@@ -89,7 +89,7 @@ export async function POST(request: Request) {
       const recent = await sql`SELECT count(*)::int AS count FROM messenger.stories
         WHERE author_id=${data.user.id} AND created_at>now()-interval '24 hours'`
       if (Number(recent[0]?.count || 0) >= 1)
-        return Response.json({ error: 'На бесплатном тарифе можно публиковать 1 историю за 24 часа. PLUS снимает это ограничение.' , limit: 1, resetInHours: 24 }, { status: 403 })
+        return Response.json({ error: 'Требуется подписка', code: 'PLUS_REQUIRED', limit: 1, resetInHours: 24 }, { status: 403 })
     }
     const rows = await sql`
       INSERT INTO messenger.stories(author_id,body,caption,is_priority,media,visibility)

@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { openPlusGate } from '@/lib/pg/plus-gate'
 import type { MotionMode, ThemeId } from '@/lib/pg/types'
 import { people } from '@/lib/pg/data'
 import { authClient } from '@/lib/auth/client'
@@ -308,13 +309,13 @@ function AccountSettings() {
       <label className="flex flex-col gap-1.5 text-sm font-medium">Местоположение<input maxLength={120} value={contactLocation} onChange={e=>setContactLocation(e.target.value)} placeholder="Город или подразделение" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
       <div className="rounded-2xl border border-primary/20 bg-primary/[0.04] p-4">
         <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0"><p className="font-semibold">Инструменты бизнеса <span className="text-primary">· PLUS</span></p><p className="mt-1 text-xs text-muted-foreground">Часы работы и быстрые ответы для клиентов.</p></div>
-          <input type="checkbox" aria-label="Включить бизнес-профиль" checked={businessEnabled} disabled={!businessHasPlus} onChange={e=>setBusinessEnabled(e.target.checked)} className="size-5 shrink-0 accent-primary" />
+          <div className="min-w-0"><p className="font-semibold">Инструменты бизнеса</p><p className="mt-1 text-xs text-muted-foreground">Часы работы и быстрые ответы для клиентов.</p></div>
+          <input type="checkbox" aria-label="Включить бизнес-профиль" checked={businessEnabled} onChange={e=>{if(e.target.checked&&!businessHasPlus){openPlusGate('Инструменты бизнес-профиля');return}setBusinessEnabled(e.target.checked)}} className="size-5 shrink-0 accent-primary" />
         </div>
         {businessHasPlus ? <div className="mt-4 flex flex-col gap-3">
           <label className="flex flex-col gap-1.5 text-sm font-medium">Часы работы<textarea value={businessHours} onChange={e=>setBusinessHours(e.target.value)} maxLength={500} rows={3} placeholder={'Пн–Пт: 09:00–18:00\\nСб: 10:00–15:00\\nВс: выходной'} className="rounded-xl border border-border bg-background/60 px-3 py-2" /></label>
           <label className="flex flex-col gap-1.5 text-sm font-medium">Быстрые ответы<textarea value={quickRepliesText} onChange={e=>setQuickRepliesText(e.target.value)} rows={4} placeholder={'!hello | Здравствуйте! Чем могу помочь?\\n!hours | Мы работаем с 09:00 до 18:00.'} className="rounded-xl border border-border bg-background/60 px-3 py-2 font-mono text-xs" /><span className="text-xs text-muted-foreground">Один ответ на строку: команда, затем символ | и текст. До 20 ответов.</span></label>
-        </div> : <p className="mt-3 text-xs text-muted-foreground">Эти инструменты доступны при активной подписке Первогорный PLUS.</p>}
+        </div> : null}
       </div>
       <ToggleRow label="Публичный профиль" checked={publicProfile} onChange={setPublicProfile} />
       <label className="flex flex-col gap-1.5 text-sm font-medium">Видео профиля
@@ -488,6 +489,7 @@ function PlusGlobalWallpaperSettings() {
   }, [])
 
   async function save(url: string | null) {
+    if (!hasPlus) { openPlusGate('Собственные обои интерфейса'); return }
     setBusy(true); setMessage('')
     try {
       const response = await fetch('/api/plus/settings', {
@@ -504,6 +506,7 @@ function PlusGlobalWallpaperSettings() {
   }
 
   async function setIncognito(next: boolean) {
+    if (!hasPlus) { openPlusGate('Режим инкогнито в историях'); return }
     setBusy(true); setMessage('')
     try {
       const response = await fetch('/api/plus/settings', {
@@ -520,6 +523,7 @@ function PlusGlobalWallpaperSettings() {
 
   async function upload(file?: File) {
     if (!file) return
+    if (!hasPlus) { openPlusGate('Собственные обои интерфейса'); return }
     if (!file.type.startsWith('image/')) { setMessage('Выберите изображение'); return }
     if (file.size > 10 * 1024 * 1024) { setMessage('Размер изображения не должен превышать 10 МБ'); return }
     setBusy(true); setMessage('')
@@ -547,25 +551,23 @@ function PlusGlobalWallpaperSettings() {
   }
 
   return <div>
-    <SectionLabel>Глобальные обои · Первогорный PLUS</SectionLabel>
+    <SectionLabel>Глобальные обои</SectionLabel>
     <GlassCard className="overflow-hidden">
       {wallpaperUrl ? <div className="aspect-[16/7] w-full bg-cover bg-center" style={{ backgroundImage: `url("${wallpaperUrl}")` }} /> : <div className="flex aspect-[16/7] items-center justify-center bg-gradient-to-br from-primary/15 via-background to-accent/20"><ImageIcon className="size-10 text-primary/60" /></div>}
       <div className="flex flex-wrap items-center gap-2 p-4">
         <div className="min-w-0 flex-1"><p className="font-semibold">Обои для интерфейса чатов</p><p className="text-xs text-muted-foreground">Ваш личный фон для переписок</p></div>
-        <button type="button" disabled={!hasPlus || loading || busy} onClick={() => fileRef.current?.click()} className="rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-40">Выбрать фото</button>
-        {wallpaperUrl ? <button type="button" disabled={!hasPlus || busy} onClick={() => void save(null)} className="rounded-full border border-border px-3 py-2.5 text-sm font-semibold disabled:opacity-40">Убрать</button> : null}
+        <button type="button" disabled={loading || busy} onClick={() => {if(!hasPlus){openPlusGate('Собственные обои интерфейса');return}fileRef.current?.click()}} className="rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-40">Выбрать фото</button>
+        {wallpaperUrl ? <button type="button" disabled={busy} onClick={() => void save(null)} className="rounded-full border border-border px-3 py-2.5 text-sm font-semibold disabled:opacity-40">Убрать</button> : null}
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(event) => void upload(event.target.files?.[0])} />
       </div>
-      {!loading && !hasPlus ? <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Загрузка собственных глобальных обоев доступна с активной подпиской Первогорный PLUS.</p> : null}
       {loading || busy || message ? <p role="status" className="border-t border-border px-4 py-3 text-xs text-muted-foreground">{loading ? 'Загружаем настройки…' : busy ? 'Сохраняем…' : message}</p> : null}
     </GlassCard>
     <div className="mt-4">
-      <SectionLabel>Приватность историй · PLUS</SectionLabel>
+      <SectionLabel>Приватность историй</SectionLabel>
       <GlassCard className="flex items-center gap-3 p-4">
         <div className="min-w-0 flex-1"><p className="font-semibold">Режим инкогнито</p><p className="mt-1 text-xs text-muted-foreground">Ваш просмотр историй не будет показываться их авторам. Владелец увидит только общее количество скрытых просмотров.</p></div>
-        <button type="button" role="switch" aria-checked={incognitoViews} disabled={!hasPlus || loading || busy} onClick={() => void setIncognito(!incognitoViews)} className={cn('relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-40',incognitoViews?'bg-primary':'bg-foreground/20')}><span className={cn('absolute top-1 size-5 rounded-full bg-white shadow transition',incognitoViews?'left-6':'left-1')} /></button>
+        <button type="button" role="switch" aria-checked={incognitoViews} disabled={loading || busy} onClick={() => void setIncognito(!incognitoViews)} className={cn('relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-40',incognitoViews?'bg-primary':'bg-foreground/20')}><span className={cn('absolute top-1 size-5 rounded-full bg-white shadow transition',incognitoViews?'left-6':'left-1')} /></button>
       </GlassCard>
-      {!loading && !hasPlus ? <p className="mt-2 text-xs text-muted-foreground">Режим инкогнито доступен с активной подпиской Первогорный PLUS.</p> : null}
     </div>
   </div>
 }

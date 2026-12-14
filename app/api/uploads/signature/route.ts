@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     if (isPlusWallpaper) {
       const sql = neon(process.env.DATABASE_URL!)
       const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${session.user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
-      if (!plus.length) return Response.json({ error: 'Загрузка собственных обоев доступна с подпиской Первогорный PLUS' }, { status: 403 })
+      if (!plus.length) return Response.json({ error: 'Требуется подписка', code: 'PLUS_REQUIRED' }, { status: 403 })
     }
     if (isEvent) {
       const sql = neon(process.env.DATABASE_URL!)
