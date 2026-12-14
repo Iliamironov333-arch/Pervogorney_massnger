@@ -65,8 +65,19 @@ export async function POST(request: Request) {
       await sql`DELETE FROM messenger.saved_stories WHERE user_id=${data.user.id} AND story_id=${body.storyId}::uuid`
       return Response.json({ ok: true, isSaved: false })
     }
-    const exists = await sql`SELECT 1 FROM messenger.stories WHERE id=${body.storyId}::uuid LIMIT 1`
-    if (!exists.length) return Response.json({ error: 'История не найдена' }, { status: 404 })
+    const exists = await sql`SELECT 1 FROM messenger.stories s WHERE s.id=${body.storyId}::uuid AND s.expires_at>now()
+      AND (s.author_id=${data.user.id} OR s.visibility='everyone' OR (
+        s.visibility='contacts' AND EXISTS (
+          SELECT 1 FROM messenger.chats c
+          JOIN messenger.chat_members mine ON mine.chat_id=c.id AND mine.user_id=${data.user.id}
+          JOIN messenger.chat_members author ON author.chat_id=c.id AND author.user_id=s.author_id
+          WHERE c.kind='personal'
+        )
+      ))
+      AND NOT EXISTS (SELECT 1 FROM messenger.user_blocks b WHERE
+        (b.blocker_id=${data.user.id} AND b.blocked_id=s.author_id) OR
+        (b.blocker_id=s.author_id AND b.blocked_id=${data.user.id})) LIMIT 1`
+    if (!exists.length) return Response.json({ error: 'История не найдена или недоступна по настройкам приватности' }, { status: 404 })
     const already = await sql`SELECT 1 FROM messenger.saved_stories WHERE user_id=${data.user.id} AND story_id=${body.storyId}::uuid LIMIT 1`
     if (!already.length) {
       const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${data.user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
