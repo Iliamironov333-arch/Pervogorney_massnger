@@ -21,7 +21,9 @@ export async function GET(){
   const rows=await sql`INSERT INTO messenger.account_settings(user_id) VALUES(${data.user.id})
    ON CONFLICT(user_id) DO UPDATE SET user_id=EXCLUDED.user_id
    RETURNING notifications,storage,language,chat_folders`
-  return Response.json({settings:rows[0],subscription:{plan:limits.hasPlus?'plus':'free'},limits:{folders:limits.maxFolders,chatsPerFolder:limits.maxChatsPerFolder}})
+  const storedFolders=Array.isArray(rows[0]?.chat_folders)?rows[0].chat_folders as Array<Record<string,unknown>>:[]
+  const visibleFolders=storedFolders.slice(0,limits.maxFolders).map(folder=>({...folder,chatIds:Array.isArray(folder.chatIds)?folder.chatIds.slice(0,limits.maxChatsPerFolder):[]}))
+  return Response.json({settings:{...rows[0],chat_folders:visibleFolders},subscription:{plan:limits.hasPlus?'plus':'free'},limits:{folders:limits.maxFolders,chatsPerFolder:limits.maxChatsPerFolder}})
  }catch(e){console.error('account settings GET',e);return Response.json({error:'Не удалось загрузить настройки'},{status:500})}
 }
 
@@ -58,6 +60,8 @@ export async function PATCH(request:Request){
     language=COALESCE(${language??null},messenger.account_settings.language),
     chat_folders=CASE WHEN ${hasChatFolders} THEN EXCLUDED.chat_folders ELSE messenger.account_settings.chat_folders END,updated_at=now()
    RETURNING notifications,storage,language,chat_folders`
-  return Response.json({settings:rows[0],limits:{folders:limits.maxFolders,chatsPerFolder:limits.maxChatsPerFolder}})
+  const storedFolders=Array.isArray(rows[0]?.chat_folders)?rows[0].chat_folders as Array<Record<string,unknown>>:[]
+  const visibleFolders=storedFolders.slice(0,limits.maxFolders).map(folder=>({...folder,chatIds:Array.isArray(folder.chatIds)?folder.chatIds.slice(0,limits.maxChatsPerFolder):[]}))
+  return Response.json({settings:{...rows[0],chat_folders:visibleFolders},limits:{folders:limits.maxFolders,chatsPerFolder:limits.maxChatsPerFolder}})
  }catch(e){console.error('account settings PATCH',e);return Response.json({error:'Не удалось сохранить настройки'},{status:500})}
 }
