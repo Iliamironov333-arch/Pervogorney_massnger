@@ -116,16 +116,14 @@ export function Conversation({ chat }: { chat: Chat }) {
   const endRef = useRef<HTMLDivElement>(null)
   const closeCall = useCallback(() => setCall(null), [])
   const refreshPlusWallpapers = useCallback(async () => {
-    if (chat.kind !== 'personal') { setChatWallpaper(null); return }
     try {
-      const [chatResponse, accountResponse] = await Promise.all([
-        fetch(`/api/chats/${encodeURIComponent(chat.id)}/personalization`, { cache: 'no-store' }),
-        fetch('/api/plus/settings', { cache: 'no-store' }),
-      ])
-      const [chatData, accountData] = await Promise.all([
-        chatResponse.ok ? chatResponse.json() : null,
-        accountResponse.ok ? accountResponse.json() : null,
-      ])
+      const accountRequest = fetch('/api/plus/settings', { cache: 'no-store' })
+      const chatRequest = chat.kind === 'personal'
+        ? fetch(`/api/chats/${encodeURIComponent(chat.id)}/personalization`, { cache: 'no-store' })
+        : Promise.resolve(null)
+      const [accountResponse, chatResponse] = await Promise.all([accountRequest, chatRequest])
+      const accountData = accountResponse.ok ? await accountResponse.json() : null
+      const chatData = chatResponse && chatResponse.ok ? await chatResponse.json() : null
       setChatWallpaper(chatData?.personalization ?? null)
       setGlobalWallpaperUrl(accountData?.settings?.globalWallpaperUrl ?? null)
     } catch { setChatWallpaper(null); setGlobalWallpaperUrl(null) }
