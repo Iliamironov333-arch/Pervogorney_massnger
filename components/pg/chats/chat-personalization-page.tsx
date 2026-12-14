@@ -5,13 +5,13 @@ import { ArrowLeft, Check, ImagePlus, LoaderCircle, Paintbrush, Sparkles } from 
 import { cn } from '@/lib/utils'
 
 type Personalization = { wallpaperUrl: string | null; wallpaperKey: string | null }
-type Preset = { key: string; label: string; image: string }
+type Preset = { key: string; label: string; background: string }
 
 const presets: Preset[] = [
-  { key: 'day', label: 'Дневные', image: '/images/wall-day.png' },
-  { key: 'night', label: 'Ночные', image: '/images/wall-night.png' },
-  { key: 'winter', label: 'Зимние', image: '/images/wall-winter.png' },
-  { key: 'newyear', label: 'Новогодние', image: '/images/wall-newyear.png' },
+  { key: 'day', label: 'Дневные', background: 'linear-gradient(135deg, #dbeafe, #fef3c7)' },
+  { key: 'night', label: 'Ночные', background: 'linear-gradient(135deg, #0f172a, #312e81)' },
+  { key: 'winter', label: 'Зимние', background: 'linear-gradient(135deg, #dbeafe, #e0f2fe, #f8fafc)' },
+  { key: 'newyear', label: 'Новогодние', background: 'linear-gradient(135deg, #14532d, #b45309, #fef3c7)' },
 ]
 
 async function uploadWallpaper(file: File): Promise<string> {
@@ -110,7 +110,7 @@ export function ChatPersonalizationPage({ chatId, chatTitle, onClose }: { chatId
   }
 
   const selectedPreset = presets.find((preset) => preset.key === personalization.wallpaperKey)
-  const preview = personalization.wallpaperUrl || selectedPreset?.image
+  const previewStyle = personalization.wallpaperUrl ? { backgroundImage: 'url("' + personalization.wallpaperUrl + '")' } : selectedPreset ? { background: selectedPreset.background } : undefined
 
   return (
     <div className="fixed inset-0 z-[160] flex flex-col bg-background">
@@ -127,7 +127,7 @@ export function ChatPersonalizationPage({ chatId, chatTitle, onClose }: { chatId
         <div className="mx-auto flex max-w-2xl flex-col gap-5">
           <section className="overflow-hidden rounded-3xl border border-border bg-card">
             <div className="relative aspect-[16/9] overflow-hidden bg-muted">
-              {preview ? <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${preview}")` }} /> : <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary/20 via-background to-accent/20"><Paintbrush className="size-12 text-primary/70" /></div>}
+              {previewStyle ? <div className="absolute inset-0 bg-cover bg-center" style={previewStyle} /> : <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary/20 via-background to-accent/20"><Paintbrush className="size-12 text-primary/70" /></div>}
               <div className="absolute inset-x-4 bottom-4 rounded-2xl border border-white/20 bg-black/35 p-3 text-white shadow-xl backdrop-blur-md">
                 <p className="text-xs opacity-80">Предпросмотр переписки</p>
                 <div className="mt-2 flex justify-end"><span className="rounded-2xl rounded-br-md bg-white/90 px-3 py-2 text-sm text-slate-900">Привет! ✨</span></div>
@@ -154,7 +154,7 @@ export function ChatPersonalizationPage({ chatId, chatTitle, onClose }: { chatId
               {presets.map((preset) => {
                 const selected = personalization.wallpaperKey === preset.key && !personalization.wallpaperUrl
                 return <button key={preset.key} type="button" disabled={!hasPlus || loading || saving} onClick={() => void choosePreset(preset)} className={cn('overflow-hidden rounded-2xl border bg-card text-left transition active:scale-[0.98] disabled:opacity-45', selected ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
-                  <span className="relative block aspect-[4/3] bg-cover bg-center" style={{ backgroundImage: `url("${preset.image}")` }}>{selected ? <span className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="size-4" /></span> : null}</span>
+                  <span className="relative block aspect-[4/3] bg-cover bg-center" style={{ background: preset.background }}>{selected ? <span className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="size-4" /></span> : null}</span>
                   <span className="block px-3 py-2 text-sm font-semibold">{preset.label}</span>
                 </button>
               })}
