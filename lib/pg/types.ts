@@ -19,6 +19,9 @@ export interface Chat {
   initials: string
   tone: Tone
   personId?: string
+  peerLastSeenAt?: string | null
+  peerLastReadAt?: string | null
+  peerPresenceVisible?: boolean
   pinned?: boolean
   muted?: boolean
   archived?: boolean
