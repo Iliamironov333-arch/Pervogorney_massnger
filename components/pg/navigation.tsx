@@ -1,12 +1,13 @@
 'use client'
 
-import { Bot, ClipboardList, House, Trophy, type LucideIcon } from 'lucide-react'
+import { Bot, ClipboardList, House, Trophy, LayoutGrid, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { TabId } from '@/lib/pg/types'
 import { useApp } from './app-provider'
 
 const tabs: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: 'home', label: 'Главная', icon: House },
+  { id: 'menu', label: 'Меню', icon: LayoutGrid },
   { id: 'agent', label: 'Agent', icon: Bot },
   { id: 'tasks', label: 'Задания', icon: ClipboardList },
   { id: 'leagues', label: 'Лиги', icon: Trophy },
