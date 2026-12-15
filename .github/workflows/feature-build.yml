@@ -45,3 +45,5 @@ jobs:
       - name: Upload a non-production test version
         if: ${{ github.ref == 'refs/heads/telegram-miniapp-rebuild' && env.CLOUDFLARE_API_TOKEN != '' }}
         run: pnpm exec cf workers versions create --prebuilt --preview-alias telegram-miniapp-test --message "Telegram Mini App test build"
+
+# Re-run the branch preview build after synchronizing the Worker cron order.
