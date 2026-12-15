@@ -91,7 +91,7 @@ export function HomeView() {
           <div className="mb-2 flex items-center justify-between px-1"><div><h2 className="font-display text-lg font-bold">Лента компании</h2><p className="text-xs text-muted-foreground">Задания и новости сотрудников</p></div><button type="button" onClick={() => setTab('tasks')} className="text-xs font-semibold text-primary">Все задания <ArrowRight className="ml-1 inline size-3.5"/></button></div>
           <div className="pg-home-feed-viewport rounded-2xl">
             {busy ? <div className="glass rounded-2xl p-4 text-sm text-muted-foreground"><RefreshCw className="mr-2 inline size-4 animate-spin"/>Загружаем обновления…</div> : feed.length ? <div className="pg-home-feed-track">
-              {duplicatedFeed.map((item, index) => <button type="button" key={item.id + '-' + index} onClick={() => setTab(item.kind === 'task' ? 'tasks' : 'home')} className="pg-home-feed-card glass text-left">
+              {duplicatedFeed.map((item, index) => <button type="button" key={item.id + '-' + index} onClick={() => item.kind === 'task' ? setTab('tasks') : setSubview('company')} className="pg-home-feed-card glass text-left">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{item.kind === 'task' ? <ClipboardList className="size-4.5"/> : <Newspaper className="size-4.5"/>}</span>
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.title}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{item.kind === 'task' ? 'Задание сотрудникам' : item.employee_name || 'Новости компании'}</span></span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground"/>
