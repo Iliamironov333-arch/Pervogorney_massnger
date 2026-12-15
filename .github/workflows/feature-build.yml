@@ -5,6 +5,7 @@ on:
     branches:
       - feature/auth-and-messaging
       - feature/complete-employee-profiles
+      - telegram-miniapp-rebuild
     paths:
       - "app/**"
       - "components/**"
