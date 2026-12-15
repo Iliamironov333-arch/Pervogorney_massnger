@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 import { authClient } from '@/lib/auth/client'
 import { BrandMark } from './ui'
+
+declare global { interface Window { Telegram?: { WebApp?: { initData?: string } } } }
 
 type AuthMethod = 'password' | 'email-code'
 type PasswordMode = 'sign-in' | 'sign-up'
@@ -31,6 +33,58 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [telegramState, setTelegramState] = useState<'checking' | 'browser' | 'linked' | 'needs-link' | 'conflict' | 'error'>('checking')
+  const [telegramMessage, setTelegramMessage] = useState('')
+  const attemptedIdentity = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (isPending) return
+    const initData = window.Telegram?.WebApp?.initData || ''
+    const identity = session?.user?.id || 'anonymous'
+    if (attemptedIdentity.current === identity) return
+    attemptedIdentity.current = identity
+    if (!initData) { setTelegramState('browser'); return }
+
+    let active = true
+    const bootstrap = async () => {
+      if (session?.user) {
+        const linkResponse = await fetch('/api/telegram/link', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ initData }), cache: 'no-store',
+        })
+        if (!linkResponse.ok) {
+          const result = await linkResponse.json().catch(() => ({}))
+          if (active) {
+            setTelegramState(linkResponse.status === 409 ? 'conflict' : 'error')
+            setTelegramMessage(result.error || 'Не удалось связать Telegram с аккаунтом.')
+          }
+          return
+        }
+      }
+
+      const response = await fetch('/api/telegram/session', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initData }), cache: 'no-store',
+      })
+      if (response.ok) {
+        if (active) setTelegramState('linked')
+        return
+      }
+      const result = await response.json().catch(() => ({}))
+      if (active && response.status === 404) setTelegramState('needs-link')
+      else if (active) {
+        setTelegramState('error')
+        setTelegramMessage(result.error || 'Не удалось подтвердить запуск Telegram.')
+      }
+    }
+
+    bootstrap().catch((cause) => {
+      if (!active) return
+      setTelegramState('error')
+      setTelegramMessage(cause instanceof Error ? cause.message : 'Не удалось связаться с сервером Telegram.')
+    })
+    return () => { active = false }
+  }, [isPending, session?.user?.id])
 
   function chooseMethod(next: AuthMethod) {
     setMethod(next)
@@ -127,7 +181,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
   }
 
-  if (isPending) {
+  const isTelegram = typeof window !== 'undefined' && !!window.Telegram?.WebApp?.initData
+
+  if (isPending || (isTelegram && telegramState === 'checking')) {
     return (
       <div className="flex min-h-dvh items-center justify-center p-5">
         <div className="glass-strong glass-sheen flex items-center gap-3 rounded-3xl px-6 py-5 text-sm text-muted-foreground">
@@ -138,7 +194,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
     )
   }
 
-  if (session?.user) return children
+  if (isTelegram && (telegramState === 'error' || telegramState === 'conflict')) {
+    return <main className="flex min-h-dvh items-center justify-center p-5"><section className="glass-strong w-full max-w-md rounded-3xl p-6 text-center"><BrandMark /><h1 className="mt-5 font-display text-xl font-bold">Не удалось войти через Telegram</h1><p className="mt-3 text-sm leading-relaxed text-muted-foreground">{telegramMessage || 'Проверьте запуск приложения и привязку аккаунта.'}</p><button type="button" onClick={() => window.location.reload()} className="mt-5 h-11 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground">Повторить проверку</button></section></main>
+  }
+
+  if (session?.user && (!isTelegram || telegramState === 'linked')) return children
+  if (!session?.user && telegramState === 'linked') return children
 
   return (
     <main className="relative flex min-h-dvh items-center justify-center overflow-hidden px-4 py-8">
@@ -161,7 +222,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               {method === null
-                ? 'Выберите удобный способ входа в мессенджер «Первогорный»'
+                ? 'Выберите способ входа в корпоративную платформу «Первогорный»'
                 : method === 'password'
                   ? 'Вход по имени аккаунта и паролю.'
                   : codeSent
@@ -203,14 +264,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
             {method === 'password' ? (
               <>
-                <div className="mb-5 grid grid-cols-2 rounded-full bg-foreground/5 p-1">
+                {!isTelegram ? <div className="mb-5 grid grid-cols-2 rounded-full bg-foreground/5 p-1">
                   <button type="button" onClick={() => { setPasswordMode('sign-in'); setError('') }} className={`rounded-full px-3 py-2.5 text-sm font-semibold transition ${passwordMode === 'sign-in' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'}`}>
                     Войти
                   </button>
-                  <button type="button" onClick={() => { setPasswordMode('sign-up'); setError('') }} className={`rounded-full px-3 py-2.5 text-sm font-semibold transition ${passwordMode === 'sign-up' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'}`}>
+                  {!isTelegram ? <button type="button" onClick={() => { setPasswordMode('sign-up'); setError('') }} className={`rounded-full px-3 py-2.5 text-sm font-semibold transition ${passwordMode === 'sign-up' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'}`}>
                     Регистрация
-                  </button>
-                </div>
+                  </button> : null}
+                </div> : <div className="mb-5 rounded-full bg-foreground/5 px-4 py-3 text-center text-xs font-semibold text-muted-foreground">Вход в существующий аккаунт сотрудника</div>}
 
                 <form onSubmit={submitPassword} className="flex flex-col gap-3">
                   {(passwordMode === 'sign-up' || passwordMode === 'sign-in') && (
@@ -237,7 +298,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
                   )}
                   {error && <p role="alert" className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>}
                   <button disabled={busy} type="submit" className="mt-2 flex h-12 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60">
-                    {busy ? 'Подождите…' : passwordMode === 'sign-in' ? 'Войти в мессенджер' : 'Создать аккаунт'}
+                    {busy ? 'Подождите…' : passwordMode === 'sign-in' ? 'Войти в Первогорный' : 'Создать аккаунт'}
                     {!busy && <ArrowRight className="size-4" />}
                   </button>
                 </form>
@@ -277,6 +338,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           </div>
         )}
 
+        {isTelegram && telegramState === 'needs-link' ? <div className="mb-4 rounded-2xl bg-primary/10 px-4 py-3 text-xs leading-relaxed text-foreground">Telegram проверен. Войдите в существующий аккаунт сотрудника — после этого он будет автоматически привязан к вашему Telegram.</div> : null}
         <div className="mt-6 flex items-start gap-2 rounded-2xl bg-foreground/5 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
           <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" />
           Телефон можно будет добавить позже в настройках. Данные аккаунта защищены Neon Auth.
