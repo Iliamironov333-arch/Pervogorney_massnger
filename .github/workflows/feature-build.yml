@@ -10,6 +10,9 @@ on:
       - "app/**"
       - "components/**"
       - "lib/**"
+      - "worker/**"
+      - "public/**"
+      - "cloudflare.config.ts"
       - "package.json"
       - "pnpm-lock.yaml"
       - ".github/workflows/feature-build.yml"
@@ -35,3 +38,10 @@ jobs:
         run: pnpm exec vinext check
       - name: Build Worker bundle
         run: pnpm build:vinext
+
+      - name: Upload a non-production test version
+        if: \${{ github.ref == 'refs/heads/telegram-miniapp-rebuild' && env.CLOUDFLARE_API_TOKEN != '' }}
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ec1e70a15ecba9cd22cabb6ad865c986
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: pnpm exec cf workers versions create --prebuilt --preview-alias telegram-miniapp-test --message "Telegram Mini App test build"
