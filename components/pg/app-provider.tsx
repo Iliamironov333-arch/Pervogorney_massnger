@@ -157,37 +157,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [userId])
 
   useEffect(() => {
-    setChatsLoading(true)
+    // Messaging is intentionally disabled in the Telegram corporate platform.
+    // Keep legacy records untouched; the new app does not load or poll conversations.
+    setChats([])
+    setMessages({})
     setActiveChatId(null)
     activeChatRef.current = null
-    setMessages({})
-    void refreshChats()
-  }, [refreshChats])
-
-  useEffect(() => {
-    if (!userId) return
-    const timer = window.setInterval(() => {
-      void refreshChats()
-      if (activeChatId) void fetchMessages(activeChatId, activeTopicRef.current).catch(() => undefined)
-    }, 2500)
-    return () => window.clearInterval(timer)
-  }, [userId, activeChatId, refreshChats, fetchMessages])
-
-  useEffect(() => {
-    if (!userId) return
-    const ping = () => {
-      if (document.visibilityState !== 'visible') return
-      void fetch('/api/presence', { method: 'POST', cache: 'no-store', keepalive: true }).catch(() => undefined)
-    }
-    ping()
-    const timer = window.setInterval(ping, 30_000)
-    document.addEventListener('visibilitychange', ping)
-    window.addEventListener('focus', ping)
-    return () => {
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', ping)
-      window.removeEventListener('focus', ping)
-    }
+    setChatsLoading(false)
   }, [userId])
 
   const openChat = useCallback((id: string | null) => {
