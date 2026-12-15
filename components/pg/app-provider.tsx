@@ -46,7 +46,7 @@ const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((part) => p
 export function AppProvider({ children }: { children: ReactNode }) {
   const { data: session } = authClient.useSession()
   const userId = session?.user?.id
-  const [tab, setTab] = useState<TabId>('chats')
+  const [tab, setTab] = useState<TabId>('home')
   const [chats, setChats] = useState<Chat[]>(initialChats)
   const [messages, setMessages] = useState<Record<string, Message[]>>(initialMessages)
   const [activeChatId, setActiveChatId] = useState<string | null>(null)
