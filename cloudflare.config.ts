@@ -14,6 +14,14 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       AI: bindings.ai({ dev: { remote: true } }),
+      // Preserve the existing production secret bindings when uploading a test version.
+      DATABASE_URL: bindings.secret(),
+      NEON_AUTH_BASE_URL: bindings.secret(),
+      NEON_AUTH_COOKIE_SECRET: bindings.secret(),
+      TELEGRAM_BOT_TOKEN: bindings.secret(),
+      CLOUDINARY_CLOUD_NAME: bindings.secret(),
+      CLOUDINARY_API_KEY: bindings.secret(),
+      CLOUDINARY_API_SECRET: bindings.secret(),
     },
   }),
 });
