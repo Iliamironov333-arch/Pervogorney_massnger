@@ -100,6 +100,17 @@ export function MenuView({ openStoreOnMount = false, onStoreOpened }: { openStor
   )
 }
 
+export function StandaloneSection({ section }: { section: 'tasks' | 'leagues' }) {
+  return (
+    <div className="no-scrollbar h-full overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),1.25rem)] pb-32 lg:px-10">
+      <div className="mx-auto flex max-w-5xl flex-col gap-4">
+        <header><p className="text-xs font-bold tracking-widest text-primary">ПЕРВОГОРНЫЙ</p><h1 className="mt-1 font-display text-2xl font-bold">{section === 'tasks' ? 'Задания' : 'Лиги'}</h1></header>
+        {section === 'tasks' ? <CompanyTasksView /> : <LeagueDirectory />}
+      </div>
+    </div>
+  )
+}
+
 function CategoryDetail({ category, onBack }: { category: MenuCategory; onBack: () => void }) {
   return (
     <>
