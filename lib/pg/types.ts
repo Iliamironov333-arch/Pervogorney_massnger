@@ -93,7 +93,7 @@ export interface Story {
   caption?: string
 }
 
-export type TabId = 'home' | 'agent' | 'tasks' | 'leagues' | 'menu' | 'profile' | 'settings'
+export type TabId = 'home' | 'agent' | 'tasks' | 'leagues' | 'menu' | 'profile' | 'settings' | 'chats'
 
 export type ThemeId =
   | 'light'
