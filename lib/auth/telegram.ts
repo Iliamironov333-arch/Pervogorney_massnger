@@ -13,7 +13,7 @@ export async function verifyTelegramInitData(rawInitData: string, botToken: stri
   try {
     const params = new URLSearchParams(rawInitData); const receivedHash = (params.get('hash') || '').toLowerCase(); const authDate = Number(params.get('auth_date')); const now = Math.floor(Date.now() / 1000)
     if (!/^[a-f0-9]{64}$/.test(receivedHash) || !Number.isSafeInteger(authDate) || authDate > now + 60 || now - authDate > MAX_INIT_DATA_AGE_SECONDS) return null
-    const checkString = Array.from(params.entries()).filter(([key]) => key !== 'hash' && key !== 'signature').sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, value]) => key + '=' + value).join('\n')
+    const checkString = Array.from(params.entries()).filter(([key]) => key !== 'hash').sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, value]) => key + '=' + value).join('\n')
     const telegramKey = await importHmacKey('WebAppData'); const derivedKey = await crypto.subtle.sign('HMAC', telegramKey, encoder.encode(botToken)); const dataKey = await importHmacKey(new Uint8Array(derivedKey))
     const expectedHash = toHex(new Uint8Array(await crypto.subtle.sign('HMAC', dataKey, encoder.encode(checkString))))
     if (expectedHash.length !== receivedHash.length) return null; let difference = 0; for (let i = 0; i < expectedHash.length; i++) difference |= expectedHash.charCodeAt(i) ^ receivedHash.charCodeAt(i); if (difference !== 0) return null
