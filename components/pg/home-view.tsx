@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Bot, Building2, CheckCircle2, ChevronRight, Crown, Newspaper, Sparkles, Trophy, Users, ClipboardList, RefreshCw, UserRound } from 'lucide-react'
+import { ArrowRight, Bot, Building2, CheckCircle2, ChevronRight, Crown, Newspaper, Sparkles, Trophy, Users, ClipboardList, RefreshCw, UserRound, Settings } from 'lucide-react'
 import { useApp } from './app-provider'
 import { CompanyView } from './menu/company-view'
 import { EmployeesView } from './menu/employees-view'
@@ -39,6 +39,15 @@ export function HomeView() {
           status: String(item.assignment_status || ''),
           created_at: item.due_at,
         }))
+        const taskHistory: FeedItem[] = (Array.isArray(tasks.feed) ? tasks.feed : []).slice(0, 12).map((item: any) => ({
+          id: String(item.event_id || item.id),
+          title: String(item.title || 'Обновление задания'),
+          description: String(item.description || ''),
+          kind: 'task',
+          status: String(item.event_status || ''),
+          employee_name: String(item.employee_name || ''),
+          created_at: item.event_at,
+        }))
         const newsItems: FeedItem[] = (Array.isArray(news.news) ? news.news : []).slice(0, 8).map((item: any) => ({
           id: String(item.id),
           title: String(item.title || 'Новость компании'),
@@ -47,7 +56,7 @@ export function HomeView() {
           employee_name: String(item.author_name || ''),
           created_at: item.published_at || item.created_at,
         }))
-        setFeed([...taskItems, ...newsItems].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))))
+        setFeed([...taskItems, ...taskHistory, ...newsItems].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))))
         setLeaders(Array.isArray(employees.podium) ? employees.podium.slice(0, 3) : [])
       } catch {
         if (alive) setFeed([])
@@ -70,7 +79,7 @@ export function HomeView() {
       <div className="mx-auto flex max-w-2xl flex-col gap-5">
         <header className="flex items-center justify-between px-1">
           <div><p className="text-[10px] font-bold tracking-[.18em] text-primary">КОРПОРАТИВНАЯ ПЛАТФОРМА</p><h1 className="mt-1 font-display text-2xl font-bold tracking-tight">Первогорный</h1></div>
-          <div className="flex items-center gap-2"><button type="button" onClick={() => setTab('profile')} className="flex size-10 items-center justify-center rounded-2xl border border-border bg-background/60 text-primary shadow-sm" aria-label="Мой профиль"><UserRound className="size-5"/></button><button type="button" onClick={() => setSubview('company')} className="flex size-10 items-center justify-center rounded-2xl border border-border bg-background/60 text-primary shadow-sm" aria-label="Открыть компанию"><Building2 className="size-5"/></button></div>
+          <div className="flex items-center gap-2"><button type="button" onClick={() => setTab('profile')} className="flex size-10 items-center justify-center rounded-2xl border border-border bg-background/60 text-primary shadow-sm" aria-label="Мой профиль"><UserRound className="size-5"/></button><button type="button" onClick={() => setTab('settings')} className="flex size-10 items-center justify-center rounded-2xl border border-border bg-background/60 text-primary shadow-sm" aria-label="Настройки"><Settings className="size-5"/></button><button type="button" onClick={() => setSubview('company')} className="flex size-10 items-center justify-center rounded-2xl border border-border bg-background/60 text-primary shadow-sm" aria-label="Открыть компанию"><Building2 className="size-5"/></button></div>
         </header>
 
         <button type="button" onClick={() => setSubview('company')} className="pg-home-company glass-strong glass-sheen w-full rounded-[1.6rem] p-4 text-left transition hover:-translate-y-0.5 active:scale-[.99]">
