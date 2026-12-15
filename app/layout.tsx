@@ -17,7 +17,7 @@ const unbounded = Unbounded({
 })
 
 export const metadata: Metadata = {
-  title: 'Первогорный — единая платформа компании',
+  title: 'Первогорный — корпоративная платформа',
   description:
     'Сотрудники, задания, лиги, кубки и управление компанией «Первогорный» внутри Telegram.',
   generator: 'v0.app',
