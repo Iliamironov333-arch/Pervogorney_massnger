@@ -268,9 +268,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
                   <button type="button" onClick={() => { setPasswordMode('sign-in'); setError('') }} className={`rounded-full px-3 py-2.5 text-sm font-semibold transition ${passwordMode === 'sign-in' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'}`}>
                     Войти
                   </button>
-                  {!isTelegram ? <button type="button" onClick={() => { setPasswordMode('sign-up'); setError('') }} className={`rounded-full px-3 py-2.5 text-sm font-semibold transition ${passwordMode === 'sign-up' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'}`}>
+                  <button type="button" onClick={() => { setPasswordMode('sign-up'); setError('') }} className={`rounded-full px-3 py-2.5 text-sm font-semibold transition ${passwordMode === 'sign-up' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'}`}>
                     Регистрация
-                  </button> : null}
+                  </button>
                 </div> : <div className="mb-5 rounded-full bg-foreground/5 px-4 py-3 text-center text-xs font-semibold text-muted-foreground">Вход в существующий аккаунт сотрудника</div>}
 
                 <form onSubmit={submitPassword} className="flex flex-col gap-3">
@@ -338,7 +338,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        {isTelegram && telegramState === 'needs-link' ? <div className="mb-4 rounded-2xl bg-primary/10 px-4 py-3 text-xs leading-relaxed text-foreground">Telegram проверен. Войдите в существующий аккаунт сотрудника — после этого он будет автоматически привязан к вашему Telegram.</div> : null}
         <div className="mt-6 flex items-start gap-2 rounded-2xl bg-foreground/5 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
           <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" />
           Телефон можно будет добавить позже в настройках. Данные аккаунта защищены Neon Auth.
