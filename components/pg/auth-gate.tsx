@@ -25,6 +25,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [method, setMethod] = useState<AuthMethod | null>(null)
   const [passwordMode, setPasswordMode] = useState<PasswordMode>('sign-in')
   const [name, setName] = useState('')
+  const [login, setLogin] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [repeatPassword, setRepeatPassword] = useState('')
@@ -119,11 +120,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
           email: accountEmail,
           password,
         })
+        const loginResponse = await fetch('/api/auth/login-name', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ login: login.trim() }),
+          cache: 'no-store',
+        })
+        const loginResult = await loginResponse.json().catch(() => ({}))
+        if (!loginResponse.ok) throw new Error(loginResult.error || 'Не удалось сохранить логин')
       } else {
         const response = await fetch('/api/auth/name-login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: name.trim(), password }),
+          body: JSON.stringify({ login: login.trim(), password }),
           cache: 'no-store',
         })
         const result = await response.json()
@@ -224,7 +233,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               {method === null
                 ? 'Выберите способ входа в корпоративную платформу «Первогорный»'
                 : method === 'password'
-                  ? 'Вход по имени аккаунта и паролю.'
+                  ? 'Вход по логину и паролю.'
                   : codeSent
                     ? `Введите код, отправленный на ${email.trim()}`
                     : 'Получите одноразовый код на электронную почту'}
@@ -240,7 +249,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold">Войти по паролю</span>
-                <span className="mt-1 block text-xs text-muted-foreground">Имя аккаунта и пароль</span>
+                <span className="mt-1 block text-xs text-muted-foreground">Логин и пароль</span>
               </span>
               <ArrowRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-primary" />
             </button>
@@ -274,10 +283,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
                 </div>
 
                 <form onSubmit={submitPassword} className="flex flex-col gap-3">
-                  {(passwordMode === 'sign-up' || passwordMode === 'sign-in') && (
+                  <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
+                    <UserRound className="size-4.5 text-muted-foreground" />
+                    <input required minLength={4} maxLength={24} pattern="[A-Za-z0-9_]{4,24}" value={login} onChange={(e) => setLogin(e.target.value.toLowerCase())} placeholder="Логин" autoComplete="username" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                  </label>
+                  {passwordMode === 'sign-up' && (
                     <label className="glass flex h-12 items-center gap-3 rounded-2xl px-4">
                       <UserRound className="size-4.5 text-muted-foreground" />
-                      <input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder={passwordMode === 'sign-up' ? 'Ваше имя' : 'Имя аккаунта'} autoComplete="username" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                      <input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ваше имя" autoComplete="name" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
                     </label>
                   )}
                   {passwordMode === 'sign-up' && (
