@@ -264,14 +264,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
             {method === 'password' ? (
               <>
-                {!isTelegram ? <div className="mb-5 grid grid-cols-2 rounded-full bg-foreground/5 p-1">
+                <div className="mb-5 grid grid-cols-2 rounded-full bg-foreground/5 p-1">
                   <button type="button" onClick={() => { setPasswordMode('sign-in'); setError('') }} className={`rounded-full px-3 py-2.5 text-sm font-semibold transition ${passwordMode === 'sign-in' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'}`}>
                     Войти
                   </button>
                   <button type="button" onClick={() => { setPasswordMode('sign-up'); setError('') }} className={`rounded-full px-3 py-2.5 text-sm font-semibold transition ${passwordMode === 'sign-up' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'}`}>
                     Регистрация
                   </button>
-                </div> : <div className="mb-5 rounded-full bg-foreground/5 px-4 py-3 text-center text-xs font-semibold text-muted-foreground">Вход в существующий аккаунт сотрудника</div>}
+                </div>
 
                 <form onSubmit={submitPassword} className="flex flex-col gap-3">
                   {(passwordMode === 'sign-up' || passwordMode === 'sign-in') && (
