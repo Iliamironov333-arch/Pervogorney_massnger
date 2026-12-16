@@ -4,7 +4,7 @@ export default defineConfig({
   worker: defineWorker({
     name: "pervogorny-messenger",
     entrypoint: "./worker/index.ts",
-    triggers: [triggers.scheduled({ schedule: "*/10 * * * *" }), triggers.scheduled({ schedule: "0 * * * *" }), triggers.scheduled({ schedule: "59 18 * * *" }), triggers.scheduled({ schedule: "5 19 * * 7" })],
+    triggers: [triggers.scheduled({ schedule: "0 * * * *" }), triggers.scheduled({ schedule: "*/10 * * * *" }), triggers.scheduled({ schedule: "5 19 * * 7" }), triggers.scheduled({ schedule: "59 18 * * *" })],
     compatibilityDate: "2026-12-05",
     assets: {
       htmlHandling: "none",
@@ -14,6 +14,14 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       AI: bindings.ai({ dev: { remote: true } }),
+      // Preserve the existing production secret bindings when uploading a test version.
+      DATABASE_URL: bindings.secret(),
+      NEON_AUTH_BASE_URL: bindings.secret(),
+      NEON_AUTH_COOKIE_SECRET: bindings.secret(),
+      TELEGRAM_BOT_TOKEN: bindings.secret(),
+      CLOUDINARY_CLOUD_NAME: bindings.secret(),
+      CLOUDINARY_API_KEY: bindings.secret(),
+      CLOUDINARY_API_SECRET: bindings.secret(),
     },
   }),
 });

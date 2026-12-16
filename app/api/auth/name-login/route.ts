@@ -5,12 +5,12 @@ export const runtime = 'edge'
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json() as { name?: unknown; password?: unknown }
-    const name = typeof body.name === 'string' ? body.name.trim() : ''
+    const body = await request.json() as { login?: unknown; password?: unknown }
+    const login = typeof body.login === 'string' ? body.login.trim().toLowerCase() : ''
     const password = typeof body.password === 'string' ? body.password : ''
 
-    if (name.length < 2 || name.length > 80 || !password) {
-      return Response.json({ error: 'Введите имя аккаунта и пароль' }, { status: 400 })
+    if (!/^[a-z0-9_]{4,24}$/.test(login) || !password) {
+      return Response.json({ error: 'Введите логин и пароль' }, { status: 400 })
     }
 
     const databaseUrl = process.env.DATABASE_URL
@@ -18,19 +18,16 @@ export async function POST(request: Request) {
 
     const sql = neon(databaseUrl)
     const matches = await sql`
-      SELECT DISTINCT u.id::text AS user_id, u.email
-      FROM neon_auth."user" u
-      LEFT JOIN messenger.profiles p ON p.user_id = u.id::text
-      WHERE lower(trim(COALESCE(NULLIF(p.display_name, ''), u.name))) = lower(trim(${name}))
+      SELECT u.id::text AS user_id, u.email
+      FROM messenger.account_logins al
+      JOIN neon_auth."user" u ON u.id = al.user_id
+      WHERE al.login = ${login}
         AND COALESCE(u.banned, false) = false
       LIMIT 2
     `
 
     if (matches.length !== 1) {
-      return Response.json(
-        { error: 'Не удалось войти. Проверьте имя и пароль. Если у аккаунтов совпадают имена, обратитесь к администратору.' },
-        { status: 401 },
-      )
+      return Response.json({ error: 'Не удалось войти. Проверьте логин и пароль.' }, { status: 401 })
     }
 
     const { error } = await auth.signIn.email({
@@ -39,7 +36,7 @@ export async function POST(request: Request) {
     })
 
     if (error) {
-      return Response.json({ error: 'Не удалось войти. Проверьте имя и пароль.' }, { status: 401 })
+      return Response.json({ error: 'Не удалось войти. Проверьте логин и пароль.' }, { status: 401 })
     }
 
     return Response.json({ success: true })
