@@ -1,4 +1,3 @@
-import { Analytics } from '@vercel/analytics/next'
 import Script from 'next/script'
 import type { Metadata, Viewport } from 'next'
 import { Onest, Unbounded } from 'next/font/google'
@@ -17,10 +16,9 @@ const unbounded = Unbounded({
 })
 
 export const metadata: Metadata = {
-  title: 'Первогорный — корпоративная платформа',
+  title: 'Первогорный — Telegram Mini App',
   description:
     'Сотрудники, задания, лиги, кубки и управление компанией «Первогорный» внутри Telegram.',
-  generator: 'v0.app',
   applicationName: 'Первогорный',
   icons: {
     icon: [
@@ -58,7 +56,6 @@ export default function RootLayout({
       <body className="antialiased">
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
         {children}
-        {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
   )

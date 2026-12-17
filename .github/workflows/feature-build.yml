@@ -6,6 +6,7 @@ on:
       - feature/auth-and-messaging
       - feature/complete-employee-profiles
       - telegram-miniapp-rebuild
+      - telegram-miniapp-standalone
     paths:
       - "app/**"
       - "components/**"
