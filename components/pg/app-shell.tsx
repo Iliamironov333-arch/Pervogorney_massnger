@@ -40,23 +40,6 @@ function Screens() {
   const [openStoreOnMenu, setOpenStoreOnMenu] = useState(false)
 
   useEffect(() => {
-    // Preview-only Telegram Mini App: block every same-origin API request until the backend is intentionally connected.
-    const originalFetch = window.fetch.bind(window)
-    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-      const requestUrl = typeof input === 'string'
-        ? input
-        : input instanceof Request
-          ? input.url
-          : input.toString()
-      if (requestUrl.startsWith('/api/')) {
-        return Response.json({ error: 'Сервер пока не подключён. Это предварительный режим Telegram Mini App.' }, { status: 503 })
-      }
-      return originalFetch(input, init)
-    }
-    return () => { window.fetch = originalFetch }
-  }, [])
-
-  useEffect(() => {
     const webApp = window.Telegram?.WebApp
     if (!webApp) return
     webApp.ready()
