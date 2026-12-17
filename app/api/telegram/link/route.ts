@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     const linked = await sql`INSERT INTO messenger.telegram_accounts (telegram_user_id, user_id, username, first_name, last_name, last_authenticated_at) VALUES (${telegramUser.id}, ${data.user.id}::uuid, ${telegramUser.username || null}, ${telegramUser.first_name}, ${telegramUser.last_name || ''}, now()) ON CONFLICT (telegram_user_id) DO UPDATE SET username = EXCLUDED.username, first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, last_authenticated_at = now() WHERE messenger.telegram_accounts.user_id = EXCLUDED.user_id RETURNING user_id::text AS user_id`
     if (!linked.length) return Response.json({ error: 'Не удалось безопасно связать Telegram с аккаунтом' }, { status: 409 })
 
-    const displayName = [telegramUser.first_name, telegramUser.last_name].filter(Boolean).join(' ').slice(0, 80) || 'Сотрудник'
+    const displayName = String(data.user.name || [telegramUser.first_name, telegramUser.last_name].filter(Boolean).join(' ') || 'Сотрудник').trim().slice(0, 80)
     await sql`INSERT INTO messenger.profiles (user_id, display_name, username)
       VALUES (${data.user.id}::text, ${displayName}, ${telegramUser.username || null})
       ON CONFLICT (user_id) DO NOTHING`
