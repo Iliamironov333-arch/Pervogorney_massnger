@@ -4,7 +4,6 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react'
 import { initialChats, initialMessages, ME_ID, people } from '@/lib/pg/data'
-import { authClient } from '@/lib/auth/client'
 import type { Chat, Message, MessageAttachment, MotionMode, TabId, ThemeId } from '@/lib/pg/types'
 
 interface Appearance {
@@ -44,8 +43,7 @@ const nowTime = () => new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', 
 const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase() || 'П'
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const { data: session } = authClient.useSession()
-  const userId = session?.user?.id
+  const userId: string | undefined = undefined
   const [tab, setTab] = useState<TabId>('home')
   const [chats, setChats] = useState<Chat[]>(initialChats)
   const [messages, setMessages] = useState<Record<string, Message[]>>(initialMessages)
