@@ -18,56 +18,10 @@ export function HomeView() {
   const [subview, setSubview] = useState<'home' | 'company' | 'employees'>('home')
 
   useEffect(() => {
-    let alive = true
-    const load = async () => {
-      try {
-        const [tasksResponse, newsResponse, employeesResponse] = await Promise.all([
-          fetch('/api/company-tasks', { cache: 'no-store' }),
-          fetch('/api/company-news', { cache: 'no-store' }),
-          fetch('/api/company-employees', { cache: 'no-store' }),
-        ])
-        const [tasks, news, employees] = await Promise.all([
-          tasksResponse.ok ? tasksResponse.json() : Promise.resolve({ tasks: [], feed: [] }),
-          newsResponse.ok ? newsResponse.json() : Promise.resolve({ news: [], staffNews: [] }),
-          employeesResponse.ok ? employeesResponse.json() : Promise.resolve({ podium: [] }),
-        ])
-        if (!alive) return
-        const taskItems: FeedItem[] = (Array.isArray(tasks.tasks) ? tasks.tasks : []).slice(0, 8).map((item: any) => ({
-          id: String(item.assignment_id || item.id),
-          title: String(item.title || 'Задание компании'),
-          description: String(item.description || ''),
-          kind: 'task',
-          status: String(item.assignment_status || ''),
-          created_at: item.due_at,
-        }))
-        const taskHistory: FeedItem[] = (Array.isArray(tasks.feed) ? tasks.feed : []).slice(0, 12).map((item: any) => ({
-          id: String(item.event_id || item.id),
-          title: String(item.title || 'Обновление задания'),
-          description: String(item.description || ''),
-          kind: 'task',
-          status: String(item.event_status || ''),
-          employee_name: String(item.employee_name || ''),
-          created_at: item.event_at,
-        }))
-        const newsItems: FeedItem[] = (Array.isArray(news.news) ? news.news : []).slice(0, 8).map((item: any) => ({
-          id: String(item.id),
-          title: String(item.title || 'Новость компании'),
-          description: String(item.description || ''),
-          kind: 'news',
-          employee_name: String(item.author_name || ''),
-          created_at: item.published_at || item.created_at,
-        }))
-        setFeed([...taskItems, ...taskHistory, ...newsItems].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))))
-        setLeaders(Array.isArray(employees.podium) ? employees.podium.slice(0, 3) : [])
-      } catch {
-        if (alive) setFeed([])
-      } finally {
-        if (alive) setBusy(false)
-      }
-    }
-    void load()
-    const timer = window.setInterval(() => void load(), 60000)
-    return () => { alive = false; window.clearInterval(timer) }
+    // Telegram Mini App UI preview: the company server is intentionally not connected yet.
+    setFeed([])
+    setLeaders([])
+    setBusy(false)
   }, [])
 
   const duplicatedFeed = useMemo(() => feed.length ? [...feed, ...feed] : [], [feed])
@@ -136,27 +90,12 @@ export function AgentView() {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight
   }, [messages, busy])
 
-  async function sendMessage(override?: string) {
-    const question = (override ?? input).trim()
-    if (!question || busy) return
-    setMessages((previous) => [...previous, { id: crypto.randomUUID(), role: 'user', content: question }])
-    setInput('')
-    setBusy(true)
-    try {
-      const response = await fetch('/api/agent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: question }),
-        cache: 'no-store',
-      })
-      const result = await response.json()
-      if (!response.ok) throw new Error(result.error || 'Не удалось получить ответ')
-      setMessages((previous) => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: String(result.answer || 'Не удалось подготовить ответ.') }])
-    } catch (cause) {
-      setMessages((previous) => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: cause instanceof Error ? cause.message : 'Agent временно недоступен. Попробуйте ещё раз.' }])
-    } finally {
-      setBusy(false)
-    }
+  function sendMessage() {
+    setMessages((previous) => [...previous, {
+      id: crypto.randomUUID(),
+      role: 'assistant',
+      content: 'Сервер Agent пока не подключён. Интерфейс Mini App уже доступен; ответы появятся после подключения серверной части.',
+    }])
   }
 
   const suggestions = ['Расскажи о моём профиле', 'Кто сейчас в тройке лидеров?', 'Какие у меня активные задания?', 'Что нового в компании?']
@@ -171,7 +110,7 @@ export function AgentView() {
             <h1 className="font-display text-2xl font-bold">Agent</h1>
             <p className="text-xs text-muted-foreground">Знает актуальные данные компании и помогает в навигации.</p>
           </div>
-          <span className="flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-primary"><span className="size-1.5 animate-pulse rounded-full bg-primary"/>Готов</span>
+          <span className="flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-primary"><span className="size-1.5 animate-pulse rounded-full bg-primary"/>Сервер не подключён</span>
         </header>
 
         <div ref={scrollRef} className="flex max-h-[54vh] min-h-[300px] flex-col gap-3 overflow-y-auto rounded-[1.5rem] border border-border/70 bg-background/35 p-3">
@@ -187,13 +126,13 @@ export function AgentView() {
         {messages.length === 1 ? <section className="glass rounded-2xl p-3">
           <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><Sparkles className="size-3.5 text-primary"/>Попробуйте спросить</p>
           <div className="flex flex-wrap gap-2">
-            {suggestions.map((suggestion) => <button key={suggestion} type="button" disabled={busy} onClick={() => void sendMessage(suggestion)} className="rounded-full border border-border bg-background/55 px-3 py-2 text-xs font-medium transition hover:border-primary/40 hover:bg-primary/5 disabled:opacity-50">{suggestion}</button>)}
+            {suggestions.map((suggestion) => <button key={suggestion} type="button" disabled onClick={() => sendMessage()} className="rounded-full border border-border bg-background/55 px-3 py-2 text-xs font-medium transition hover:border-primary/40 hover:bg-primary/5 disabled:opacity-50">{suggestion}</button>)}
           </div>
         </section> : null}
 
-        <form onSubmit={(event) => { event.preventDefault(); void sendMessage() }} className="glass-strong glass-sheen flex items-center gap-2 rounded-full p-2 shadow-lg">
-          <input value={input} onChange={(event) => setInput(event.target.value)} maxLength={2000} placeholder="Спросите о компании, кубках или заданиях…" className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground" />
-          <button type="submit" disabled={!input.trim() || busy} aria-label="Отправить вопрос" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition hover:brightness-110 disabled:opacity-40"><Send className="size-4"/></button>
+        <form onSubmit={(event) => { event.preventDefault(); sendMessage() }} className="glass-strong glass-sheen flex items-center gap-2 rounded-full p-2 shadow-lg">
+          <input disabled value={input} onChange={(event) => setInput(event.target.value)} maxLength={2000} placeholder="Спросите о компании, кубках или заданиях…" className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground" />
+          <button type="submit" disabled aria-label="Отправить вопрос" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition hover:brightness-110 disabled:opacity-40"><Send className="size-4"/></button>
         </form>
         <p className="px-2 text-center text-[10px] leading-relaxed text-muted-foreground">Agent отвечает по данным компании и настройкам приватности. Он не меняет профили, кубки или задания.</p>
       </div>
