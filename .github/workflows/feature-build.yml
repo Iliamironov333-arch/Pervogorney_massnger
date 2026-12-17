@@ -7,6 +7,7 @@ on:
       - feature/complete-employee-profiles
       - telegram-miniapp-rebuild
       - telegram-miniapp-standalone
+      - telegram-miniapp-offline-mode
     paths:
       - "app/**"
       - "components/**"
