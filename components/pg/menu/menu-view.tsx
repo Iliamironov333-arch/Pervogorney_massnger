@@ -9,6 +9,7 @@ import { companyLeagues, gamesStores, menuCategories, type MenuCategory } from '
 import { CompanyEventsAdmin, CompanyEventsView } from './company-events-view'
 import { CompanyNewsAdmin, CompanyView } from './company-view'
 import { EmployeesView } from './employees-view'
+import { CompanyStatisticsView } from './company-statistics-view'
 
 export function MenuView({ openStoreOnMount = false, onStoreOpened }: { openStoreOnMount?: boolean; onStoreOpened?: () => void }) {
   const { setTab } = useApp()
@@ -16,9 +17,13 @@ export function MenuView({ openStoreOnMount = false, onStoreOpened }: { openStor
   const [openId, setOpenId] = useState<string | null>(null)
   const open = menuCategories.find((c) => c.id === openId) ?? null
   useEffect(() => {
-    if (!openStoreOnMount) return
-    setOpenId('store')
-    onStoreOpened?.()
+    if (openStoreOnMount) { setOpenId('store'); onStoreOpened?.() }
+    const openCategory = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail
+      if (menuCategories.some((category) => category.id === id)) setOpenId(id)
+    }
+    window.addEventListener('pg:open-menu-category', openCategory)
+    return () => window.removeEventListener('pg:open-menu-category', openCategory)
   }, [openStoreOnMount, onStoreOpened])
 
   const filtered = useMemo(() => {
@@ -137,6 +142,7 @@ function CategoryDetail({ category, onBack }: { category: MenuCategory; onBack: 
       {/* menu-data.ts uses id='percent' for the salary section */}
       {category.id === 'percent' ? <CompanySalaryView /> : null}
       {category.id === 'events' ? <CompanyEventsView /> : null}
+      {category.id === 'stats' ? <CompanyStatisticsView /> : null}
       {category.id === 'admin' ? <><OwnerAdminView /><CompanyNewsAdmin /><CompanyEventsAdmin /><AdminTasksView /></> : null}
 
       {category.restricted && category.id !== 'admin' ? (
@@ -150,7 +156,7 @@ function CategoryDetail({ category, onBack }: { category: MenuCategory; onBack: 
           <Info aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
           <p>{category.note}</p>
         </GlassCard>
-      ) : null}{category.id !== 'company' && category.id !== 'store' && category.id !== 'leagues' && category.id !== 'professions' && category.id !== 'projects' && category.id !== 'admin' && category.id !== 'tasks' && category.id !== 'salary' && category.id !== 'events' && category.id !== 'employees' ? (
+      ) : null}{category.id !== 'company' && category.id !== 'store' && category.id !== 'leagues' && category.id !== 'professions' && category.id !== 'projects' && category.id !== 'admin' && category.id !== 'tasks' && category.id !== 'salary' && category.id !== 'events' && category.id !== 'employees' && category.id !== 'stats' ? (
         <GlassCard as="section" className="overflow-hidden">
           <ul className="divide-y divide-border">
             {category.items.map((item) => (

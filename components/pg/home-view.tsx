@@ -1,201 +1,150 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Bot, Building2, CheckCircle2, ChevronRight, Newspaper, Sparkles, Trophy, Users, ClipboardList, RefreshCw, UserRound, Settings, Send } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowRight, Bot, Building2, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, Gem, Newspaper, Settings, ShieldAlert, Sparkles, UserRound, Users } from 'lucide-react'
 import { useApp } from './app-provider'
-import { CompanyView } from './menu/company-view'
-import { EmployeesView } from './menu/employees-view'
+import { ProfileOverlay } from './profile/profile-view'
 
-type AgentMessage = { id: string; role: 'user' | 'assistant'; content: string }
-type FeedItem = { id: string; title: string; description?: string; kind: 'task' | 'news'; status?: string; employee_name?: string; created_at?: string }
-type Leader = { userId?: string; name?: string; employeeName?: string; cups?: number; score?: number; avatarUrl?: string | null }
+type Task = { assignment_id:string; assignment_status:string; title:string; description:string; due_at:string; is_shared?:boolean; participants?:Array<{user_id:string;name:string}> }
+type News = { id:string; title:string; description:string; published_at?:string; author_name?:string }
+type EventItem = { id:string; title:string; description:string; starts_at:string; all_day?:boolean }
+
+function openMenuSection(setTab:(tab:any)=>void,id:string) {
+  setTab('menu')
+  window.setTimeout(()=>window.dispatchEvent(new CustomEvent('pg:open-menu-category',{detail:id})),100)
+}
+
+function MiniScoreChart({points}:{points:any[]}) {
+  const values=(points||[]).filter(p=>Number.isFinite(Number(p.score)))
+  const coords=values.map((p,i)=>({x:values.length===1?300:16+i/(values.length-1)*568,y:112-Number(p.score)*.92,score:Number(p.score)}))
+  return <div className="mt-3 rounded-2xl bg-background/45 p-3">
+    <div className="flex items-center justify-between"><span className="text-xs font-semibold text-muted-foreground">Динамика за последние 30 дней</span><span className="text-[10px] text-muted-foreground">0–100</span></div>
+    <svg viewBox="0 0 600 132" className="mt-2 h-32 w-full" role="img" aria-label="График оценки Agent за последний месяц">
+      {[20,45,70,95,120].map(y=><line key={y} x1="16" x2="584" y1={y} y2={y} stroke="currentColor" opacity=".10" strokeDasharray="4 5"/>)}
+      <polyline points={coords.map(p=>p.x+','+p.y).join(' ')} fill="none" stroke="var(--primary)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
+      {coords.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r="5" fill="var(--primary)" stroke="var(--background)" strokeWidth="2"><title>{p.score} баллов</title></circle>)}
+      <text x="16" y="130" fill="currentColor" opacity=".55" fontSize="10">30 дней назад</text><text x="584" y="130" textAnchor="end" fill="currentColor" opacity=".55" fontSize="10">Сегодня</text>
+    </svg>
+    {coords.length<=1?<p className="text-center text-[11px] text-muted-foreground">История графика накапливается ежедневно.</p>:null}
+  </div>
+}
 
 export function HomeView() {
-  const { setTab } = useApp()
-  const [feed, setFeed] = useState<FeedItem[]>([])
-  const [leaders, setLeaders] = useState<Leader[]>([])
-  const [busy, setBusy] = useState(true)
-  const [subview, setSubview] = useState<'home' | 'company' | 'employees'>('home')
-  const [poll, setPoll] = useState<any>(null)
-  const [pollCanManage, setPollCanManage] = useState(false)
-  const [pollLoading, setPollLoading] = useState(true)
-  const [pollBusy, setPollBusy] = useState(false)
-  const [pollComposer, setPollComposer] = useState(false)
-  const [pollTitle, setPollTitle] = useState('')
-  const [pollDescription, setPollDescription] = useState('')
-  const [pollOptions, setPollOptions] = useState(['', ''])
-  const [pollError, setPollError] = useState('')
+  const {setTab}=useApp()
+  const [stats,setStats]=useState<any>(null)
+  const [tasks,setTasks]=useState<Task[]>([])
+  const [news,setNews]=useState<News[]>([])
+  const [events,setEvents]=useState<EventItem[]>([])
+  const [loading,setLoading]=useState(true)
+  const [error,setError]=useState('')
+  const [taskFilter,setTaskFilter]=useState<'all'|'shared'|'personal'>('all')
+  const [expandedTask,setExpandedTask]=useState<string|null>(null)
+  const [selectedProfile,setSelectedProfile]=useState<string|null>(null)
 
-  useEffect(() => {
-    let alive = true
-    const load = async () => {
-      try {
-        const [tasksResponse, newsResponse, employeesResponse] = await Promise.all([
-          fetch('/api/company-tasks', { cache: 'no-store' }),
-          fetch('/api/company-news', { cache: 'no-store' }),
-          fetch('/api/company-employees', { cache: 'no-store' }),
-        ])
-        const [tasks, news, employees] = await Promise.all([
-          tasksResponse.ok ? tasksResponse.json() : Promise.resolve({ tasks: [], feed: [] }),
-          newsResponse.ok ? newsResponse.json() : Promise.resolve({ news: [], staffNews: [] }),
-          employeesResponse.ok ? employeesResponse.json() : Promise.resolve({ podium: [] }),
-        ])
-        if (!alive) return
-        const taskItems: FeedItem[] = (Array.isArray(tasks.tasks) ? tasks.tasks : []).slice(0, 8).map((item: any) => ({
-          id: String(item.assignment_id || item.id),
-          title: String(item.title || 'Задание компании'),
-          description: String(item.description || ''),
-          kind: 'task',
-          status: String(item.assignment_status || ''),
-          created_at: item.due_at,
-        }))
-        const taskHistory: FeedItem[] = (Array.isArray(tasks.feed) ? tasks.feed : []).slice(0, 12).map((item: any) => ({
-          id: String(item.event_id || item.id),
-          title: String(item.title || 'Обновление задания'),
-          description: String(item.description || ''),
-          kind: 'task',
-          status: String(item.event_status || ''),
-          employee_name: String(item.employee_name || ''),
-          created_at: item.event_at,
-        }))
-        const newsItems: FeedItem[] = (Array.isArray(news.news) ? news.news : []).slice(0, 8).map((item: any) => ({
-          id: String(item.id),
-          title: String(item.title || 'Новость компании'),
-          description: String(item.description || ''),
-          kind: 'news',
-          employee_name: String(item.author_name || ''),
-          created_at: item.published_at || item.created_at,
-        }))
-        setFeed([...taskItems, ...taskHistory, ...newsItems].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))))
-        setLeaders(Array.isArray(employees.podium) ? employees.podium.slice(0, 3) : [])
-      } catch {
-        if (alive) setFeed([])
-      } finally {
-        if (alive) setBusy(false)
-      }
-    }
-    void load()
-    const timer = window.setInterval(() => void load(), 60000)
-    return () => { alive = false; window.clearInterval(timer) }
-  }, [])
-
-  const duplicatedFeed = useMemo(() => feed.length ? [...feed, ...feed] : [], [feed])
-
-  async function loadPoll() {
+  async function load() {
     try {
-      const response = await fetch('/api/company-polls', { cache: 'no-store' })
-      const data = await response.json()
-      if (response.ok) {
-        setPoll(data.poll || null)
-        setPollCanManage(Boolean(data.canManage))
-      }
-    } catch { /* keep the rest of the home page available */ }
-    finally { setPollLoading(false) }
+      const [statsR,tasksR,newsR,eventsR]=await Promise.all([
+        fetch('/api/company-agent-statistics',{cache:'no-store'}),
+        fetch('/api/company-tasks',{cache:'no-store'}),
+        fetch('/api/company-news',{cache:'no-store'}),
+        fetch('/api/company-events',{cache:'no-store'})
+      ])
+      const [statsD,tasksD,newsD,eventsD]=await Promise.all([statsR.json(),tasksR.json(),newsR.json(),eventsR.json()])
+      if(!statsR.ok)throw new Error(statsD.error||'Не удалось загрузить статистику')
+      setStats(statsD)
+      setTasks(Array.isArray(tasksD.tasks)?tasksD.tasks:[])
+      setNews(Array.isArray(newsD.news)?newsD.news.slice(0,5):[])
+      setEvents(Array.isArray(eventsD.events)?eventsD.events:[])
+      setError('')
+    } catch(e) {setError(e instanceof Error?e.message:'Не удалось загрузить главную')}
+    finally {setLoading(false)}
   }
+  useEffect(()=>{void load();const timer=window.setInterval(()=>void load(),60000);return()=>window.clearInterval(timer)},[])
 
-  useEffect(() => {
-    void loadPoll()
-    const timer = window.setInterval(() => void loadPoll(), 30000)
-    return () => window.clearInterval(timer)
-  }, [])
+  const todayKey=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Yekaterinburg'}).format(new Date())
+  const todaysEvents=events.filter(event=>event.starts_at && new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Yekaterinburg'}).format(new Date(event.starts_at))===todayKey)
+  const newsAndEvents=useMemo(()=>[
+    ...todaysEvents.map(event=>({id:'event-'+event.id,title:event.title,description:event.description,kind:'event' as const,date:event.starts_at})),
+    ...news.map(item=>({id:'news-'+item.id,title:item.title,description:item.description,kind:'news' as const,date:item.published_at||''}))
+  ].sort((a,b)=>String(b.date).localeCompare(String(a.date))),[news,events,todayKey])
+  const visibleTasks=tasks.filter(task=>taskFilter==='all'||(taskFilter==='shared'?task.is_shared===true:task.is_shared!==true))
+  const mine=stats?.mine||{}
+  const criteria=(stats?.criteria||[]) as Criterion[]
+  const taskStatus=(status:string)=>({active:'В работе',submitted:'На проверке',completed:'Выполнено',rejected:'Возвращено',overdue:'Просрочено'} as Record<string,string>)[status]||status
 
-  async function submitPoll(action: 'vote' | 'create', payload: Record<string, unknown>) {
-    setPollBusy(true)
-    setPollError('')
-    try {
-      const response = await fetch('/api/company-polls', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, ...payload }), cache: 'no-store',
-      })
-      const result = await response.json()
-      if (!response.ok) throw new Error(result.error || 'Не удалось выполнить действие')
-      if (action === 'create') {
-        setPollComposer(false); setPollTitle(''); setPollDescription(''); setPollOptions(['', ''])
-      }
-      await loadPoll()
-    } catch (error) {
-      setPollError(error instanceof Error ? error.message : 'Произошла ошибка')
-    } finally { setPollBusy(false) }
-  }
+  return <div className="pg-home-scroll no-scrollbar h-full overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-32">
+    <div className="mx-auto flex max-w-2xl flex-col gap-4">
+      <header className="flex items-center justify-between px-1">
+        <div><p className="text-[10px] font-bold tracking-[.18em] text-primary">КОРПОРАТИВНАЯ ПЛАТФОРМА</p><h1 className="mt-1 font-display text-2xl font-bold tracking-tight">Первогорный</h1></div>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={()=>setTab('profile')} aria-label="Мой профиль" className="flex size-10 items-center justify-center overflow-hidden rounded-2xl border border-border bg-background/60 text-primary shadow-sm">{mine.avatarUrl?<img src={mine.avatarUrl} alt="" className="size-full object-cover"/>:<UserRound className="size-5"/>}</button>
+          <button type="button" onClick={()=>setTab('settings')} aria-label="Настройки" className="flex size-10 items-center justify-center rounded-2xl border border-border bg-background/60 text-primary shadow-sm"><Settings className="size-5"/></button>
+        </div>
+      </header>
 
-  if (subview === 'company') return <div className="h-full overflow-y-auto px-4 pt-5 pb-28"><button onClick={() => setSubview('home')} className="mb-4 text-sm font-semibold text-primary">← На главную</button><CompanyView /></div>
-  if (subview === 'employees') return <div className="h-full overflow-y-auto px-4 pt-5 pb-28"><button onClick={() => setSubview('home')} className="mb-4 text-sm font-semibold text-primary">← На главную</button><EmployeesView /></div>
+      <button type="button" onClick={()=>openMenuSection(setTab,'company')} className="pg-home-company glass-strong glass-sheen w-full rounded-[1.6rem] p-4 text-left transition hover:-translate-y-0.5 active:scale-[.99]">
+        <div className="flex items-center gap-3"><span className="flex size-11 items-center justify-center rounded-2xl bg-primary/15 text-primary"><Building2 className="size-6"/></span><span className="min-w-0 flex-1"><span className="block text-xs font-bold tracking-wider text-primary">КОМПАНИЯ</span><span className="mt-0.5 block font-display text-lg font-bold">Первогорный</span></span><ChevronRight className="size-5 text-muted-foreground"/></div>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Новости, сотрудники, проекты и внутренняя жизнь компании.</p>
+      </button>
 
-  return (
-    <div className="pg-home-scroll no-scrollbar h-full overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-32">
-      <div className="mx-auto flex max-w-2xl flex-col gap-5">
-        <header className="flex items-center justify-between px-1">
-          <div><p className="text-[10px] font-bold tracking-[.18em] text-primary">КОРПОРАТИВНАЯ ПЛАТФОРМА</p><h1 className="mt-1 font-display text-2xl font-bold tracking-tight">Первогорный</h1></div>
-          <div className="flex items-center gap-2"><button type="button" onClick={() => setTab('profile')} className="flex size-10 items-center justify-center rounded-2xl border border-border bg-background/60 text-primary shadow-sm" aria-label="Мой профиль"><UserRound className="size-5"/></button><button type="button" onClick={() => setTab('settings')} className="flex size-10 items-center justify-center rounded-2xl border border-border bg-background/60 text-primary shadow-sm" aria-label="Настройки"><Settings className="size-5"/></button><button type="button" onClick={() => setSubview('company')} className="flex size-10 items-center justify-center rounded-2xl border border-border bg-background/60 text-primary shadow-sm" aria-label="Открыть компанию"><Building2 className="size-5"/></button></div>
-        </header>
+      <section className="glass-strong glass-sheen rounded-[1.6rem] p-4">
+        <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold tracking-[.18em] text-primary">СТАТИСТИКА · ПОСЛЕДНИЙ МЕСЯЦ</p><h2 className="mt-1 font-display text-xl font-bold">Общая динамика</h2><p className="mt-1 text-xs text-muted-foreground">{stats?.chartScope==='company'?'Средняя оценка сотрудников':'Ваша оценка Agent'}</p></div><ChartNoAxesCombined className="size-6 text-primary"/></div>
+        <MiniScoreChart points={stats?.chart||[]}/>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {[['Всего заданий',stats?.totals?.tasks??'—',ClipboardList],['Всего штрафов',stats?.totals?.fines??'—',ShieldAlert],['Всего сообщений',0,Users]].map(([label,value,Icon]:any)=><div key={label} className="rounded-2xl bg-background/50 p-3"><Icon className="size-4 text-primary"/><p className="mt-2 text-xl font-bold tabular-nums">{value}</p><p className="mt-1 text-[10px] leading-tight text-muted-foreground">{label}</p></div>)}
+        </div>
+      </section>
 
-        <button type="button" onClick={() => setSubview('company')} className="pg-home-company glass-strong glass-sheen w-full rounded-[1.6rem] p-4 text-left transition hover:-translate-y-0.5 active:scale-[.99]">
-          <div className="flex items-center gap-3"><span className="flex size-11 items-center justify-center rounded-2xl bg-primary/15 text-primary"><Building2 className="size-6"/></span><span className="min-w-0 flex-1"><span className="block text-xs font-bold tracking-wider text-primary">КОМПАНИЯ</span><span className="mt-0.5 block font-display text-lg font-bold">Первогорный</span></span><ChevronRight className="size-5 text-muted-foreground"/></div>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Новости, сотрудники, проекты и внутренняя жизнь компании — в одном пространстве.</p>
-        </button>
+      <section className="glass-strong rounded-[1.6rem] p-4">
+        <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold tracking-[.18em] text-primary">ОЦЕНКА AGENT</p><h2 className="mt-1 font-display text-xl font-bold">Ваша результативность</h2></div><Sparkles className="size-6 text-primary"/></div>
+        <div className="mt-3 flex items-end justify-between gap-3"><div><p className="text-xs text-muted-foreground">Общая оценка</p><p className="mt-1 font-display text-5xl font-bold tabular-nums">{mine.overall??'—'}<span className="ml-1 text-sm font-semibold text-muted-foreground">{mine.overall==='∞'?'':'/100'}</span></p></div><span className="rounded-xl bg-primary/10 px-3 py-2 text-xs font-bold text-primary">{mine.isOwner?'БЕЗЛИМИТ':mine.overall==='∞'?'БЕЗЛИМИТ':'ШКАЛА 0–100'}</span></div>
+        <div className="mt-3 space-y-2">{criteria.slice(0,3).map(item=><div key={item.id} className="flex items-center justify-between gap-3 text-xs"><span className="text-muted-foreground">{item.title}</span><b className="tabular-nums">{item.score===null?'Ожидает':item.score+'/100'}</b></div>)}</div>
+        <button type="button" onClick={()=>openMenuSection(setTab,'stats')} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-primary-foreground">Подробнее <ArrowRight className="size-4"/></button>
+      </section>
 
-        <section className="min-w-0">
-          <div className="mb-2 flex items-center justify-between px-1"><div><h2 className="font-display text-lg font-bold">Лента компании</h2><p className="text-xs text-muted-foreground">Задания и новости сотрудников</p></div><button type="button" onClick={() => setTab('tasks')} className="text-xs font-semibold text-primary">Все задания <ArrowRight className="ml-1 inline size-3.5"/></button></div>
-          <div className="pg-home-feed-viewport rounded-2xl">
-            {busy ? <div className="glass rounded-2xl p-4 text-sm text-muted-foreground"><RefreshCw className="mr-2 inline size-4 animate-spin"/>Загружаем обновления…</div> : feed.length ? <div className="pg-home-feed-track">
-              {duplicatedFeed.map((item, index) => <button type="button" key={item.id + '-' + index} onClick={() => item.kind === 'task' ? setTab('tasks') : setSubview('company')} className="pg-home-feed-card glass text-left">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{item.kind === 'task' ? <ClipboardList className="size-4.5"/> : <Newspaper className="size-4.5"/>}</span>
-                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.title}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{item.kind === 'task' ? 'Задание сотрудникам' : item.employee_name || 'Новости компании'}</span></span>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground"/>
-              </button>)}
-            </div> : <div className="glass rounded-2xl p-4 text-sm text-muted-foreground">Пока нет новых заданий и новостей.</div>}
-          </div>
-        </section>
+      <section className="pg-home-agent glass-strong glass-sheen rounded-[1.6rem] p-4">
+        <div className="flex items-start gap-3"><span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20"><Bot className="size-6"/></span><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h2 className="font-display text-xl font-bold">Agent</h2><span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">ВАШ ПОМОЩНИК</span></div><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Помогает разобраться в делах компании и объясняет ваши показатели. Оценки строятся по данным сервера.</p></div></div>
+        <button type="button" onClick={()=>setTab('agent')} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-primary-foreground">Открыть Agent <ArrowRight className="size-4"/></button>
+      </section>
 
-        <section className="glass-strong rounded-[1.6rem] p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div><p className="text-[10px] font-bold tracking-[.18em] text-primary">НОВАЯ ВОЗМОЖНОСТЬ</p><h2 className="mt-1 font-display text-xl font-bold">Совет Первогорного</h2><p className="mt-1 text-xs text-muted-foreground">Общие решения — голосом каждого.</p></div>
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Users className="size-5"/></span>
-          </div>
-          {pollLoading ? <p className="mt-4 text-sm text-muted-foreground">Загружаем голосование…</p> : poll ? <div className="mt-4">
-            <h3 className="text-base font-semibold leading-snug">{poll.title}</h3>
-            {poll.description ? <p className="mt-1 text-sm text-muted-foreground">{poll.description}</p> : null}
-            <div className="mt-3 space-y-2">
-              {(Array.isArray(poll.options) ? poll.options : []).map((option: any) => {
-                const total = (Array.isArray(poll.results) ? poll.results : []).reduce((sum: number, item: any) => sum + Number(item.votes || 0), 0)
-                const votes = Number((poll.results || []).find((item: any) => item.option_id === option.id)?.votes || 0)
-                const chosen = poll.my_vote === option.id
-                return <button key={option.id} type="button" disabled={pollBusy} onClick={() => void submitPoll('vote', { pollId: poll.id, optionId: option.id })} className={`relative flex min-h-11 w-full items-center justify-between overflow-hidden rounded-xl border px-3 py-2 text-left text-sm ${chosen ? 'border-primary bg-primary/10' : 'border-border bg-background/45'}`}>
-                  <span className="relative z-10 font-medium">{option.label}</span><span className="relative z-10 ml-3 text-xs tabular-nums text-muted-foreground">{total ? Math.round(votes / total * 100) : 0}% · {votes}</span>
-                  <span className="absolute inset-y-0 left-0 bg-primary/10 transition-all" style={{ width: total ? `${votes / total * 100}%` : '0%' }}/>
-                </button>
-              })}
-            </div>
-            <p className="mt-2 text-[11px] text-muted-foreground">{poll.my_vote ? 'Ваш голос учтён. Можно изменить выбор.' : 'Выберите вариант — голос можно будет изменить.'} · Всего голосов: {(poll.results || []).reduce((sum: number, item: any) => sum + Number(item.votes || 0), 0)}</p>
-          </div> : <div className="mt-4 rounded-xl bg-background/45 p-3"><p className="text-sm text-muted-foreground">Сейчас нет открытого голосования. Когда руководство опубликует вопрос, он появится здесь.</p></div>}
-          {pollError ? <p className="mt-2 text-xs text-destructive">{pollError}</p> : null}
-          {pollCanManage ? <div className="mt-3 border-t border-border/60 pt-3">
-            {!pollComposer ? <button type="button" onClick={() => setPollComposer(true)} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary/10 text-sm font-semibold text-primary"><Sparkles className="size-4"/>Создать голосование</button> : <div className="space-y-2">
-              <input value={pollTitle} onChange={(e) => setPollTitle(e.target.value)} maxLength={180} placeholder="Вопрос для сотрудников" className="h-10 w-full rounded-xl border border-border bg-background/60 px-3 text-sm outline-none focus:border-primary"/>
-              <textarea value={pollDescription} onChange={(e) => setPollDescription(e.target.value)} maxLength={500} placeholder="Короткое пояснение (необязательно)" className="min-h-16 w-full resize-y rounded-xl border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"/>
-              {pollOptions.map((option, index) => <input key={index} value={option} onChange={(e) => setPollOptions((items) => items.map((item, i) => i === index ? e.target.value : item))} maxLength={80} placeholder={`Вариант ${index + 1}`} className="h-10 w-full rounded-xl border border-border bg-background/60 px-3 text-sm outline-none focus:border-primary"/>)}
-              <div className="flex gap-2"><button type="button" disabled={pollOptions.length >= 6} onClick={() => setPollOptions((items) => [...items, ''])} className="flex-1 rounded-xl border border-border py-2 text-xs font-semibold disabled:opacity-40">+ Вариант</button><button type="button" onClick={() => setPollComposer(false)} className="rounded-xl border border-border px-4 py-2 text-xs font-semibold">Отмена</button></div>
-              <button type="button" disabled={pollBusy || !pollTitle.trim() || pollOptions.filter((x) => x.trim()).length < 2} onClick={() => void submitPoll('create', { title: pollTitle, description: pollDescription, options: pollOptions })} className="h-10 w-full rounded-xl bg-primary text-sm font-bold text-primary-foreground disabled:opacity-40">{pollBusy ? 'Публикуем…' : 'Опубликовать вопрос'}</button>
-            </div>}
-          </div> : null}
-        </section>
+      <section className="glass rounded-[1.6rem] p-4">
+        <div className="mb-3 flex items-center justify-between"><div><h2 className="font-display text-lg font-bold">Новости</h2><p className="text-xs text-muted-foreground">Публикации и события календаря на сегодня</p></div><Newspaper className="size-5 text-primary"/></div>
+        <div className="space-y-2">
+          {newsAndEvents.map(item=><button key={item.id} type="button" onClick={()=>openMenuSection(setTab,item.kind==='event'?'events':'company')} className="flex w-full items-start gap-3 rounded-2xl bg-background/45 p-3 text-left transition hover:bg-primary/5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{item.kind==='event'?<CalendarDays className="size-4"/>:<Newspaper className="size-4"/>}</span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{item.title}</span><span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">{item.description|| (item.kind==='event'?'Событие из календаря':'Новость компании')}</span><span className="mt-1 block text-[10px] font-semibold text-primary">{item.kind==='event'?'СЕГОДНЯ · КАЛЕНДАРЬ':'НОВОСТЬ'}</span></span>
+            <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground"/>
+          </button>)}
+          {!newsAndEvents.length?<p className="rounded-xl bg-background/45 p-3 text-sm text-muted-foreground">Пока нет новых публикаций или событий на сегодня.</p>:null}
+        </div>
+      </section>
 
-        <section className="pg-home-agent glass-strong glass-sheen rounded-[1.6rem] p-4">
-          <div className="flex items-start gap-3"><span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20"><Bot className="size-6"/></span><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h2 className="font-display text-xl font-bold">Agent</h2><span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">ПОМОЩНИК</span></div><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Поможет разобраться с информацией компании, заданиями, кубками, лигами и профилями сотрудников.</p></div></div>
-          <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-muted-foreground"><span className="rounded-xl bg-background/45 p-2"><Sparkles className="mr-1 inline size-3.5 text-primary"/>Поиск информации</span><span className="rounded-xl bg-background/45 p-2"><Users className="mr-1 inline size-3.5 text-primary"/>Сведения о сотрудниках</span><span className="rounded-xl bg-background/45 p-2"><Trophy className="mr-1 inline size-3.5 text-primary"/>Кубки и лиги</span><span className="rounded-xl bg-background/45 p-2"><ClipboardList className="mr-1 inline size-3.5 text-primary"/>Помощь с заданиями</span></div>
-          <button type="button" onClick={() => setTab('agent')} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20">Открыть Agent <ArrowRight className="size-4"/></button>
-        </section>
+      <section className="glass-strong rounded-[1.6rem] border border-primary/20 p-4">
+        <div className="flex items-start gap-3"><span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Gem className="size-6"/></span><div className="min-w-0 flex-1"><p className="text-[10px] font-bold tracking-[.18em] text-primary">ПОДПИСКА</p><h2 className="mt-1 font-display text-xl font-bold">Первогорный PRO</h2><p className="mt-1 text-sm text-muted-foreground">Дополнительные возможности, товары и услуги компании.</p></div></div>
+        <div className="mt-3 grid grid-cols-1 gap-2 text-xs text-muted-foreground sm:grid-cols-2">{['Доступ к канцелярии','Пластилин и краски','Услуги Пузырькова','Сезонные скидки и преимущества','Охранник без отдельного разрешения'].map(x=><span key={x} className="flex items-center gap-2 rounded-xl bg-background/45 p-2"><CheckCircle2 className="size-3.5 shrink-0 text-primary"/>{x}</span>)}</div>
+        <button type="button" onClick={()=>openMenuSection(setTab,'store')} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full border border-primary/25 bg-primary/8 text-sm font-bold text-primary">Подробнее о PRO <ArrowRight className="size-4"/></button>
+      </section>
 
-        <section className="glass-strong rounded-[1.6rem] p-4">
-          <div className="mb-3 flex items-center justify-between"><div><h2 className="font-display text-lg font-bold">Активные сотрудники</h2><p className="text-xs text-muted-foreground">Тройка лидеров компании</p></div><Trophy className="size-5 text-primary"/></div>
-          <div className="space-y-1">
-            {leaders.length ? leaders.map((person, index) => <div key={person.userId || index} className="flex items-center gap-3 border-b border-border/60 py-3 last:border-0"><span className="flex size-8 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary">{index + 1}</span><span className="min-w-0 flex-1 truncate text-sm font-semibold">{person.name || person.employeeName || 'Сотрудник'}</span><span className="text-xs tabular-nums text-muted-foreground">{Number(person.cups ?? person.score ?? 0).toLocaleString('ru-RU')} куб.</span></div>) : <p className="py-3 text-sm text-muted-foreground">Рейтинг пока недоступен.</p>}
-          </div>
-          <button type="button" onClick={() => setSubview('employees')} className="mt-3 flex w-full items-center justify-between rounded-xl bg-primary/8 px-3 py-3 text-sm font-semibold text-primary">Перейти в раздел сотрудников <ArrowRight className="size-4"/></button>
-        </section>
-      </div>
+      <section className="glass-strong rounded-[1.6rem] p-4">
+        <div className="mb-3 flex items-center justify-between"><div><h2 className="font-display text-lg font-bold">Ваши задания</h2><p className="text-xs text-muted-foreground">Совместные и индивидуальные назначения</p></div><ClipboardList className="size-5 text-primary"/></div>
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-background/50 p-1">
+          {([['all','Все'],['shared','Совместные'],['personal','Личные']] as const).map(([id,label])=><button key={id} type="button" onClick={()=>setTaskFilter(id)} className={\`rounded-lg px-2 py-2 text-xs font-semibold transition \${taskFilter===id?'bg-primary text-primary-foreground shadow':'text-muted-foreground'}\`}>{label}</button>)}
+        </div>
+        <div className="mt-3 space-y-2">
+          {visibleTasks.slice(0,12).map(task=><article key={task.assignment_id} className="rounded-2xl bg-background/45 p-3">
+            <button type="button" onClick={()=>setExpandedTask(expandedTask===task.assignment_id?null:task.assignment_id)} className="flex w-full items-center gap-2 text-left"><span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><ClipboardList className="size-4"/></span><span className="min-w-0 flex-1"><b className="block truncate text-sm">{task.title}</b><span className="mt-1 block text-[10px] text-muted-foreground">{task.is_shared?'Совместное задание':'Индивидуальное задание'} · {taskStatus(task.assignment_status)}</span></span><ChevronRight className={\`size-4 shrink-0 text-muted-foreground transition-transform \${expandedTask===task.assignment_id?'rotate-90':''}\`}/></button>
+            {expandedTask===task.assignment_id?<div className="mt-3 border-t border-border/60 pt-3"><p className="whitespace-pre-wrap text-sm text-muted-foreground">{task.description}</p><p className="mt-2 text-[11px] text-muted-foreground">Срок: {task.due_at?new Date(task.due_at).toLocaleString('ru-RU'):'не указан'}</p>
+              {task.is_shared&&task.participants?.length?<div className="mt-3"><p className="mb-2 text-xs font-semibold">Участники</p><div className="flex flex-wrap gap-2">{task.participants.map(person=><button key={person.user_id} type="button" onClick={()=>setSelectedProfile(person.user_id)} className="rounded-full border border-border bg-background/70 px-3 py-1.5 text-xs font-semibold">{person.name}</button>)}</div></div>:null}
+            </div>:null}
+          </article>)}
+          {!visibleTasks.length?<p className="rounded-xl bg-background/45 p-3 text-sm text-muted-foreground">{loading?'Загружаем задания…':'Заданий в этой категории пока нет.'}</p>:null}
+        </div>
+        {tasks.length>12?<button type="button" onClick={()=>setTab('tasks')} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-border py-3 text-sm font-semibold">Все задания <ArrowRight className="size-4"/></button>:null}
+      </section>
+      {error?<p className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>:null}
     </div>
-  )
+    {selectedProfile?<ProfileOverlay userId={selectedProfile} onClose={()=>setSelectedProfile(null)}/>:null}
+  </div>
 }
 
 export function AgentView() {
