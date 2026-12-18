@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Activity, CalendarDays, CheckCircle2, ClipboardList, Newspaper, Mountain, RefreshCw, Sparkles } from 'lucide-react'
-import { useApp } from './app-provider'
 
 type AgentMessage = { id: string; role: 'user' | 'assistant'; content: string }
 type FeedItem = { id: string; title: string; description?: string; kind: 'task' | 'news'; status?: string; employee_name?: string; created_at?: string }
