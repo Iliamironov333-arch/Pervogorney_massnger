@@ -19,7 +19,8 @@ function evaluate(row:any) {
   ]
   const weighted = [{score:taskScore,weight:0.4},{score:fineScore,weight:0.3},{score:salaryScore,weight:0.3}].filter(x=>x.score!==null)
   const totalWeight = weighted.reduce((sum,x)=>sum+x.weight,0)
-  const overall = weighted.length >= 2 && totalWeight ? clamp(weighted.reduce((sum,x)=>sum+(x.score as number)*x.weight,0)/totalWeight) : null
+  // Пока нет достаточных данных по двум критериям, показываем нейтральную середину шкалы.
+  const overall = weighted.length >= 2 && totalWeight ? clamp(weighted.reduce((sum,x)=>sum+(x.score as number)*x.weight,0)/totalWeight) : 50
   return { overall, criteria, assigned, completed, fines, currentSalary, previousSalary }
 }
 

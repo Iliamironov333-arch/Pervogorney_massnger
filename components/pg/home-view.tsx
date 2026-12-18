@@ -22,9 +22,10 @@ function MiniScoreChart({points}:{points:any[]}) {
     <div className="flex items-center justify-between"><span className="text-xs font-semibold text-muted-foreground">Динамика за последние 30 дней</span><span className="text-[10px] text-muted-foreground">0–100</span></div>
     <svg viewBox="0 0 600 132" className="mt-2 h-32 w-full" role="img" aria-label="График оценки Agent за последний месяц">
       {[20,45,70,95,120].map(y=><line key={y} x1="16" x2="584" y1={y} y2={y} stroke="currentColor" opacity=".10" strokeDasharray="4 5"/>)}
+      <line x1="16" x2="584" y1="66" y2="66" stroke="var(--primary)" opacity=".28" strokeWidth="1.5" strokeDasharray="5 5"/>
       <polyline points={coords.map(p=>p.x+','+p.y).join(' ')} fill="none" stroke="var(--primary)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
       {coords.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r="5" fill="var(--primary)" stroke="var(--background)" strokeWidth="2"><title>{p.score} баллов</title></circle>)}
-      <text x="16" y="130" fill="currentColor" opacity=".55" fontSize="10">30 дней назад</text><text x="584" y="130" textAnchor="end" fill="currentColor" opacity=".55" fontSize="10">Сегодня</text>
+      {coords.length===0?<><circle cx="300" cy="66" r="6" fill="var(--primary)" stroke="var(--background)" strokeWidth="2"/><text x="300" y="56" textAnchor="middle" fill="currentColor" opacity=".65" fontSize="10">50</text></>:null}
     </svg>
     {coords.length<=1?<p className="text-center text-[11px] text-muted-foreground">История графика накапливается ежедневно.</p>:null}
   </div>
