@@ -69,6 +69,9 @@ function EmployeeProfile({ userId, own = false }: { userId: string; own?: boolea
         .then(async (data) => {
           if (!alive) return
           setProfile(data); setError('')
+          // The main profile must render independently from optional gallery and block-list requests.
+          setLoading(false)
+          firstLoad = false
           const [mediaResponse, blocksResponse] = await Promise.all([
             fetch(`/api/profile/gallery?userId=${encodeURIComponent(userId)}`,{cache:'no-store'}),
             own ? Promise.resolve(null) : fetch('/api/blocked-users',{cache:'no-store'})
