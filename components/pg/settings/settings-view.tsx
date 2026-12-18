@@ -312,7 +312,7 @@ function AccountSettings() {
         <div className="mt-4 flex flex-col gap-3">
           <label className="flex flex-col gap-1.5 text-sm font-medium">Часы работы<textarea value={businessHours} onChange={e=>setBusinessHours(e.target.value)} maxLength={500} rows={3} placeholder={'Пн–Пт: 09:00–18:00\\nСб: 10:00–15:00\\nВс: выходной'} className="rounded-xl border border-border bg-background/60 px-3 py-2" /></label>
           <label className="flex flex-col gap-1.5 text-sm font-medium">Быстрые ответы<textarea value={quickRepliesText} onChange={e=>setQuickRepliesText(e.target.value)} rows={4} placeholder={'!hello | Здравствуйте! Чем могу помочь?\\n!hours | Мы работаем с 09:00 до 18:00.'} className="rounded-xl border border-border bg-background/60 px-3 py-2 font-mono text-xs" /><span className="text-xs text-muted-foreground">Один ответ на строку: команда, затем символ | и текст. До 20 ответов.</span></label>
-        </div> : null}
+        </div>
       </div>
       <ToggleRow label="Публичный профиль" checked={publicProfile} onChange={setPublicProfile} />
       <label className="flex flex-col gap-1.5 text-sm font-medium">Видео профиля
