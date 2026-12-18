@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { CalendarDays, CheckCircle2, Clock3, Gem, ShieldAlert, Sparkles, Trophy, Wallet, X } from 'lucide-react'
-import { authClient } from '@/lib/auth/client'
 import { Avatar, GlassCard, SectionLabel } from '../ui'
 
 type ProfileData = {
