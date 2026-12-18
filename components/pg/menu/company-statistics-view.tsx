@@ -14,7 +14,7 @@ function ScoreLine({ points, company }: { points:any[]; company:boolean }) {
     const y = 112 - Number(p.score)*0.92
     return {x,y,score:Number(p.score),date:p.score_date}
   })
-  const polyline = coords.map(p=>\`\${p.x},\${p.y}\`).join(' ')
+  const polyline = coords.map(p=>`${p.x},${p.y}`).join(' ')
   return <div className="mt-4 rounded-2xl bg-background/45 p-3">
     <div className="mb-2 flex items-center justify-between"><span className="text-xs font-semibold text-muted-foreground">{company?'Средняя оценка сотрудников':'Моя оценка'}</span><span className="text-[10px] text-muted-foreground">30 дней</span></div>
     <svg viewBox="0 0 600 140" role="img" aria-label="График оценки за последние 30 дней" className="h-40 w-full overflow-visible">
@@ -57,8 +57,8 @@ export function CompanyStatisticsView() {
       <div className="flex items-center gap-2"><Activity className="size-5 text-primary"/><h3 className="font-bold">Критерии оценки</h3></div>
       <div className="mt-3 space-y-3">
         {criteria.map((item)=> <article key={item.id} className="rounded-2xl bg-background/45 p-3">
-          <div className="flex items-center justify-between gap-3"><b className="text-sm">{item.title}</b><strong className="shrink-0 text-sm tabular-nums">{item.score===null?'Ожидает':\`\${item.score}/100\`}</strong></div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-foreground/8"><div className="h-full rounded-full bg-primary transition-all" style={{width:item.score===null?'0%':\`\${item.score}%\`}}/></div>
+          <div className="flex items-center justify-between gap-3"><b className="text-sm">{item.title}</b><strong className="shrink-0 text-sm tabular-nums">{item.score===null?'Ожидает':`${item.score}/100`}</strong></div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-foreground/8"><div className="h-full rounded-full bg-primary transition-all" style={{width:item.score===null?'0%':`${item.score}%`}}/></div>
           <p className="mt-2 text-xs text-muted-foreground">{item.detail}</p>
           <p className="mt-1 text-[10px] text-muted-foreground">{item.status}</p>
         </article>)}
