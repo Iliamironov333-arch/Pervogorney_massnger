@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Bot, Building2, CheckCircle2, ChevronRight, Crown, Newspaper, Sparkles, Trophy, Users, ClipboardList, RefreshCw, UserRound, Settings, Send } from 'lucide-react'
+import { ArrowRight, Bot, Building2, CheckCircle2, ChevronRight, Newspaper, Sparkles, Trophy, Users, ClipboardList, RefreshCw, UserRound, Settings, Send } from 'lucide-react'
 import { useApp } from './app-provider'
 import { CompanyView } from './menu/company-view'
 import { EmployeesView } from './menu/employees-view'
@@ -16,6 +16,15 @@ export function HomeView() {
   const [leaders, setLeaders] = useState<Leader[]>([])
   const [busy, setBusy] = useState(true)
   const [subview, setSubview] = useState<'home' | 'company' | 'employees'>('home')
+  const [poll, setPoll] = useState<any>(null)
+  const [pollCanManage, setPollCanManage] = useState(false)
+  const [pollLoading, setPollLoading] = useState(true)
+  const [pollBusy, setPollBusy] = useState(false)
+  const [pollComposer, setPollComposer] = useState(false)
+  const [pollTitle, setPollTitle] = useState('')
+  const [pollDescription, setPollDescription] = useState('')
+  const [pollOptions, setPollOptions] = useState(['', ''])
+  const [pollError, setPollError] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -72,6 +81,39 @@ export function HomeView() {
 
   const duplicatedFeed = useMemo(() => feed.length ? [...feed, ...feed] : [], [feed])
 
+  async function loadPoll() {
+    try {
+      const response = await fetch('/api/company-polls', { cache: 'no-store' })
+      const data = await response.json()
+      if (response.ok) {
+        setPoll(data.poll || null)
+        setPollCanManage(Boolean(data.canManage))
+      }
+    } catch { /* keep the rest of the home page available */ }
+    finally { setPollLoading(false) }
+  }
+
+  useEffect(() => { void loadPoll() }, [])
+
+  async function submitPoll(action: 'vote' | 'create', payload: Record<string, unknown>) {
+    setPollBusy(true)
+    setPollError('')
+    try {
+      const response = await fetch('/api/company-polls', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, ...payload }), cache: 'no-store',
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Не удалось выполнить действие')
+      if (action === 'create') {
+        setPollComposer(false); setPollTitle(''); setPollDescription(''); setPollOptions(['', ''])
+      }
+      await loadPoll()
+    } catch (error) {
+      setPollError(error instanceof Error ? error.message : 'Произошла ошибка')
+    } finally { setPollBusy(false) }
+  }
+
   if (subview === 'company') return <div className="h-full overflow-y-auto px-4 pt-5 pb-28"><button onClick={() => setSubview('home')} className="mb-4 text-sm font-semibold text-primary">← На главную</button><CompanyView /></div>
   if (subview === 'employees') return <div className="h-full overflow-y-auto px-4 pt-5 pb-28"><button onClick={() => setSubview('home')} className="mb-4 text-sm font-semibold text-primary">← На главную</button><EmployeesView /></div>
 
@@ -101,15 +143,43 @@ export function HomeView() {
           </div>
         </section>
 
+        <section className="glass-strong rounded-[1.6rem] p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div><p className="text-[10px] font-bold tracking-[.18em] text-primary">НОВАЯ ВОЗМОЖНОСТЬ</p><h2 className="mt-1 font-display text-xl font-bold">Совет Первогорного</h2><p className="mt-1 text-xs text-muted-foreground">Общие решения — голосом каждого.</p></div>
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Users className="size-5"/></span>
+          </div>
+          {pollLoading ? <p className="mt-4 text-sm text-muted-foreground">Загружаем голосование…</p> : poll ? <div className="mt-4">
+            <h3 className="text-base font-semibold leading-snug">{poll.title}</h3>
+            {poll.description ? <p className="mt-1 text-sm text-muted-foreground">{poll.description}</p> : null}
+            <div className="mt-3 space-y-2">
+              {(Array.isArray(poll.options) ? poll.options : []).map((option: any) => {
+                const total = (Array.isArray(poll.results) ? poll.results : []).reduce((sum: number, item: any) => sum + Number(item.votes || 0), 0)
+                const votes = Number((poll.results || []).find((item: any) => item.option_id === option.id)?.votes || 0)
+                const chosen = poll.my_vote === option.id
+                return <button key={option.id} type="button" disabled={pollBusy} onClick={() => void submitPoll('vote', { pollId: poll.id, optionId: option.id })} className={`relative flex min-h-11 w-full items-center justify-between overflow-hidden rounded-xl border px-3 py-2 text-left text-sm ${chosen ? 'border-primary bg-primary/10' : 'border-border bg-background/45'}`}>
+                  <span className="relative z-10 font-medium">{option.label}</span><span className="relative z-10 ml-3 text-xs tabular-nums text-muted-foreground">{total ? Math.round(votes / total * 100) : 0}% · {votes}</span>
+                  <span className="absolute inset-y-0 left-0 bg-primary/10 transition-all" style={{ width: total ? `${votes / total * 100}%` : '0%' }}/>
+                </button>
+              })}
+            </div>
+            <p className="mt-2 text-[11px] text-muted-foreground">{poll.my_vote ? 'Ваш голос учтён. Можно изменить выбор.' : 'Выберите вариант — голос можно будет изменить.'} · Всего голосов: {(poll.results || []).reduce((sum: number, item: any) => sum + Number(item.votes || 0), 0)}</p>
+          </div> : <div className="mt-4 rounded-xl bg-background/45 p-3"><p className="text-sm text-muted-foreground">Сейчас нет открытого голосования. Когда руководство опубликует вопрос, он появится здесь.</p></div>}
+          {pollError ? <p className="mt-2 text-xs text-destructive">{pollError}</p> : null}
+          {pollCanManage ? <div className="mt-3 border-t border-border/60 pt-3">
+            {!pollComposer ? <button type="button" onClick={() => setPollComposer(true)} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary/10 text-sm font-semibold text-primary"><Sparkles className="size-4"/>Создать голосование</button> : <div className="space-y-2">
+              <input value={pollTitle} onChange={(e) => setPollTitle(e.target.value)} maxLength={180} placeholder="Вопрос для сотрудников" className="h-10 w-full rounded-xl border border-border bg-background/60 px-3 text-sm outline-none focus:border-primary"/>
+              <textarea value={pollDescription} onChange={(e) => setPollDescription(e.target.value)} maxLength={500} placeholder="Короткое пояснение (необязательно)" className="min-h-16 w-full resize-y rounded-xl border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"/>
+              {pollOptions.map((option, index) => <input key={index} value={option} onChange={(e) => setPollOptions((items) => items.map((item, i) => i === index ? e.target.value : item))} maxLength={80} placeholder={`Вариант ${index + 1}`} className="h-10 w-full rounded-xl border border-border bg-background/60 px-3 text-sm outline-none focus:border-primary"/>)}
+              <div className="flex gap-2"><button type="button" disabled={pollOptions.length >= 6} onClick={() => setPollOptions((items) => [...items, ''])} className="flex-1 rounded-xl border border-border py-2 text-xs font-semibold disabled:opacity-40">+ Вариант</button><button type="button" onClick={() => setPollComposer(false)} className="rounded-xl border border-border px-4 py-2 text-xs font-semibold">Отмена</button></div>
+              <button type="button" disabled={pollBusy || !pollTitle.trim() || pollOptions.filter((x) => x.trim()).length < 2} onClick={() => void submitPoll('create', { title: pollTitle, description: pollDescription, options: pollOptions })} className="h-10 w-full rounded-xl bg-primary text-sm font-bold text-primary-foreground disabled:opacity-40">{pollBusy ? 'Публикуем…' : 'Опубликовать вопрос'}</button>
+            </div>}
+          </div> : null}
+        </section>
+
         <section className="pg-home-agent glass-strong glass-sheen rounded-[1.6rem] p-4">
           <div className="flex items-start gap-3"><span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20"><Bot className="size-6"/></span><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h2 className="font-display text-xl font-bold">Agent</h2><span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">ПОМОЩНИК</span></div><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Поможет разобраться с информацией компании, заданиями, кубками, лигами и профилями сотрудников.</p></div></div>
           <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-muted-foreground"><span className="rounded-xl bg-background/45 p-2"><Sparkles className="mr-1 inline size-3.5 text-primary"/>Поиск информации</span><span className="rounded-xl bg-background/45 p-2"><Users className="mr-1 inline size-3.5 text-primary"/>Сведения о сотрудниках</span><span className="rounded-xl bg-background/45 p-2"><Trophy className="mr-1 inline size-3.5 text-primary"/>Кубки и лиги</span><span className="rounded-xl bg-background/45 p-2"><ClipboardList className="mr-1 inline size-3.5 text-primary"/>Помощь с заданиями</span></div>
           <button type="button" onClick={() => setTab('agent')} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20">Открыть Agent <ArrowRight className="size-4"/></button>
-        </section>
-
-        <section className="pg-home-plus rounded-[1.6rem] border border-amber-500/25 p-4">
-          <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold tracking-[.18em] text-amber-600">РАСШИРЕННЫЕ ВОЗМОЖНОСТИ</p><h2 className="mt-1 font-display text-xl font-bold">Первогорный PLUS</h2><p className="mt-1 text-sm text-muted-foreground">Дополнительные функции и преимущества для участников компании.</p></div><Crown className="size-9 shrink-0 text-amber-500"/></div>
-          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('pg:plus-required', { detail: { feature: 'Первогорный PLUS' } }))} className="mt-4 h-11 w-full rounded-full bg-amber-500 px-4 text-sm font-bold text-white shadow-lg shadow-amber-500/20">Купить подписку</button>
         </section>
 
         <section className="glass-strong rounded-[1.6rem] p-4">
