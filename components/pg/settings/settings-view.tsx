@@ -257,7 +257,7 @@ function AccountSettings() {
   async function saveProfile(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setStatus('')
     try {
-      const r = await fetch('/api/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: name, statusText: description, avatarUrl, contactEmail, phone, username, profileVideoUrl, publicProfile, contactWebsite, contactLocation, ...(businessHasPlus ? { businessEnabled, businessHours, businessQuickReplies: quickRepliesText.split('\n').map(line=>line.trim()).filter(Boolean).map(line=>{const separator=line.indexOf('|');return {shortcut:separator>=0?line.slice(0,separator).trim():'',text:separator>=0?line.slice(separator+1).trim():''}}) } : {}) }) })
+      const r = await fetch('/api/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: name, statusText: description, avatarUrl, contactEmail, phone, username, profileVideoUrl, publicProfile, contactWebsite, contactLocation, businessEnabled, businessHours, businessQuickReplies: quickRepliesText.split('\\n').map(line=>line.trim()).filter(Boolean).map(line=>{const separator=line.indexOf('|');return {shortcut:separator>=0?line.slice(0,separator).trim():'',text:separator>=0?line.slice(separator+1).trim():''}}) }) })
       const data = await r.json()
       if (!r.ok) throw new Error(data.error || 'Не удалось сохранить')
       try { await authClient.updateUser({ name: name.trim() }) } catch {}
