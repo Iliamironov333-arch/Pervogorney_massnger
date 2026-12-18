@@ -13,9 +13,9 @@ function evaluate(row:any) {
   const salaryScore = previousSalary > 0 ? clamp(50 + ((currentSalary - previousSalary) / Math.abs(previousSalary)) * 50) : currentSalary > 0 ? 100 : null
   const criteria = [
     { id:'group_activity', title:'Активность в группе', score:null, status:'Ожидает определения правил', detail:'Критерий будет включён после согласования правил активности.' },
-    { id:'tasks', title:'Выполнение заданий', score:taskScore, status:taskScore===null?'Недостаточно данных':'Рассчитано по заданиям за 30 дней', detail:assigned ? \`\${completed} из \${assigned} заданий завершено\` : 'За период не было назначенных заданий.' },
-    { id:'fines', title:'Отсутствие штрафов', score:fineScore, status:'Рассчитано за 30 дней', detail:fines ? \`Новых штрафов за период: \${fines}\` : 'За последние 30 дней штрафов нет.' },
-    { id:'salary', title:'Динамика зарплаты', score:salaryScore, status:salaryScore===null?'Недостаточно данных':'Сравнение с предыдущей неделей', detail:\`Эта неделя: \${currentSalary} п.п.; прошлая: \${previousSalary} п.п.\` },
+    { id:'tasks', title:'Выполнение заданий', score:taskScore, status:taskScore===null?'Недостаточно данных':'Рассчитано по заданиям за 30 дней', detail:assigned ? `${completed} из ${assigned} заданий завершено` : 'За период не было назначенных заданий.' },
+    { id:'fines', title:'Отсутствие штрафов', score:fineScore, status:'Рассчитано за 30 дней', detail:fines ? `Новых штрафов за период: ${fines}` : 'За последние 30 дней штрафов нет.' },
+    { id:'salary', title:'Динамика зарплаты', score:salaryScore, status:salaryScore===null?'Недостаточно данных':'Сравнение с предыдущей неделей', detail:`Эта неделя: ${currentSalary} п.п.; прошлая: ${previousSalary} п.п.` },
   ]
   const weighted = [{score:taskScore,weight:0.4},{score:fineScore,weight:0.3},{score:salaryScore,weight:0.3}].filter(x=>x.score!==null)
   const totalWeight = weighted.reduce((sum,x)=>sum+x.weight,0)
@@ -28,7 +28,7 @@ export async function GET() {
   if (!data?.user) return Response.json({ error:'Необходима авторизация' }, { status:401 })
   try {
     const sql = db()
-    const rows = await sql\`
+    const rows = await sql`
       SELECT u.id::text AS user_id, u.role,
         COALESCE(NULLIF(p.display_name,''),u.name,'Сотрудник') AS name, p.avatar_url,
         COUNT(a.id) FILTER (WHERE a.created_at >= now()-interval '30 days')::int AS assigned,
@@ -41,22 +41,22 @@ export async function GET() {
       LEFT JOIN messenger.company_task_assignments a ON a.user_id=u.id::text
       WHERE COALESCE(u.banned,false)=false
       GROUP BY u.id,p.display_name,p.avatar_url,u.name,u.role ORDER BY name
-    \`
+    `
     const people = rows.map((row:any) => ({ userId:String(row.user_id), name:row.name, avatarUrl:row.avatar_url||null, isOwner:row.role==='owner', ...evaluate(row) }))
     const mine = people.find((person:any)=>person.userId===data.user.id)
     if (!mine) return Response.json({error:'Профиль сотрудника не найден'},{status:404})
     const isOwner = mine.isOwner
     const employees = people.filter((person:any)=>!person.isOwner)
-    await Promise.all(people.filter((p:any)=>!p.isOwner && p.overall!==null).map((p:any)=>sql\`
+    await Promise.all(people.filter((p:any)=>!p.isOwner && p.overall!==null).map((p:any)=>sql`
       INSERT INTO messenger.company_agent_score_daily(user_id,score_date,score,criteria)
-      VALUES(\${p.userId},(now() AT TIME ZONE 'Asia/Yekaterinburg')::date,\${p.overall},\${JSON.stringify(p.criteria)}::jsonb)
+      VALUES(${p.userId},(now() AT TIME ZONE 'Asia/Yekaterinburg')::date,${p.overall},${JSON.stringify(p.criteria)}::jsonb)
       ON CONFLICT(user_id,score_date) DO UPDATE SET score=EXCLUDED.score,criteria=EXCLUDED.criteria,updated_at=now()
-    \`))
+    `))
     const [companyHistory, ownHistory, totalTasksRows, totalFinesRows] = await Promise.all([
-      sql\`SELECT score_date::text,AVG(score)::int AS score FROM messenger.company_agent_score_daily WHERE user_id <> 'company-average' AND score_date >= (now() AT TIME ZONE 'Asia/Yekaterinburg')::date-29 GROUP BY score_date ORDER BY score_date\`,
-      sql\`SELECT score_date::text,score FROM messenger.company_agent_score_daily WHERE user_id=\${data.user.id} AND score_date >= (now() AT TIME ZONE 'Asia/Yekaterinburg')::date-29 ORDER BY score_date\`,
-      sql\`SELECT COUNT(*)::int AS n FROM messenger.company_task_assignments WHERE user_id=\${data.user.id}\`,
-      sql\`SELECT COUNT(*)::int AS n FROM messenger.company_ledger WHERE user_id=\${data.user.id} AND (entry_type='fine' OR note ILIKE '%штраф%')\`
+      sql`SELECT score_date::text,AVG(score)::int AS score FROM messenger.company_agent_score_daily WHERE user_id <> 'company-average' AND score_date >= (now() AT TIME ZONE 'Asia/Yekaterinburg')::date-29 GROUP BY score_date ORDER BY score_date`,
+      sql`SELECT score_date::text,score FROM messenger.company_agent_score_daily WHERE user_id=${data.user.id} AND score_date >= (now() AT TIME ZONE 'Asia/Yekaterinburg')::date-29 ORDER BY score_date`,
+      sql`SELECT COUNT(*)::int AS n FROM messenger.company_task_assignments WHERE user_id=${data.user.id}`,
+      sql`SELECT COUNT(*)::int AS n FROM messenger.company_ledger WHERE user_id=${data.user.id} AND (entry_type='fine' OR note ILIKE '%штраф%')`
     ])
     return Response.json({
       mine:{...mine,overall:isOwner?'∞':mine.overall}, criteria:mine.criteria,
