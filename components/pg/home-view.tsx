@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChartNoAxesCombined, ArrowRight, Bot, Building2, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, Gem, Newspaper, Settings, ShieldAlert, Sparkles, UserRound, Users } from 'lucide-react'
+import { ChartNoAxesCombined, ArrowRight, Bot, Building2, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, Gem, Newspaper, Send, Settings, ShieldAlert, Sparkles, UserRound, Users } from 'lucide-react'
 import { useApp } from './app-provider'
 import { ProfileOverlay } from './profile/profile-view'
 
