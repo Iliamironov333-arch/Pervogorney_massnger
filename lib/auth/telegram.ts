@@ -4,7 +4,7 @@ const encoder = new TextEncoder()
 const MAX_INIT_DATA_AGE_SECONDS = 24 * 60 * 60
 const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
 function toHex(bytes: Uint8Array) { return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('') }
-function toBase64Url(bytes: Uint8Array) { let binary = ''; for (const byte of bytes) binary += String.fromCharCode(byte); return btoa(binary).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_') }
+function toBase64Url(bytes: Uint8Array) { let binary = ''; for (const byte of bytes) binary += String.fromCharCode(byte); return btoa(binary).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_') }
 function fromBase64Url(value: string) { const normalized = value.replace(/-/g, '+').replace(/_/g, '/'); const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4); const binary = atob(padded); return Uint8Array.from(binary, character => character.charCodeAt(0)) }
 async function importHmacKey(raw: Uint8Array | string) { return crypto.subtle.importKey('raw', typeof raw === 'string' ? encoder.encode(raw) : raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']) }
 async function sessionSigningKey(botToken: string) { const rootKey = await importHmacKey(botToken); const derived = await crypto.subtle.sign('HMAC', rootKey, encoder.encode('PervogornyTelegramSession:v1')); return importHmacKey(new Uint8Array(derived)) }
