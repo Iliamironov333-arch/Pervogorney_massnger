@@ -1,13 +1,14 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Bot, Building2, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, Gem, Newspaper, Settings, ShieldAlert, Sparkles, UserRound, Users } from 'lucide-react'
+import { ChartNoAxesCombined, ArrowRight, Bot, Building2, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, Gem, Newspaper, Settings, ShieldAlert, Sparkles, UserRound, Users } from 'lucide-react'
 import { useApp } from './app-provider'
 import { ProfileOverlay } from './profile/profile-view'
 
 type Task = { assignment_id:string; assignment_status:string; title:string; description:string; due_at:string; is_shared?:boolean; participants?:Array<{user_id:string;name:string}> }
 type News = { id:string; title:string; description:string; published_at?:string; author_name?:string }
 type EventItem = { id:string; title:string; description:string; starts_at:string; all_day?:boolean }
+type Criterion = { id:string; title:string; score:number|null; status:string; detail:string }
 
 function openMenuSection(setTab:(tab:any)=>void,id:string) {
   setTab('menu')
