@@ -10,7 +10,7 @@ function evaluate(row:any) {
   const fines = Number(row.fines || 0), currentSalary = Number(row.current_salary || 0), previousSalary = Number(row.previous_salary || 0)
   const taskScore = assigned ? clamp(completed / assigned * 100) : null
   const fineScore = clamp(100 - fines * 20)
-  const salaryScore = previousSalary > 0 ? clamp(currentSalary / previousSalary * 100) : currentSalary > 0 ? 100 : null
+  const salaryScore = previousSalary > 0 ? clamp(50 + ((currentSalary - previousSalary) / Math.abs(previousSalary)) * 50) : currentSalary > 0 ? 100 : null
   const criteria = [
     { id:'group_activity', title:'Активность в группе', score:null, status:'Ожидает определения правил', detail:'Критерий будет включён после согласования правил активности.' },
     { id:'tasks', title:'Выполнение заданий', score:taskScore, status:taskScore===null?'Недостаточно данных':'Рассчитано по заданиям за 30 дней', detail:assigned ? \`\${completed} из \${assigned} заданий завершено\` : 'За период не было назначенных заданий.' },
@@ -19,7 +19,7 @@ function evaluate(row:any) {
   ]
   const weighted = [{score:taskScore,weight:0.4},{score:fineScore,weight:0.3},{score:salaryScore,weight:0.3}].filter(x=>x.score!==null)
   const totalWeight = weighted.reduce((sum,x)=>sum+x.weight,0)
-  const overall = totalWeight ? clamp(weighted.reduce((sum,x)=>sum+(x.score as number)*x.weight,0)/totalWeight) : null
+  const overall = weighted.length >= 2 && totalWeight ? clamp(weighted.reduce((sum,x)=>sum+(x.score as number)*x.weight,0)/totalWeight) : null
   return { overall, criteria, assigned, completed, fines, currentSalary, previousSalary }
 }
 
