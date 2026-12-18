@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Activity, ArrowLeft, ChartNoAxesCombined, CircleHelp, ShieldAlert, Sparkles, Trophy, UserRound } from 'lucide-react'
+import { Activity, ChartNoAxesCombined, Sparkles, Trophy, UserRound } from 'lucide-react'
 import { ProfileOverlay } from '../profile/profile-view'
 
 type Criterion = { id:string; title:string; score:number|null; status:string; detail:string }
