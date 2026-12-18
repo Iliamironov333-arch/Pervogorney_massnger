@@ -1,45 +1,44 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { Activity, CalendarDays, CheckCircle2, ClipboardList, Newspaper, Mountain, RefreshCw, Sparkles } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowRight, Bot, Building2, CheckCircle2, ChevronRight, Crown, Newspaper, Sparkles, Trophy, Users, ClipboardList, RefreshCw, UserRound, Settings, Send } from 'lucide-react'
+import { useApp } from './app-provider'
+import { CompanyView } from './menu/company-view'
+import { EmployeesView } from './menu/employees-view'
 
 type AgentMessage = { id: string; role: 'user' | 'assistant'; content: string }
 type FeedItem = { id: string; title: string; description?: string; kind: 'task' | 'news'; status?: string; employee_name?: string; created_at?: string }
-
-function formatFeedDate(value?: string) {
-  if (!value) return 'Недавно'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return 'Недавно'
-  return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date)
-}
+type Leader = { userId?: string; name?: string; employeeName?: string; cups?: number; score?: number; avatarUrl?: string | null }
 
 export function HomeView() {
+  const { setTab } = useApp()
   const [feed, setFeed] = useState<FeedItem[]>([])
-  const [taskCount, setTaskCount] = useState(0)
-  const [newsCount, setNewsCount] = useState(0)
+  const [leaders, setLeaders] = useState<Leader[]>([])
   const [busy, setBusy] = useState(true)
-  const [filter, setFilter] = useState<'all' | 'task' | 'news'>('all')
+  const [subview, setSubview] = useState<'home' | 'company' | 'employees'>('home')
 
   useEffect(() => {
     let alive = true
     const load = async () => {
       try {
-        const [tasksResponse, newsResponse] = await Promise.all([
+        const [tasksResponse, newsResponse, employeesResponse] = await Promise.all([
           fetch('/api/company-tasks', { cache: 'no-store' }),
           fetch('/api/company-news', { cache: 'no-store' }),
+          fetch('/api/company-employees', { cache: 'no-store' }),
         ])
-        const [tasks, news] = await Promise.all([
+        const [tasks, news, employees] = await Promise.all([
           tasksResponse.ok ? tasksResponse.json() : Promise.resolve({ tasks: [], feed: [] }),
           newsResponse.ok ? newsResponse.json() : Promise.resolve({ news: [], staffNews: [] }),
+          employeesResponse.ok ? employeesResponse.json() : Promise.resolve({ podium: [] }),
         ])
         if (!alive) return
-        const taskItems: FeedItem[] = (Array.isArray(tasks.tasks) ? tasks.tasks : []).slice(0, 12).map((item: any) => ({
+        const taskItems: FeedItem[] = (Array.isArray(tasks.tasks) ? tasks.tasks : []).slice(0, 8).map((item: any) => ({
           id: String(item.assignment_id || item.id),
           title: String(item.title || 'Задание компании'),
           description: String(item.description || ''),
           kind: 'task',
           status: String(item.assignment_status || ''),
-          created_at: item.due_at || item.created_at,
+          created_at: item.due_at,
         }))
         const taskHistory: FeedItem[] = (Array.isArray(tasks.feed) ? tasks.feed : []).slice(0, 12).map((item: any) => ({
           id: String(item.event_id || item.id),
@@ -50,7 +49,7 @@ export function HomeView() {
           employee_name: String(item.employee_name || ''),
           created_at: item.event_at,
         }))
-        const newsItems: FeedItem[] = (Array.isArray(news.news) ? news.news : []).slice(0, 12).map((item: any) => ({
+        const newsItems: FeedItem[] = (Array.isArray(news.news) ? news.news : []).slice(0, 8).map((item: any) => ({
           id: String(item.id),
           title: String(item.title || 'Новость компании'),
           description: String(item.description || ''),
@@ -58,12 +57,10 @@ export function HomeView() {
           employee_name: String(item.author_name || ''),
           created_at: item.published_at || item.created_at,
         }))
-        const merged = [...taskItems, ...taskHistory, ...newsItems].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
-        setFeed(merged.slice(0, 24))
-        setTaskCount((Array.isArray(tasks.tasks) ? tasks.tasks.length : 0) + (Array.isArray(tasks.feed) ? tasks.feed.length : 0))
-        setNewsCount(Array.isArray(news.news) ? news.news.length : 0)
+        setFeed([...taskItems, ...taskHistory, ...newsItems].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))))
+        setLeaders(Array.isArray(employees.podium) ? employees.podium.slice(0, 3) : [])
       } catch {
-        if (alive) { setFeed([]); setTaskCount(0); setNewsCount(0) }
+        if (alive) setFeed([])
       } finally {
         if (alive) setBusy(false)
       }
@@ -73,113 +70,54 @@ export function HomeView() {
     return () => { alive = false; window.clearInterval(timer) }
   }, [])
 
-  const visibleFeed = useMemo(() => filter === 'all' ? feed : feed.filter((item) => item.kind === filter), [feed, filter])
-  const shownFeed = visibleFeed.slice(0, 8)
+  const duplicatedFeed = useMemo(() => feed.length ? [...feed, ...feed] : [], [feed])
+
+  if (subview === 'company') return <div className="h-full overflow-y-auto px-4 pt-5 pb-28"><button onClick={() => setSubview('home')} className="mb-4 text-sm font-semibold text-primary">← На главную</button><CompanyView /></div>
+  if (subview === 'employees') return <div className="h-full overflow-y-auto px-4 pt-5 pb-28"><button onClick={() => setSubview('home')} className="mb-4 text-sm font-semibold text-primary">← На главную</button><EmployeesView /></div>
 
   return (
     <div className="pg-home-scroll no-scrollbar h-full overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-32">
       <div className="mx-auto flex max-w-2xl flex-col gap-5">
         <header className="flex items-center justify-between px-1">
-          <div>
-            <p className="text-[10px] font-bold tracking-[.2em] text-primary">КОРПОРАТИВНАЯ ПЛАТФОРМА</p>
-            <h1 className="mt-1 font-display text-2xl font-bold tracking-tight">Первогорный</h1>
-          </div>
-          <span className="flex size-11 items-center justify-center rounded-2xl border border-primary/15 bg-primary/10 text-primary">
-            <Mountain className="size-6"/>
-          </span>
+          <div><p className="text-[10px] font-bold tracking-[.18em] text-primary">КОРПОРАТИВНАЯ ПЛАТФОРМА</p><h1 className="mt-1 font-display text-2xl font-bold tracking-tight">Первогорный</h1></div>
+          <div className="flex items-center gap-2"><button type="button" onClick={() => setTab('profile')} className="flex size-10 items-center justify-center rounded-2xl border border-border bg-background/60 text-primary shadow-sm" aria-label="Мой профиль"><UserRound className="size-5"/></button><button type="button" onClick={() => setTab('settings')} className="flex size-10 items-center justify-center rounded-2xl border border-border bg-background/60 text-primary shadow-sm" aria-label="Настройки"><Settings className="size-5"/></button><button type="button" onClick={() => setSubview('company')} className="flex size-10 items-center justify-center rounded-2xl border border-border bg-background/60 text-primary shadow-sm" aria-label="Открыть компанию"><Building2 className="size-5"/></button></div>
         </header>
 
-        <section className="pg-home-hero glass-strong glass-sheen relative isolate overflow-hidden rounded-[1.8rem] p-5">
-          <div className="relative z-10 max-w-[82%]">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-background/35 px-2.5 py-1 text-[10px] font-bold tracking-wide text-primary">
-              <Sparkles className="size-3"/> ВНУТРЕННЕЕ ПРОСТРАНСТВО КОМАНДЫ
-            </span>
-            <h2 className="mt-4 font-display text-[1.65rem] font-bold leading-tight tracking-tight">Вместе — к новым вершинам.</h2>
-            <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">Новости, задания и события компании собраны здесь, чтобы важное всегда было под рукой.</p>
-          </div>
-          <div aria-hidden className="pointer-events-none absolute -bottom-2 -right-3 h-36 w-56 opacity-35">
-            <svg viewBox="0 0 240 150" fill="none" className="h-full w-full">
-              <path d="M-5 137 57 61l30 36 42-69 70 109" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
-              <path d="m99 63 30-35 22 34-15-8-8 12-9-10-9 10-11-3Z" fill="currentColor" opacity=".22"/>
-              <path d="M15 145 77 91l34 31 37-45 82 68" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" opacity=".55"/>
-              <path d="M129 28v-17m0 0-5 6m5-6 5 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity=".6"/>
-            </svg>
-          </div>
-          <div className="mt-5 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-            <span className="size-1.5 rounded-full bg-emerald-500"/>
-            Единое пространство Первогорного
-          </div>
-        </section>
-
-        <section className="grid grid-cols-3 gap-2.5" aria-label="Сводка компании">
-          <div className="glass rounded-2xl p-3">
-            <span className="flex size-8 items-center justify-center rounded-xl bg-primary/10 text-primary"><ClipboardList className="size-4"/></span>
-            <p className="mt-3 font-display text-2xl font-bold tabular-nums">{busy ? '—' : taskCount}</p>
-            <p className="mt-0.5 text-[11px] leading-tight text-muted-foreground">Задания</p>
-          </div>
-          <div className="glass rounded-2xl p-3">
-            <span className="flex size-8 items-center justify-center rounded-xl bg-primary/10 text-primary"><Newspaper className="size-4"/></span>
-            <p className="mt-3 font-display text-2xl font-bold tabular-nums">{busy ? '—' : newsCount}</p>
-            <p className="mt-0.5 text-[11px] leading-tight text-muted-foreground">Новости</p>
-          </div>
-          <div className="glass rounded-2xl p-3">
-            <span className="flex size-8 items-center justify-center rounded-xl bg-primary/10 text-primary"><Activity className="size-4"/></span>
-            <p className="mt-3 font-display text-2xl font-bold tabular-nums">{busy ? '—' : feed.length}</p>
-            <p className="mt-0.5 text-[11px] leading-tight text-muted-foreground">События</p>
-          </div>
-        </section>
+        <button type="button" onClick={() => setSubview('company')} className="pg-home-company glass-strong glass-sheen w-full rounded-[1.6rem] p-4 text-left transition hover:-translate-y-0.5 active:scale-[.99]">
+          <div className="flex items-center gap-3"><span className="flex size-11 items-center justify-center rounded-2xl bg-primary/15 text-primary"><Building2 className="size-6"/></span><span className="min-w-0 flex-1"><span className="block text-xs font-bold tracking-wider text-primary">КОМПАНИЯ</span><span className="mt-0.5 block font-display text-lg font-bold">Первогорный</span></span><ChevronRight className="size-5 text-muted-foreground"/></div>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Новости, сотрудники, проекты и внутренняя жизнь компании — в одном пространстве.</p>
+        </button>
 
         <section className="min-w-0">
-          <div className="mb-3 flex items-end justify-between px-1">
-            <div>
-              <p className="text-[10px] font-bold tracking-[.18em] text-primary">ЧТО ПРОИСХОДИТ</p>
-              <h2 className="mt-1 font-display text-xl font-bold">Последние события</h2>
-              <p className="mt-1 text-xs text-muted-foreground">Общая лента компании</p>
-            </div>
-            <span className="mb-1 flex items-center gap-1 text-[10px] text-muted-foreground"><CalendarDays className="size-3.5"/> Обновляется</span>
+          <div className="mb-2 flex items-center justify-between px-1"><div><h2 className="font-display text-lg font-bold">Лента компании</h2><p className="text-xs text-muted-foreground">Задания и новости сотрудников</p></div><button type="button" onClick={() => setTab('tasks')} className="text-xs font-semibold text-primary">Все задания <ArrowRight className="ml-1 inline size-3.5"/></button></div>
+          <div className="pg-home-feed-viewport rounded-2xl">
+            {busy ? <div className="glass rounded-2xl p-4 text-sm text-muted-foreground"><RefreshCw className="mr-2 inline size-4 animate-spin"/>Загружаем обновления…</div> : feed.length ? <div className="pg-home-feed-track">
+              {duplicatedFeed.map((item, index) => <button type="button" key={item.id + '-' + index} onClick={() => item.kind === 'task' ? setTab('tasks') : setSubview('company')} className="pg-home-feed-card glass text-left">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{item.kind === 'task' ? <ClipboardList className="size-4.5"/> : <Newspaper className="size-4.5"/>}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.title}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{item.kind === 'task' ? 'Задание сотрудникам' : item.employee_name || 'Новости компании'}</span></span>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground"/>
+              </button>)}
+            </div> : <div className="glass rounded-2xl p-4 text-sm text-muted-foreground">Пока нет новых заданий и новостей.</div>}
           </div>
+        </section>
 
-          <div className="mb-3 flex gap-2" role="group" aria-label="Фильтр событий">
-            {([['all', 'Все'], ['task', 'Задания'], ['news', 'Новости']] as const).map(([value, label]) => (
-              <button key={value} type="button" onClick={() => setFilter(value)} aria-pressed={filter === value} className={filter === value ? 'rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-sm' : 'rounded-full border border-border bg-background/35 px-4 py-2 text-xs font-semibold text-muted-foreground'}>
-                {label}
-              </button>
-            ))}
-          </div>
+        <section className="pg-home-agent glass-strong glass-sheen rounded-[1.6rem] p-4">
+          <div className="flex items-start gap-3"><span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20"><Bot className="size-6"/></span><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h2 className="font-display text-xl font-bold">Agent</h2><span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">ПОМОЩНИК</span></div><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Поможет разобраться с информацией компании, заданиями, кубками, лигами и профилями сотрудников.</p></div></div>
+          <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-muted-foreground"><span className="rounded-xl bg-background/45 p-2"><Sparkles className="mr-1 inline size-3.5 text-primary"/>Поиск информации</span><span className="rounded-xl bg-background/45 p-2"><Users className="mr-1 inline size-3.5 text-primary"/>Сведения о сотрудниках</span><span className="rounded-xl bg-background/45 p-2"><Trophy className="mr-1 inline size-3.5 text-primary"/>Кубки и лиги</span><span className="rounded-xl bg-background/45 p-2"><ClipboardList className="mr-1 inline size-3.5 text-primary"/>Помощь с заданиями</span></div>
+          <button type="button" onClick={() => setTab('agent')} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20">Открыть Agent <ArrowRight className="size-4"/></button>
+        </section>
 
-          <div className="glass-strong overflow-hidden rounded-[1.5rem]">
-            {busy ? (
-              <div className="flex items-center gap-2 p-5 text-sm text-muted-foreground"><RefreshCw className="size-4 animate-spin"/>Загружаем события…</div>
-            ) : shownFeed.length ? (
-              <div className="divide-y divide-border/60">
-                {shownFeed.map((item, index) => (
-                  <article key={item.kind + '-' + item.id + '-' + index} className="flex gap-3 p-4">
-                    <span className={item.kind === 'task' ? 'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary' : 'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600'}>
-                      {item.kind === 'task' ? <ClipboardList className="size-4.5"/> : <Newspaper className="size-4.5"/>}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-sm font-semibold leading-snug">{item.title}</h3>
-                        <time className="shrink-0 pt-0.5 text-[10px] text-muted-foreground">{formatFeedDate(item.created_at)}</time>
-                      </div>
-                      {item.description ? <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{item.description}</p> : null}
-                      <div className="mt-2 flex items-center gap-2 text-[10px] font-medium text-muted-foreground">
-                        <span className={item.kind === 'task' ? 'text-primary' : 'text-emerald-600'}>{item.kind === 'task' ? 'Задание' : 'Новость'}</span>
-                        {item.employee_name ? <><span>·</span><span className="truncate">{item.employee_name}</span></> : null}
-                        {item.status ? <><span>·</span><span className="truncate">{item.status}</span></> : null}
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className="p-5 text-center">
-                <span className="mx-auto flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary"><CheckCircle2 className="size-5"/></span>
-                <p className="mt-3 text-sm font-semibold">Пока тихо</p>
-                <p className="mt-1 text-xs text-muted-foreground">Когда появятся новости и задания, они отобразятся здесь.</p>
-              </div>
-            )}
+        <section className="pg-home-plus rounded-[1.6rem] border border-amber-500/25 p-4">
+          <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold tracking-[.18em] text-amber-600">РАСШИРЕННЫЕ ВОЗМОЖНОСТИ</p><h2 className="mt-1 font-display text-xl font-bold">Первогорный PLUS</h2><p className="mt-1 text-sm text-muted-foreground">Дополнительные функции и преимущества для участников компании.</p></div><Crown className="size-9 shrink-0 text-amber-500"/></div>
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('pg:plus-required', { detail: { feature: 'Первогорный PLUS' } }))} className="mt-4 h-11 w-full rounded-full bg-amber-500 px-4 text-sm font-bold text-white shadow-lg shadow-amber-500/20">Купить подписку</button>
+        </section>
+
+        <section className="glass-strong rounded-[1.6rem] p-4">
+          <div className="mb-3 flex items-center justify-between"><div><h2 className="font-display text-lg font-bold">Активные сотрудники</h2><p className="text-xs text-muted-foreground">Тройка лидеров компании</p></div><Trophy className="size-5 text-primary"/></div>
+          <div className="space-y-1">
+            {leaders.length ? leaders.map((person, index) => <div key={person.userId || index} className="flex items-center gap-3 border-b border-border/60 py-3 last:border-0"><span className="flex size-8 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary">{index + 1}</span><span className="min-w-0 flex-1 truncate text-sm font-semibold">{person.name || person.employeeName || 'Сотрудник'}</span><span className="text-xs tabular-nums text-muted-foreground">{Number(person.cups ?? person.score ?? 0).toLocaleString('ru-RU')} куб.</span></div>) : <p className="py-3 text-sm text-muted-foreground">Рейтинг пока недоступен.</p>}
           </div>
+          <button type="button" onClick={() => setSubview('employees')} className="mt-3 flex w-full items-center justify-between rounded-xl bg-primary/8 px-3 py-3 text-sm font-semibold text-primary">Перейти в раздел сотрудников <ArrowRight className="size-4"/></button>
         </section>
       </div>
     </div>
