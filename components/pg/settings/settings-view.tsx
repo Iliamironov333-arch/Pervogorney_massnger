@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import {
   ArrowLeft,
@@ -14,7 +14,6 @@ import {
   Monitor,
   Palette,
   Globe,
-  Image as ImageIcon,
   Video,
   Trash2,
   Smartphone,
@@ -22,7 +21,6 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { openPlusGate } from '@/lib/pg/plus-gate'
 import type { MotionMode } from '@/lib/pg/types'
 import { themePresets } from '@/lib/pg/theme-presets'
 import { people } from '@/lib/pg/data'
@@ -227,7 +225,6 @@ function AccountSettings() {
   const [businessEnabled, setBusinessEnabled] = useState(false)
   const [businessHours, setBusinessHours] = useState('')
   const [quickRepliesText, setQuickRepliesText] = useState('')
-  const [businessHasPlus, setBusinessHasPlus] = useState(false)
   const [gallery, setGallery] = useState<Array<{id:string;mediaUrl:string;mediaType:'image'|'video';caption:string}>>([])
   const [galleryBusy, setGalleryBusy] = useState(false)
   const [currentPassword, setCurrentPassword] = useState('')
@@ -255,7 +252,6 @@ function AccountSettings() {
       }
     }).catch(() => undefined)
     fetch('/api/profile/gallery').then(r=>r.ok?r.json():null).then(data=>setGallery(Array.isArray(data?.items)?data.items:[])).catch(()=>undefined)
-    fetch('/api/plus/settings',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>setBusinessHasPlus(data?.hasPlus===true)).catch(()=>setBusinessHasPlus(false))
   }, [session?.user?.id])
 
   async function saveProfile(e: FormEvent<HTMLFormElement>) {
@@ -263,7 +259,7 @@ function AccountSettings() {
     try {
       const r = await fetch('/api/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: name, statusText: description, avatarUrl, contactEmail, phone, username, profileVideoUrl, publicProfile, contactWebsite, contactLocation, ...(businessHasPlus ? { businessEnabled, businessHours, businessQuickReplies: quickRepliesText.split('\n').map(line=>line.trim()).filter(Boolean).map(line=>{const separator=line.indexOf('|');return {shortcut:separator>=0?line.slice(0,separator).trim():'',text:separator>=0?line.slice(separator+1).trim():''}}) } : {}) }) })
       const data = await r.json()
-      if (!r.ok) { if (r.status === 403 && data.code === 'PLUS_REQUIRED') { openPlusGate('Дополнительные возможности профиля'); return } throw new Error(data.error || 'Не удалось сохранить') }
+      if (!r.ok) throw new Error(data.error || 'Не удалось сохранить')
       try { await authClient.updateUser({ name: name.trim() }) } catch {}
       setStatus('Профиль сохранён')
     } catch (e) { setStatus(e instanceof Error ? e.message : 'Ошибка сохранения') }
@@ -311,9 +307,9 @@ function AccountSettings() {
       <div className="rounded-2xl border border-primary/20 bg-primary/[0.04] p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0"><p className="font-semibold">Инструменты бизнеса</p><p className="mt-1 text-xs text-muted-foreground">Часы работы и быстрые ответы для клиентов.</p></div>
-          <input type="checkbox" aria-label="Включить бизнес-профиль" checked={businessEnabled} onChange={e=>{if(e.target.checked&&!businessHasPlus){openPlusGate('Инструменты бизнес-профиля');return}setBusinessEnabled(e.target.checked)}} className="size-5 shrink-0 accent-primary" />
+          <input type="checkbox" aria-label="Включить бизнес-профиль" checked={businessEnabled} onChange={e=>setBusinessEnabled(e.target.checked)} className="size-5 shrink-0 accent-primary" />
         </div>
-        {businessHasPlus ? <div className="mt-4 flex flex-col gap-3">
+        <div className="mt-4 flex flex-col gap-3">
           <label className="flex flex-col gap-1.5 text-sm font-medium">Часы работы<textarea value={businessHours} onChange={e=>setBusinessHours(e.target.value)} maxLength={500} rows={3} placeholder={'Пн–Пт: 09:00–18:00\\nСб: 10:00–15:00\\nВс: выходной'} className="rounded-xl border border-border bg-background/60 px-3 py-2" /></label>
           <label className="flex flex-col gap-1.5 text-sm font-medium">Быстрые ответы<textarea value={quickRepliesText} onChange={e=>setQuickRepliesText(e.target.value)} rows={4} placeholder={'!hello | Здравствуйте! Чем могу помочь?\\n!hours | Мы работаем с 09:00 до 18:00.'} className="rounded-xl border border-border bg-background/60 px-3 py-2 font-mono text-xs" /><span className="text-xs text-muted-foreground">Один ответ на строку: команда, затем символ | и текст. До 20 ответов.</span></label>
         </div> : null}
@@ -449,119 +445,8 @@ function AppearanceSettings() {
           <Slider label="Размытие" value={appearance.wallpaperBlur} max={24} onChange={(v) => setAppearance({ wallpaperBlur: v })} />
         </GlassCard>
       </div>
-      <PlusGlobalWallpaperSettings />
     </>
   )
-}
-
-function PlusGlobalWallpaperSettings() {
-  const [hasPlus, setHasPlus] = useState(false)
-  const [wallpaperUrl, setWallpaperUrl] = useState<string | null>(null)
-  const [incognitoViews, setIncognitoViews] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
-  const fileRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    let alive = true
-    fetch('/api/plus/settings', { cache: 'no-store' })
-      .then(async (response) => {
-        const data = await response.json()
-        if (!response.ok) throw new Error(data.error || 'Не удалось загрузить PLUS-настройки')
-        if (alive) {
-          setHasPlus(data.hasPlus === true)
-          setWallpaperUrl(data.settings?.globalWallpaperUrl || null)
-          setIncognitoViews(data.settings?.incognitoStoryViews === true)
-        }
-      })
-      .catch((error) => { if (alive) setMessage(error instanceof Error ? error.message : 'Ошибка загрузки') })
-      .finally(() => { if (alive) setLoading(false) })
-    return () => { alive = false }
-  }, [])
-
-  async function save(url: string | null) {
-    if (!hasPlus) { openPlusGate('Собственные обои интерфейса'); return }
-    setBusy(true); setMessage('')
-    try {
-      const response = await fetch('/api/plus/settings', {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ globalWallpaperUrl: url }),
-      })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Не удалось сохранить обои')
-      setWallpaperUrl(data.settings?.globalWallpaperUrl || null)
-      setMessage('Обои сохранены')
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Ошибка сохранения')
-    } finally { setBusy(false) }
-  }
-
-  async function setIncognito(next: boolean) {
-    if (!hasPlus) { openPlusGate('Режим инкогнито в историях'); return }
-    setBusy(true); setMessage('')
-    try {
-      const response = await fetch('/api/plus/settings', {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ incognitoStoryViews: next }),
-      })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Не удалось изменить режим инкогнито')
-      setIncognitoViews(data.settings?.incognitoStoryViews === true)
-      setMessage(next ? 'Режим инкогнито включён' : 'Режим инкогнито выключен')
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Ошибка сохранения') }
-    finally { setBusy(false) }
-  }
-
-  async function upload(file?: File) {
-    if (!file) return
-    if (!hasPlus) { openPlusGate('Собственные обои интерфейса'); return }
-    if (!file.type.startsWith('image/')) { setMessage('Выберите изображение'); return }
-    if (file.size > 10 * 1024 * 1024) { setMessage('Размер изображения не должен превышать 10 МБ'); return }
-    setBusy(true); setMessage('')
-    try {
-      const signatureResponse = await fetch('/api/uploads/signature', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ resourceType: 'image', purpose: 'plus-wallpaper' }), cache: 'no-store',
-      })
-      const signature = await signatureResponse.json()
-      if (!signatureResponse.ok) throw new Error(signature.error || 'Не удалось подготовить загрузку')
-      const form = new FormData()
-      form.append('file', file); form.append('backup', 'false')
-      form.append('api_key', signature.apiKey); form.append('timestamp', String(signature.timestamp))
-      form.append('folder', signature.folder); form.append('tags', signature.tags); form.append('signature', signature.signature)
-      const response = await fetch(`https://api.cloudinary.com/v1_1/${signature.cloudName}/image/upload`, { method: 'POST', body: form })
-      const uploaded = await response.json()
-      if (!response.ok || !uploaded.secure_url) throw new Error(uploaded.error?.message || 'Не удалось загрузить изображение')
-      await save(uploaded.secure_url as string)
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Не удалось загрузить обои')
-      setBusy(false)
-    } finally {
-      if (fileRef.current) fileRef.current.value = ''
-    }
-  }
-
-  return <div>
-    <SectionLabel>Глобальные обои</SectionLabel>
-    <GlassCard className="overflow-hidden">
-      {wallpaperUrl ? <div className="aspect-[16/7] w-full bg-cover bg-center" style={{ backgroundImage: `url("${wallpaperUrl}")` }} /> : <div className="flex aspect-[16/7] items-center justify-center bg-gradient-to-br from-primary/15 via-background to-accent/20"><ImageIcon className="size-10 text-primary/60" /></div>}
-      <div className="flex flex-wrap items-center gap-2 p-4">
-        <div className="min-w-0 flex-1"><p className="font-semibold">Обои для интерфейса чатов</p><p className="text-xs text-muted-foreground">Ваш личный фон для переписок</p></div>
-        <button type="button" disabled={loading || busy} onClick={() => {if(!hasPlus){openPlusGate('Собственные обои интерфейса');return}fileRef.current?.click()}} className="rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-40">Выбрать фото</button>
-        {wallpaperUrl ? <button type="button" disabled={busy} onClick={() => void save(null)} className="rounded-full border border-border px-3 py-2.5 text-sm font-semibold disabled:opacity-40">Убрать</button> : null}
-        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(event) => void upload(event.target.files?.[0])} />
-      </div>
-      {loading || busy || message ? <p role="status" className="border-t border-border px-4 py-3 text-xs text-muted-foreground">{loading ? 'Загружаем настройки…' : busy ? 'Сохраняем…' : message}</p> : null}
-    </GlassCard>
-    <div className="mt-4">
-      <SectionLabel>Приватность историй</SectionLabel>
-      <GlassCard className="flex items-center gap-3 p-4">
-        <div className="min-w-0 flex-1"><p className="font-semibold">Режим инкогнито</p><p className="mt-1 text-xs text-muted-foreground">Ваш просмотр историй не будет показываться их авторам. Владелец увидит только общее количество скрытых просмотров.</p></div>
-        <button type="button" role="switch" aria-checked={incognitoViews} disabled={loading || busy} onClick={() => void setIncognito(!incognitoViews)} className={cn('relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-40',incognitoViews?'bg-primary':'bg-foreground/20')}><span className={cn('absolute top-1 size-5 rounded-full bg-white shadow transition',incognitoViews?'left-6':'left-1')} /></button>
-      </GlassCard>
-    </div>
-  </div>
 }
 
 function Slider({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (v: number) => void }) {
