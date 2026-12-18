@@ -1,11 +1,10 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Bot, Building2, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, Gem, Newspaper, Settings, ShieldAlert, Sparkles, UserRound, Users, Wallet } from 'lucide-react'
+import { ArrowRight, Bot, Building2, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, Gem, Newspaper, Settings, ShieldAlert, Sparkles, UserRound, Users } from 'lucide-react'
 import { useApp } from './app-provider'
 import { ProfileOverlay } from './profile/profile-view'
 
-type Criterion = { id:string; title:string; score:number|null; status:string; detail:string }
 type Task = { assignment_id:string; assignment_status:string; title:string; description:string; due_at:string; is_shared?:boolean; participants?:Array<{user_id:string;name:string}> }
 type News = { id:string; title:string; description:string; published_at?:string; author_name?:string }
 type EventItem = { id:string; title:string; description:string; starts_at:string; all_day?:boolean }
@@ -15,7 +14,7 @@ function openMenuSection(setTab:(tab:any)=>void,id:string) {
   window.setTimeout(()=>window.dispatchEvent(new CustomEvent('pg:open-menu-category',{detail:id})),100)
 }
 
-function MiniScoreChart({points,score}:{points:any[];score:any}) {
+function MiniScoreChart({points}:{points:any[]}) {
   const values=(points||[]).filter(p=>Number.isFinite(Number(p.score)))
   const coords=values.map((p,i)=>({x:values.length===1?300:16+i/(values.length-1)*568,y:112-Number(p.score)*.92,score:Number(p.score)}))
   return <div className="mt-3 rounded-2xl bg-background/45 p-3">
@@ -90,7 +89,7 @@ export function HomeView() {
 
       <section className="glass-strong glass-sheen rounded-[1.6rem] p-4">
         <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold tracking-[.18em] text-primary">СТАТИСТИКА · ПОСЛЕДНИЙ МЕСЯЦ</p><h2 className="mt-1 font-display text-xl font-bold">Общая динамика</h2><p className="mt-1 text-xs text-muted-foreground">{stats?.chartScope==='company'?'Средняя оценка сотрудников':'Ваша оценка Agent'}</p></div><ChartNoAxesCombined className="size-6 text-primary"/></div>
-        <MiniScoreChart points={stats?.chart||[]} score={mine.overall}/>
+        <MiniScoreChart points={stats?.chart||[]}/>
         <div className="mt-3 grid grid-cols-3 gap-2">
           {[['Всего заданий',stats?.totals?.tasks??'—',ClipboardList],['Всего штрафов',stats?.totals?.fines??'—',ShieldAlert],['Всего сообщений',0,Users]].map(([label,value,Icon]:any)=><div key={label} className="rounded-2xl bg-background/50 p-3"><Icon className="size-4 text-primary"/><p className="mt-2 text-xl font-bold tabular-nums">{value}</p><p className="mt-1 text-[10px] leading-tight text-muted-foreground">{label}</p></div>)}
         </div>
