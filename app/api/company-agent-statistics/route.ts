@@ -8,20 +8,22 @@ const clamp = (n:number) => Math.max(0, Math.min(100, Math.round(n)))
 function evaluate(row:any) {
   const assigned = Number(row.assigned || 0), completed = Number(row.completed || 0)
   const fines = Number(row.fines || 0), currentSalary = Number(row.current_salary || 0), previousSalary = Number(row.previous_salary || 0)
-  const taskScore = assigned ? clamp(completed / assigned * 100) : null
-  const fineScore = clamp(100 - fines * 20)
-  const salaryScore = previousSalary > 0 ? clamp(50 + ((currentSalary - previousSalary) / Math.abs(previousSalary)) * 50) : currentSalary > 0 ? 100 : null
+  const workdays = Number(row.workdays || 0)
+  const taskScore = assigned > 0 ? clamp(completed / assigned * 100) : null
+  const workdayScore = workdays > 0 && row.workday_score !== null ? clamp(Number(row.workday_score)) : null
+  const fineScore = fines > 0 ? clamp(100 - fines * 20) : null
+  const salaryScore = previousSalary > 0 ? clamp(50 + ((currentSalary - previousSalary) / Math.abs(previousSalary)) * 50) : null
   const criteria = [
-    { id:'group_activity', title:'Активность в группе', score:null, status:'Ожидает определения правил', detail:'Критерий будет включён после согласования правил активности.' },
-    { id:'tasks', title:'Выполнение заданий', score:taskScore, status:taskScore===null?'Недостаточно данных':'Рассчитано по заданиям за 30 дней', detail:assigned ? `${completed} из ${assigned} заданий завершено` : 'За период не было назначенных заданий.' },
-    { id:'fines', title:'Отсутствие штрафов', score:fineScore, status:'Рассчитано за 30 дней', detail:fines ? `Новых штрафов за период: ${fines}` : 'За последние 30 дней штрафов нет.' },
-    { id:'salary', title:'Динамика зарплаты', score:salaryScore, status:salaryScore===null?'Недостаточно данных':'Сравнение с предыдущей неделей', detail:`Эта неделя: ${currentSalary} п.п.; прошлая: ${previousSalary} п.п.` },
+    { id:'group_activity', title:'Активность в группе', score:null, status:'Правила не определены', detail:'Этот критерий пока не влияет на итог: сначала нужно утвердить единые правила групповой активности.' },
+    { id:'work_activity', title:'Рабочая активность', score:workdayScore, status:workdayScore===null?'Нет записей за период':'Рассчитано по рабочим дням за 30 дней', detail:workdays ? `Учтено рабочих дней: ${workdays}. Уровни: низкая — 25, обычная — 60, активная — 85, турбо — 100; пропуск — 0.` : 'За последние 30 дней рабочие дни не зафиксированы.' },
+    { id:'tasks', title:'Выполнение заданий', score:taskScore, status:taskScore===null?'Нет назначенных заданий':'Рассчитано за 30 дней', detail:assigned ? `${completed} из ${assigned} заданий завершено` : 'За период не было назначенных заданий.' },
+    { id:'fines', title:'Отсутствие штрафов', score:fineScore, status:fineScore===null?'Нет подтверждённых записей о штрафах':'Рассчитано по зарегистрированным штрафам', detail:fines ? `Зарегистрировано штрафов: ${fines}` : 'В источнике статистики пока нет записей о штрафах; критерий не влияет на итог.' },
+    { id:'salary', title:'Динамика зарплаты', score:salaryScore, status:salaryScore===null?'Недостаточно данных за две недели':'Сравнение с предыдущей неделей', detail:`Эта неделя: ${currentSalary} п.п.; прошлая: ${previousSalary} п.п.` },
   ]
-  const weighted = [{score:taskScore,weight:0.4},{score:fineScore,weight:0.3},{score:salaryScore,weight:0.3}].filter(x=>x.score!==null)
+  const weighted = [{score:workdayScore,weight:0.30},{score:taskScore,weight:0.35},{score:fineScore,weight:0.20},{score:salaryScore,weight:0.15}].filter(x=>x.score!==null)
   const totalWeight = weighted.reduce((sum,x)=>sum+x.weight,0)
-  // Пока нет достаточных данных по двум критериям, показываем нейтральную середину шкалы.
-  const overall = weighted.length >= 2 && totalWeight ? clamp(weighted.reduce((sum,x)=>sum+(x.score as number)*x.weight,0)/totalWeight) : 50
-  return { overall, criteria, assigned, completed, fines, currentSalary, previousSalary }
+  const overall = weighted.length >= 2 && totalWeight ? clamp(weighted.reduce((sum,x)=>sum+(x.score as number)*x.weight,0)/totalWeight) : null
+  return { overall, criteria, assigned, completed, fines, currentSalary, previousSalary, workdays }
 }
 
 export async function GET() {
@@ -36,7 +38,9 @@ export async function GET() {
         COUNT(a.id) FILTER (WHERE a.created_at >= now()-interval '30 days' AND a.status='completed')::int AS completed,
         (SELECT COUNT(*)::int FROM messenger.company_ledger l WHERE l.user_id=u.id::text AND (l.entry_type='fine' OR l.note ILIKE '%штраф%') AND l.created_at >= now()-interval '30 days') AS fines,
         (SELECT COALESCE(SUM(l.percent_delta),0)::int FROM messenger.company_ledger l WHERE l.user_id=u.id::text AND l.created_at >= (date_trunc('week',now() AT TIME ZONE 'Asia/Yekaterinburg')) AT TIME ZONE 'Asia/Yekaterinburg') AS current_salary,
-        (SELECT COALESCE(SUM(l.percent_delta),0)::int FROM messenger.company_ledger l WHERE l.user_id=u.id::text AND l.created_at >= (date_trunc('week',now() AT TIME ZONE 'Asia/Yekaterinburg')-interval '1 week') AT TIME ZONE 'Asia/Yekaterinburg' AND l.created_at < (date_trunc('week',now() AT TIME ZONE 'Asia/Yekaterinburg')) AT TIME ZONE 'Asia/Yekaterinburg') AS previous_salary
+        (SELECT COALESCE(SUM(l.percent_delta),0)::int FROM messenger.company_ledger l WHERE l.user_id=u.id::text AND l.created_at >= (date_trunc('week',now() AT TIME ZONE 'Asia/Yekaterinburg')-interval '1 week') AT TIME ZONE 'Asia/Yekaterinburg' AND l.created_at < (date_trunc('week',now() AT TIME ZONE 'Asia/Yekaterinburg')) AT TIME ZONE 'Asia/Yekaterinburg') AS previous_salary,
+        (SELECT COUNT(*)::int FROM messenger.company_workdays w WHERE w.user_id=u.id::text AND w.work_date >= (now() AT TIME ZONE 'Asia/Yekaterinburg')::date-29 AND w.status <> 'leave') AS workdays,
+        (SELECT AVG(CASE WHEN w.status='missed' THEN 0 WHEN w.activity_level='bad' THEN 25 WHEN w.activity_level='average' THEN 60 WHEN w.activity_level='active' THEN 85 WHEN w.activity_level='turbo' THEN 100 ELSE NULL END) FROM messenger.company_workdays w WHERE w.user_id=u.id::text AND w.work_date >= (now() AT TIME ZONE 'Asia/Yekaterinburg')::date-29 AND w.status <> 'leave') AS workday_score
       FROM neon_auth."user" u
       LEFT JOIN messenger.profiles p ON p.user_id=u.id::text
       LEFT JOIN messenger.company_task_assignments a ON a.user_id=u.id::text
