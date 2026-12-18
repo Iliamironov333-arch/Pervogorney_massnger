@@ -91,14 +91,14 @@ export function HomeView() {
         <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold tracking-[.18em] text-primary">СТАТИСТИКА · ПОСЛЕДНИЙ МЕСЯЦ</p><h2 className="mt-1 font-display text-xl font-bold">Общая динамика</h2><p className="mt-1 text-xs text-muted-foreground">{stats?.chartScope==='company'?'Средняя оценка сотрудников':'Ваша оценка Agent'}</p></div><ChartNoAxesCombined className="size-6 text-primary"/></div>
         <MiniScoreChart points={stats?.chart||[]}/>
         <div className="mt-3 grid grid-cols-3 gap-2">
-          {[['Всего заданий',stats?.totals?.tasks??'—',ClipboardList],['Всего штрафов',stats?.totals?.fines??'—',ShieldAlert],['Всего сообщений',0,Users]].map(([label,value,Icon]:any)=><div key={label} className="rounded-2xl bg-background/50 p-3"><Icon className="size-4 text-primary"/><p className="mt-2 text-xl font-bold tabular-nums">{value}</p><p className="mt-1 text-[10px] leading-tight text-muted-foreground">{label}</p></div>)}
+          {[['Всего заданий',stats?.totals?.tasks??'—',ClipboardList],['Всего штрафов',stats?.totals?.fines??'—',ShieldAlert],['Всего сообщений',stats?.totals?.messages??0,Users]].map(([label,value,Icon]:any)=><div key={label} className="rounded-2xl bg-background/50 p-3"><Icon className="size-4 text-primary"/><p className="mt-2 text-xl font-bold tabular-nums">{value}</p><p className="mt-1 text-[10px] leading-tight text-muted-foreground">{label}</p></div>)}
         </div>
       </section>
 
       <section className="glass-strong rounded-[1.6rem] p-4">
         <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold tracking-[.18em] text-primary">ОЦЕНКА AGENT</p><h2 className="mt-1 font-display text-xl font-bold">Ваша результативность</h2></div><Sparkles className="size-6 text-primary"/></div>
         <div className="mt-3 flex items-end justify-between gap-3"><div><p className="text-xs text-muted-foreground">Общая оценка</p><p className="mt-1 font-display text-5xl font-bold tabular-nums">{mine.overall??'—'}<span className="ml-1 text-sm font-semibold text-muted-foreground">{mine.overall==='∞'?'':'/100'}</span></p></div><span className="rounded-xl bg-primary/10 px-3 py-2 text-xs font-bold text-primary">{mine.isOwner?'БЕЗЛИМИТ':mine.overall==='∞'?'БЕЗЛИМИТ':'ШКАЛА 0–100'}</span></div>
-        <div className="mt-3 space-y-2">{criteria.slice(0,3).map(item=><div key={item.id} className="flex items-center justify-between gap-3 text-xs"><span className="text-muted-foreground">{item.title}</span><b className="tabular-nums">{item.score===null?'Ожидает':item.score+'/100'}</b></div>)}</div>
+        <div className="mt-3 space-y-2">{criteria.map(item=><div key={item.id} className="flex items-center justify-between gap-3 text-xs"><span className="text-muted-foreground">{item.title}</span><b className="tabular-nums">{item.score===null?'Ожидает':item.score+'/100'}</b></div>)}</div>
         <button type="button" onClick={()=>openMenuSection(setTab,'stats')} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-primary-foreground">Подробнее <ArrowRight className="size-4"/></button>
       </section>
 
