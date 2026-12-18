@@ -60,8 +60,8 @@ export function HomeView() {
         }))
         const merged = [...taskItems, ...taskHistory, ...newsItems].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
         setFeed(merged.slice(0, 24))
-        setTaskCount(taskItems.length + taskHistory.length)
-        setNewsCount(newsItems.length)
+        setTaskCount((Array.isArray(tasks.tasks) ? tasks.tasks.length : 0) + (Array.isArray(tasks.feed) ? tasks.feed.length : 0))
+        setNewsCount(Array.isArray(news.news) ? news.news.length : 0)
       } catch {
         if (alive) { setFeed([]); setTaskCount(0); setNewsCount(0) }
       } finally {
