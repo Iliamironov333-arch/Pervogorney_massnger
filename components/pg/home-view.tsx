@@ -1,18 +1,19 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Bot, Building2, CheckCircle2, ChevronRight, Newspaper, Sparkles, Trophy, Users, ClipboardList, RefreshCw, UserRound, Settings, Send } from 'lucide-react'
+import { ArrowRight, Bot, Building2, CheckCircle2, ChevronRight, Newspaper, Sparkles, Trophy, Users, ClipboardList, RefreshCw, UserRound, Settings, Send, CalendarDays, Cake } from 'lucide-react'
 import { useApp } from './app-provider'
 import { CompanyView } from './menu/company-view'
 import { EmployeesView } from './menu/employees-view'
 
 type AgentMessage = { id: string; role: 'user' | 'assistant'; content: string }
-type FeedItem = { id: string; title: string; description?: string; kind: 'task' | 'news'; status?: string; employee_name?: string; created_at?: string }
+type FeedItem = { id: string; title: string; description?: string; kind: 'event' | 'birthday' | 'news'; status?: string; employee_name?: string; created_at?: string }
 type Leader = { userId?: string; name?: string; employeeName?: string; cups?: number; score?: number; avatarUrl?: string | null }
 
 export function HomeView() {
   const { setTab } = useApp()
   const [feed, setFeed] = useState<FeedItem[]>([])
+  const [newsItems, setNewsItems] = useState<FeedItem[]>([])
   const [leaders, setLeaders] = useState<Leader[]>([])
   const [busy, setBusy] = useState(true)
   const [subview, setSubview] = useState<'home' | 'company' | 'employees'>('home')
@@ -30,43 +31,36 @@ export function HomeView() {
     let alive = true
     const load = async () => {
       try {
-        const [tasksResponse, newsResponse, employeesResponse] = await Promise.all([
-          fetch('/api/company-tasks', { cache: 'no-store' }),
+        const [eventsResponse, newsResponse, employeesResponse] = await Promise.all([
+          fetch('/api/company-events', { cache: 'no-store' }),
           fetch('/api/company-news', { cache: 'no-store' }),
           fetch('/api/company-employees', { cache: 'no-store' }),
         ])
-        const [tasks, news, employees] = await Promise.all([
-          tasksResponse.ok ? tasksResponse.json() : Promise.resolve({ tasks: [], feed: [] }),
+        const [events, news, employees] = await Promise.all([
+          eventsResponse.ok ? eventsResponse.json() : Promise.resolve({ events: [], birthdays: [] }),
           newsResponse.ok ? newsResponse.json() : Promise.resolve({ news: [], staffNews: [] }),
           employeesResponse.ok ? employeesResponse.json() : Promise.resolve({ podium: [] }),
         ])
         if (!alive) return
-        const taskItems: FeedItem[] = (Array.isArray(tasks.tasks) ? tasks.tasks : []).slice(0, 8).map((item: any) => ({
-          id: String(item.assignment_id || item.id),
-          title: String(item.title || 'Задание компании'),
-          description: String(item.description || ''),
-          kind: 'task',
-          status: String(item.assignment_status || ''),
-          created_at: item.due_at,
+        const eventItems: FeedItem[] = (Array.isArray(events.events) ? events.events : []).map((item: any) => ({
+          id: String(item.id), title: String(item.title || 'Событие компании'),
+          description: String(item.description || ''), kind: 'event',
+          created_at: item.starts_at,
         }))
-        const taskHistory: FeedItem[] = (Array.isArray(tasks.feed) ? tasks.feed : []).slice(0, 12).map((item: any) => ({
-          id: String(item.event_id || item.id),
-          title: String(item.title || 'Обновление задания'),
-          description: String(item.description || ''),
-          kind: 'task',
-          status: String(item.event_status || ''),
-          employee_name: String(item.employee_name || ''),
-          created_at: item.event_at,
+        const birthdayItems: FeedItem[] = (Array.isArray(events.birthdays) ? events.birthdays : []).map((item: any) => {
+          const now = new Date()
+          const parts = String(item.birth_date || '').slice(0, 10).split('-').map(Number)
+          const next = new Date(now.getFullYear(), (parts[1] || 1) - 1, parts[2] || 1)
+          if (next < new Date(now.getFullYear(), now.getMonth(), now.getDate())) next.setFullYear(next.getFullYear() + 1)
+          return { id: String(item.id), title: String(item.name || 'День рождения'), description: String(item.description || ''), kind: 'birthday' as const, employee_name: 'День рождения', created_at: next.toISOString() }
+        })
+        const newsList: FeedItem[] = (Array.isArray(news.news) ? news.news : []).slice(0, 8).map((item: any) => ({
+          id: String(item.id), title: String(item.title || 'Новость компании'),
+          description: String(item.description || ''), kind: 'news',
+          employee_name: String(item.author_name || ''), created_at: item.published_at || item.created_at,
         }))
-        const newsItems: FeedItem[] = (Array.isArray(news.news) ? news.news : []).slice(0, 8).map((item: any) => ({
-          id: String(item.id),
-          title: String(item.title || 'Новость компании'),
-          description: String(item.description || ''),
-          kind: 'news',
-          employee_name: String(item.author_name || ''),
-          created_at: item.published_at || item.created_at,
-        }))
-        setFeed([...taskItems, ...taskHistory, ...newsItems].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))))
+        setFeed([...eventItems, ...birthdayItems].sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || ''))).slice(0, 12))
+        setNewsItems(newsList)
         setLeaders(Array.isArray(employees.podium) ? employees.podium.slice(0, 3) : [])
       } catch {
         if (alive) setFeed([])
@@ -131,15 +125,15 @@ export function HomeView() {
         </button>
 
         <section className="min-w-0">
-          <div className="mb-2 flex items-center justify-between px-1"><div><h2 className="font-display text-lg font-bold">Лента компании</h2><p className="text-xs text-muted-foreground">Задания и новости сотрудников</p></div><button type="button" onClick={() => setTab('tasks')} className="text-xs font-semibold text-primary">Все задания <ArrowRight className="ml-1 inline size-3.5"/></button></div>
+          <div className="mb-2 flex items-center justify-between px-1"><div><h2 className="font-display text-lg font-bold">Пульс Первогорного</h2><p className="text-xs text-muted-foreground">Ближайшие события и дни рождения</p></div></div>
           <div className="pg-home-feed-viewport rounded-2xl">
             {busy ? <div className="glass rounded-2xl p-4 text-sm text-muted-foreground"><RefreshCw className="mr-2 inline size-4 animate-spin"/>Загружаем обновления…</div> : feed.length ? <div className="pg-home-feed-track">
-              {duplicatedFeed.map((item, index) => <button type="button" key={item.id + '-' + index} onClick={() => item.kind === 'task' ? setTab('tasks') : setSubview('company')} className="pg-home-feed-card glass text-left">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{item.kind === 'task' ? <ClipboardList className="size-4.5"/> : <Newspaper className="size-4.5"/>}</span>
-                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.title}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{item.kind === 'task' ? 'Задание сотрудникам' : item.employee_name || 'Новости компании'}</span></span>
+              {duplicatedFeed.map((item, index) => <button type="button" key={item.id + '-' + index} onClick={() => setSubview('company')} className="pg-home-feed-card glass text-left">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{item.kind === 'birthday' ? <Cake className="size-4.5"/> : <CalendarDays className="size-4.5"/>}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.title}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{item.kind === 'birthday' ? 'День рождения' : 'Мероприятие компании'}</span></span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground"/>
               </button>)}
-            </div> : <div className="glass rounded-2xl p-4 text-sm text-muted-foreground">Пока нет новых заданий и новостей.</div>}
+            </div> : <div className="glass rounded-2xl p-4 text-sm text-muted-foreground">Пока нет ближайших событий и дней рождения.</div>}
           </div>
         </section>
 
@@ -174,12 +168,6 @@ export function HomeView() {
               <button type="button" disabled={pollBusy || !pollTitle.trim() || pollOptions.filter((x) => x.trim()).length < 2} onClick={() => void submitPoll('create', { title: pollTitle, description: pollDescription, options: pollOptions })} className="h-10 w-full rounded-xl bg-primary text-sm font-bold text-primary-foreground disabled:opacity-40">{pollBusy ? 'Публикуем…' : 'Опубликовать вопрос'}</button>
             </div>}
           </div> : null}
-        </section>
-
-        <section className="pg-home-agent glass-strong glass-sheen rounded-[1.6rem] p-4">
-          <div className="flex items-start gap-3"><span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20"><Bot className="size-6"/></span><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h2 className="font-display text-xl font-bold">Agent</h2><span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">ПОМОЩНИК</span></div><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Поможет разобраться с информацией компании, заданиями, кубками, лигами и профилями сотрудников.</p></div></div>
-          <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-muted-foreground"><span className="rounded-xl bg-background/45 p-2"><Sparkles className="mr-1 inline size-3.5 text-primary"/>Поиск информации</span><span className="rounded-xl bg-background/45 p-2"><Users className="mr-1 inline size-3.5 text-primary"/>Сведения о сотрудниках</span><span className="rounded-xl bg-background/45 p-2"><Trophy className="mr-1 inline size-3.5 text-primary"/>Кубки и лиги</span><span className="rounded-xl bg-background/45 p-2"><ClipboardList className="mr-1 inline size-3.5 text-primary"/>Помощь с заданиями</span></div>
-          <button type="button" onClick={() => setTab('agent')} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20">Открыть Agent <ArrowRight className="size-4"/></button>
         </section>
 
         <section className="glass-strong rounded-[1.6rem] p-4">
@@ -266,6 +254,17 @@ export function AgentView() {
           <button type="submit" disabled={!input.trim() || busy} aria-label="Отправить вопрос" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition hover:brightness-110 disabled:opacity-40"><Send className="size-4"/></button>
         </form>
         <p className="px-2 text-center text-[10px] leading-relaxed text-muted-foreground">Agent отвечает по данным компании и настройкам приватности. Он не меняет профили, кубки или задания.</p>
+        <section className="glass rounded-[1.6rem] p-4">
+          <div className="mb-3 flex items-center justify-between"><div><h2 className="font-display text-lg font-bold">Новости компании</h2><p className="text-xs text-muted-foreground">Объявления и публикации</p></div><Newspaper className="size-5 text-primary"/></div>
+          {newsItems.length ? <div className="space-y-2">{newsItems.slice(0,4).map((item) => <button key={item.id} type="button" onClick={() => setSubview('company')} className="flex w-full items-start gap-3 rounded-xl bg-background/45 p-3 text-left transition hover:bg-primary/5"><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{item.title}</span><span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">{item.description || 'Открыть публикацию в разделе компании'}</span></span><ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground"/></button>)}</div> : <p className="text-sm text-muted-foreground">Пока нет опубликованных новостей.</p>}
+        </section>
+
+        <section className="pg-home-agent glass-strong glass-sheen rounded-[1.6rem] p-4">
+          <div className="flex items-start gap-3"><span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20"><Bot className="size-6"/></span><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h2 className="font-display text-xl font-bold">Agent</h2><span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">ПОМОЩНИК</span></div><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Поможет разобраться с информацией компании, заданиями, кубками, лигами и профилями сотрудников.</p></div></div>
+          <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-muted-foreground"><span className="rounded-xl bg-background/45 p-2"><Sparkles className="mr-1 inline size-3.5 text-primary"/>Поиск информации</span><span className="rounded-xl bg-background/45 p-2"><Users className="mr-1 inline size-3.5 text-primary"/>Сведения о сотрудниках</span><span className="rounded-xl bg-background/45 p-2"><Trophy className="mr-1 inline size-3.5 text-primary"/>Кубки и лиги</span><span className="rounded-xl bg-background/45 p-2"><ClipboardList className="mr-1 inline size-3.5 text-primary"/>Помощь с заданиями</span></div>
+          <button type="button" onClick={() => setTab('agent')} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20">Открыть Agent <ArrowRight className="size-4"/></button>
+        </section>
+
       </div>
     </div>
   )
