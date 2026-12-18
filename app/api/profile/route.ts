@@ -20,7 +20,6 @@ export async function GET() {
   try {
     const sql = database()
     const fallbackName = user.name?.trim() || user.email?.split('@')[0] || 'Новый пользователь'
-    const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
     const rows = await sql`
       INSERT INTO messenger.profiles (user_id, display_name)
       VALUES (${user.id}, ${fallbackName})
@@ -28,7 +27,7 @@ export async function GET() {
         display_name = CASE WHEN messenger.profiles.display_name = '' THEN EXCLUDED.display_name ELSE messenger.profiles.display_name END
       RETURNING user_id, display_name, username, avatar_url, contact_email, phone, status_text, privacy_settings, profile_video_url, public_profile, contact_website, contact_location, business_enabled, business_hours, business_quick_replies, updated_at
     `
-    return Response.json({ profile: { ...rows[0], business_enabled: plus.length > 0 && rows[0].business_enabled === true, business_quick_replies: plus.length > 0 ? rows[0].business_quick_replies : [] } })
+    return Response.json({ profile: rows[0] })
   } catch (error) {
     console.error('GET /api/profile failed', error)
     return Response.json({ error: 'Не удалось загрузить профиль' }, { status: 500 })
@@ -70,24 +69,12 @@ export async function PATCH(request: Request) {
     if (displayName === undefined && statusText === undefined && avatarUrl === undefined && contactEmail === undefined && phone === undefined && username === undefined && profileVideoUrl === undefined && publicProfile === undefined && contactWebsite === undefined && contactLocation === undefined && !hasBusinessFields && incoming === undefined) return Response.json({ error: 'Нет изменений для сохранения' }, { status: 400 })
     const sql = database()
     const current = await sql`SELECT display_name, status_text, avatar_url, contact_email, phone, username, profile_video_url, public_profile, contact_website, contact_location, privacy_settings, business_enabled, business_hours, business_quick_replies FROM messenger.profiles WHERE user_id = ${user.id}`
-    if (hasBusinessFields) {
-      const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
-      if (!plus.length) return Response.json({ error: 'Требуется подписка', code: 'PLUS_REQUIRED' }, { status: 403 })
-    }
     const nextName = displayName ?? current[0]?.display_name ?? user.name ?? user.email?.split('@')[0] ?? 'Новый пользователь'
     const nextStatus = statusText ?? current[0]?.status_text ?? null
     const nextAvatar = avatarUrl ?? current[0]?.avatar_url ?? null
     const nextContactEmail = contactEmail ?? current[0]?.contact_email ?? null
     const nextPhone = phone ?? current[0]?.phone ?? null
     const nextUsername = username ?? current[0]?.username ?? null
-    if (username && !current[0]?.username) {
-      const plus = await sql`SELECT 1 FROM messenger.user_subscriptions WHERE user_id=${user.id} AND plan='plus' AND status IN ('active','grace') AND (expires_at IS NULL OR expires_at>now()) LIMIT 1`
-      const maxLinks = plus.length ? 20 : 10
-      const chatLinks = await sql`SELECT count(*)::int AS count FROM messenger.chats WHERE created_by=${user.id} AND username IS NOT NULL AND username<>''`
-      const currentProfileLink = current[0]?.username ? 1 : 0
-      if (Number(chatLinks[0]?.count || 0) + currentProfileLink >= maxLinks)
-        return Response.json({ error: 'Требуется подписка', code: 'PLUS_REQUIRED', limit: maxLinks }, { status: 403 })
-    }
     const nextVideo = profileVideoUrl ?? current[0]?.profile_video_url ?? null
     const nextPublic = publicProfile ?? current[0]?.public_profile ?? true
     const nextWebsite = contactWebsite ?? current[0]?.contact_website ?? null
