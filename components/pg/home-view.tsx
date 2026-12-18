@@ -93,7 +93,11 @@ export function HomeView() {
     finally { setPollLoading(false) }
   }
 
-  useEffect(() => { void loadPoll() }, [])
+  useEffect(() => {
+    void loadPoll()
+    const timer = window.setInterval(() => void loadPoll(), 30000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   async function submitPoll(action: 'vote' | 'create', payload: Record<string, unknown>) {
     setPollBusy(true)
