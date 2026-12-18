@@ -262,7 +262,7 @@ function LeagueDirectory() {
       setQuery('')
       setExpanded((current) => current.includes(target.id) ? current : [...current, target.id])
       window.setTimeout(() => document.getElementById('my-league-level')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100)
-    }} className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+16px)] z-[100] mx-auto flex h-14 max-w-2xl items-center justify-center rounded-full bg-primary px-6 text-base font-bold text-primary-foreground shadow-xl shadow-primary/30 ring-1 ring-white/20 transition hover:brightness-105 active:scale-[0.99] disabled:opacity-50">
+    }} className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+92px)] z-[110] mx-auto flex h-14 max-w-2xl items-center justify-center rounded-full bg-primary px-6 text-base font-bold text-primary-foreground shadow-xl shadow-primary/30 ring-1 ring-white/20 transition hover:brightness-105 active:scale-[0.99] disabled:opacity-50">
       Показать меня
     </button>
   </section>
