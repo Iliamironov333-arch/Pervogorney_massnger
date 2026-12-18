@@ -454,7 +454,7 @@ function Slider({ label, value, max, onChange }: { label: string; value: number;
 
 function NotificationSettings() {
   const groups = ['Задания и сроки', 'Мероприятия компании', 'Объявления компании', 'Изменения лиги и кубков', 'Изменения баланса', 'Административные уведомления']
-  const defaults = Object.fromEntries([...groups, 'Звук', 'Вибрация', 'Предпросмотр'].map((g) => [g, g !== 'Реакции']))
+  const defaults = Object.fromEntries([...groups, 'Звук', 'Вибрация', 'Предпросмотр'].map((g) => [g, true]))
   const [on, setOn] = useState<Record<string, boolean>>(defaults)
   const [dnd, setDnd] = useState(false)
   const [ready, setReady] = useState(false)
@@ -660,30 +660,3 @@ function ToggleRow({ label, checked, onChange }: { label: string; checked: boole
   )
 }
 
-function NavRow({ label, value }: { label: string; value?: string }) {
-  const [expanded, setExpanded] = useState(false)
-  const detail = label === 'Заблокированные пользователи'
-    ? 'Список заблокированных пользователей пока пуст.'
-    : label === 'Настройки хранения'
-      ? 'Автозагрузка файлов настраивается выше. Очистка кэша доступна в этом разделе.'
-      : 'Дополнительные параметры появятся здесь после подключения серверной функции.'
-  return (
-    <li className="px-4 py-3.5">
-      <button type="button" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} className="flex w-full items-center gap-3 text-left">
-        <span className="flex-1 font-medium">{label}</span>
-        {value ? <span className="text-sm text-muted-foreground">{value}</span> : null}
-        <ChevronRight aria-hidden className={cn("size-4.5 text-muted-foreground transition-transform duration-300", expanded && "rotate-90")} />
-      </button>
-      {expanded && <p className="mt-3 rounded-xl bg-foreground/5 px-3 py-2 text-sm leading-relaxed text-muted-foreground animate-rise">{detail}</p>}
-    </li>
-  )
-}
-
-function ChoiceRow({ label, selected }: { label: string; selected?: boolean }) {
-  return (
-    <li className="flex items-center justify-between px-4 py-3.5">
-      <span className="font-medium">{label}</span>
-      {selected ? <Check aria-label="Выбрано" className="size-5 text-primary" /> : null}
-    </li>
-  )
-}
