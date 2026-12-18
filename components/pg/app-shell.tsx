@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { AppProvider, useApp } from './app-provider'
 import { AuthGate } from './auth-gate'
 import { BottomBar } from './navigation'
@@ -36,8 +36,6 @@ function Wallpaper() {
 
 function Screens() {
   const { tab, setTab } = useApp()
-  const [plusGate, setPlusGate] = useState<{ feature?: string } | null>(null)
-  const [openStoreOnMenu, setOpenStoreOnMenu] = useState(false)
 
   useEffect(() => {
     const webApp = window.Telegram?.WebApp
@@ -49,14 +47,6 @@ function Screens() {
     webApp.disableVerticalSwipes?.()
   }, [])
 
-  useEffect(() => {
-    const handle = (event: Event) => setPlusGate((event as CustomEvent<{ feature?: string }>).detail || {})
-    window.addEventListener('pg:plus-required', handle)
-    return () => window.removeEventListener('pg:plus-required', handle)
-  }, [])
-
-  const openSubscription = () => { setPlusGate(null); setTab('menu'); setOpenStoreOnMenu(true) }
-
   return (
     <div className="relative isolate flex h-[100dvh] min-h-0 w-full overflow-hidden overscroll-none">
       <Wallpaper />
@@ -66,13 +56,12 @@ function Screens() {
           {tab === 'agent' && <AgentView />}
           {tab === 'tasks' && <StandaloneSection section="tasks" />}
           {tab === 'leagues' && <StandaloneSection section="leagues" />}
-          {tab === 'menu' && <MenuView openStoreOnMount={openStoreOnMenu} onStoreOpened={() => setOpenStoreOnMenu(false)} />}
+          {tab === 'menu' && <MenuView />}
           {tab === 'profile' && <ProfileView />}
           {tab === 'settings' && <SettingsView />}
         </div>
       </main>
       <BottomBar />
-      {plusGate ? <div className="pg-backdrop-enter fixed inset-0 z-[240] flex items-center justify-center bg-black/55 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Подписка"><section className="pg-dialog-enter glass-strong glass-sheen w-full max-w-sm rounded-3xl border border-primary/20 p-5 shadow-2xl"><div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary"><span className="text-2xl">✦</span></div><h2 className="mt-4 text-center font-display text-xl font-bold">Первогорный PLUS</h2><p className="mt-2 text-center text-sm leading-relaxed text-muted-foreground">Оформите подписку, чтобы воспользоваться этой функцией.</p>{plusGate.feature ? <p className="mt-2 text-center text-xs text-muted-foreground">Функция: {plusGate.feature}</p> : null}<button type="button" onClick={openSubscription} className="mt-5 h-12 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition hover:brightness-110 active:scale-[0.99]">Перейти к подписке</button><button type="button" onClick={() => setPlusGate(null)} className="mt-2 h-10 w-full rounded-full border border-border text-sm font-medium text-muted-foreground transition hover:bg-foreground/5">Позже</button></section></div> : null}
     </div>
   )
 }
