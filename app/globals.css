@@ -333,3 +333,5 @@
 .pg-home-plus{background:linear-gradient(145deg,#d9a64a12,#b77a2410)}
 .pg-bottom-nav{min-height:66px;border:1px solid var(--glass-border);box-shadow:0 10px 34px #0000001c,0 2px 8px #0000000c;backdrop-filter:blur(24px) saturate(1.35);-webkit-backdrop-filter:blur(24px) saturate(1.35)}
 @media(prefers-reduced-motion:reduce){.pg-home-feed-track{animation:none}.pg-home-scroll{scroll-behavior:auto}}
+
+.pg-home-hero{background:linear-gradient(125deg,color-mix(in srgb,var(--primary) 15%,var(--background) 85%),color-mix(in srgb,var(--accent) 10%,var(--background) 90%))}
