@@ -611,16 +611,25 @@ function DataSettings() {
       }
       if ('indexedDB' in window && 'databases' in indexedDB) {
         const databases = await indexedDB.databases()
-        await Promise.all(databases.filter((db) => db.name && /pervogorny.*cache/i.test(db.name)).map((db) => new Promise<void>((resolve) => {
+        const appCaches = databases.filter((db) => db.name && /pervogorny.*cache/i.test(db.name))
+        const results = await Promise.all(appCaches.map((db) => new Promise<boolean>((resolve) => {
           const request = indexedDB.deleteDatabase(db.name!)
-          request.onsuccess = request.onerror = request.onblocked = () => resolve()
+          request.onsuccess = () => resolve(true)
+          request.onerror = () => resolve(false)
+          request.onblocked = () => resolve(false)
         })))
+        if (results.some((deleted) => !deleted)) throw new Error('Некоторые хранилища заняты открытой вкладкой')
       }
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i)
         if (key && key.startsWith('pervogorny:cache:')) localStorage.removeItem(key)
       }
-      setCache(0)
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const key = sessionStorage.key(i)
+        if (key && key.startsWith('pervogorny:cache:')) sessionStorage.removeItem(key)
+      }
+      const remainingCaches = 'caches' in window ? await caches.keys() : []
+      setCache(remainingCaches.length)
       setMessage('Временные файлы приложения очищены. Данные аккаунта и компании не затронуты.')
     } catch {
       setMessage('Не удалось очистить кэш. Попробуйте ещё раз.')
