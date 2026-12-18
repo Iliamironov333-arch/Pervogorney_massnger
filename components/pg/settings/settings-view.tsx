@@ -35,9 +35,9 @@ const sections: { id: SectionId; title: string; icon: LucideIcon; hint: string }
   { id: 'account', title: 'Аккаунт', icon: UserRound, hint: 'Имя, аватар, контакты, пароль' },
   { id: 'appearance', title: 'Оформление', icon: Palette, hint: 'Темы, цвета, анимации' },
   { id: 'notifications', title: 'Уведомления', icon: Bell, hint: 'Звук, вибрация, «Не беспокоить»' },
-  { id: 'privacy', title: 'Приватность', icon: Lock, hint: 'Кто видит и кто пишет' },
+  { id: 'privacy', title: 'Приватность профиля', icon: Lock, hint: 'Видимость профиля и рабочих данных' },
   { id: 'devices', title: 'Устройства', icon: Smartphone, hint: 'Активные сеансы' },
-  { id: 'data', title: 'Данные и память', icon: Database, hint: 'Кэш и автозагрузка' },
+  { id: 'data', title: 'Хранилище', icon: Database, hint: 'Кэш и временные файлы приложения' },
   { id: 'language', title: 'Язык', icon: Languages, hint: 'Русский' },
   { id: 'about', title: 'О приложении', icon: Info, hint: 'Версия 1.0 · Этап 1' },
 ]
@@ -222,9 +222,6 @@ function AccountSettings() {
   const [publicProfile, setPublicProfile] = useState(true)
   const [contactWebsite, setContactWebsite] = useState('')
   const [contactLocation, setContactLocation] = useState('')
-  const [businessEnabled, setBusinessEnabled] = useState(false)
-  const [businessHours, setBusinessHours] = useState('')
-  const [quickRepliesText, setQuickRepliesText] = useState('')
   const [gallery, setGallery] = useState<Array<{id:string;mediaUrl:string;mediaType:'image'|'video';caption:string}>>([])
   const [galleryBusy, setGalleryBusy] = useState(false)
   const [currentPassword, setCurrentPassword] = useState('')
@@ -246,9 +243,6 @@ function AccountSettings() {
         setPublicProfile(data.profile.public_profile !== false)
         setContactWebsite(data.profile.contact_website || '')
         setContactLocation(data.profile.contact_location || '')
-        setBusinessEnabled(data.profile.business_enabled === true)
-        setBusinessHours(data.profile.business_hours || '')
-        setQuickRepliesText(Array.isArray(data.profile.business_quick_replies) ? data.profile.business_quick_replies.map((item: {shortcut:string;text:string}) => `${item.shortcut} | ${item.text}`).join('\n') : '')
       }
     }).catch(() => undefined)
     fetch('/api/profile/gallery').then(r=>r.ok?r.json():null).then(data=>setGallery(Array.isArray(data?.items)?data.items:[])).catch(()=>undefined)
@@ -257,7 +251,7 @@ function AccountSettings() {
   async function saveProfile(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setStatus('')
     try {
-      const r = await fetch('/api/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: name, statusText: description, avatarUrl, contactEmail, phone, username, profileVideoUrl, publicProfile, contactWebsite, contactLocation, businessEnabled, businessHours, businessQuickReplies: quickRepliesText.split('\\n').map(line=>line.trim()).filter(Boolean).map(line=>{const separator=line.indexOf('|');return {shortcut:separator>=0?line.slice(0,separator).trim():'',text:separator>=0?line.slice(separator+1).trim():''}}) }) })
+      const r = await fetch('/api/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: name, statusText: description, avatarUrl, contactEmail, phone, username, profileVideoUrl, publicProfile, contactWebsite, contactLocation }) })
       const data = await r.json()
       if (!r.ok) throw new Error(data.error || 'Не удалось сохранить')
       try { await authClient.updateUser({ name: name.trim() }) } catch {}
@@ -304,16 +298,6 @@ function AccountSettings() {
       <label className="flex flex-col gap-1.5 text-sm font-medium">Имя пользователя для публичной ссылки<input value={username} onChange={e=>setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,''))} minLength={4} maxLength={32} placeholder="например ilya_01" className="h-11 rounded-xl border border-border bg-background/60 px-3" /><span className="text-xs text-muted-foreground">Ссылка: /u/{username || 'username'} · 4–32 символа, латиница, цифры и _</span></label>
       <label className="flex flex-col gap-1.5 text-sm font-medium">Сайт<input type="url" maxLength={300} value={contactWebsite} onChange={e=>setContactWebsite(e.target.value)} placeholder="https://example.com" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
       <label className="flex flex-col gap-1.5 text-sm font-medium">Местоположение<input maxLength={120} value={contactLocation} onChange={e=>setContactLocation(e.target.value)} placeholder="Город или подразделение" className="h-11 rounded-xl border border-border bg-background/60 px-3" /></label>
-      <div className="rounded-2xl border border-primary/20 bg-primary/[0.04] p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0"><p className="font-semibold">Инструменты бизнеса</p><p className="mt-1 text-xs text-muted-foreground">Часы работы и быстрые ответы для клиентов.</p></div>
-          <input type="checkbox" aria-label="Включить бизнес-профиль" checked={businessEnabled} onChange={e=>setBusinessEnabled(e.target.checked)} className="size-5 shrink-0 accent-primary" />
-        </div>
-        <div className="mt-4 flex flex-col gap-3">
-          <label className="flex flex-col gap-1.5 text-sm font-medium">Часы работы<textarea value={businessHours} onChange={e=>setBusinessHours(e.target.value)} maxLength={500} rows={3} placeholder={'Пн–Пт: 09:00–18:00\\nСб: 10:00–15:00\\nВс: выходной'} className="rounded-xl border border-border bg-background/60 px-3 py-2" /></label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium">Быстрые ответы<textarea value={quickRepliesText} onChange={e=>setQuickRepliesText(e.target.value)} rows={4} placeholder={'!hello | Здравствуйте! Чем могу помочь?\\n!hours | Мы работаем с 09:00 до 18:00.'} className="rounded-xl border border-border bg-background/60 px-3 py-2 font-mono text-xs" /><span className="text-xs text-muted-foreground">Один ответ на строку: команда, затем символ | и текст. До 20 ответов.</span></label>
-        </div>
-      </div>
       <ToggleRow label="Публичный профиль" checked={publicProfile} onChange={setPublicProfile} />
       <label className="flex flex-col gap-1.5 text-sm font-medium">Видео профиля
         <input type="file" accept="video/*" className="block w-full text-sm" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;setBusy(true);setStatus('');try{setProfileVideoUrl(await uploadProfileAsset(file,'video','profile-video'));setStatus('Видео загружено. Сохраните профиль, чтобы применить.')}catch(err){setStatus(err instanceof Error?err.message:'Не удалось загрузить видео')}finally{setBusy(false);e.target.value=''}}}/>
@@ -469,8 +453,8 @@ function Slider({ label, value, max, onChange }: { label: string; value: number;
 }
 
 function NotificationSettings() {
-  const groups = ['Личные сообщения', 'Группы', 'Каналы', 'Упоминания', 'Ответы', 'Реакции', 'Истории', 'Звонки', 'Задачи', 'Мероприятия', 'Объявления компании', 'Административные уведомления']
-  const defaults = Object.fromEntries([...groups, 'Звук', 'Вибрация', 'Предпросмотр'].map((g) => [g, g !== 'Реакции']))
+  const groups = ['Задания и сроки', 'Мероприятия компании', 'Объявления компании', 'Изменения лиги и кубков', 'Изменения баланса', 'Административные уведомления']
+  const defaults = Object.fromEntries([...groups, 'Звук', 'Вибрация', 'Предпросмотр'].map((g) => [g, true]))
   const [on, setOn] = useState<Record<string, boolean>>(defaults)
   const [dnd, setDnd] = useState(false)
   const [ready, setReady] = useState(false)
@@ -511,10 +495,6 @@ const profilePrivacyFields = [
 ] as const
 const audienceRules = [
   ...profilePrivacyFields,
-  ['lastSeen', 'Кто видит последнее посещение'],
-  ['messages', 'Кто может отправлять сообщения'],
-  ['calls', 'Кто может звонить'],
-  ['groups', 'Кто может добавлять в группы'],
 ] as const
 type AudienceKey = typeof audienceRules[number][0]
 type AudienceMode = 'all' | 'none' | 'selected'
@@ -611,49 +591,16 @@ function PrivacySettings() {
     <Group label="Что видят другие сотрудники">
       {profilePrivacyFields.map(([key, label]) => renderRule(key, label))}
     </Group>
-    <Group label="Дополнительная приватность">
-      {audienceRules.slice(profilePrivacyFields.length).map(([key, label]) => renderRule(key, label))}
-    </Group>
-    <GlassCard className="p-4 text-xs leading-relaxed text-muted-foreground">Отображение времени посещения и прочтения зависит от взаимных настроек приватности. Настройки собеседника всегда соблюдаются.</GlassCard>
     {(loading || saving || message) ? <p role="status" className="px-1 text-xs text-muted-foreground">{loading ? 'Загружаем настройки…' : saving ? 'Сохраняем…' : message}</p> : null}
-    <BlockedUsers />
   </>
-}
-function BlockedUsers() {
-  const [users,setUsers]=useState<Array<{userId:string;name:string;avatarUrl?:string|null}>>([])
-  const [loading,setLoading]=useState(true)
-  const [error,setError]=useState('')
-  const [busy,setBusy]=useState<string|null>(null)
-  async function load(){try{const r=await fetch('/api/blocked-users',{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Не удалось загрузить список');setUsers(d.users||[])}catch(e){setError(e instanceof Error?e.message:'Ошибка загрузки')}finally{setLoading(false)}}
-  useEffect(()=>{void load()},[])
-  async function unblock(userId:string){setBusy(userId);setError('');try{const r=await fetch('/api/blocked-users',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Не удалось разблокировать');setUsers(prev=>prev.filter(x=>x.userId!==userId))}catch(e){setError(e instanceof Error?e.message:'Ошибка')}finally{setBusy(null)}}
-  return <Group label="Чёрный список пользователей">
-    {loading?<li className="px-4 py-4 text-sm text-muted-foreground">Загружаем список…</li>:users.length?users.map(user=><li key={user.userId} className="flex items-center gap-3 px-4 py-3"><Avatar initials={(user.name||'П').slice(0,1).toUpperCase()} tone={people.me.tone} size={38} src={user.avatarUrl}/><span className="min-w-0 flex-1 truncate text-sm font-medium">{user.name}</span><button type="button" disabled={busy===user.userId} onClick={()=>void unblock(user.userId)} className="rounded-full border border-border px-3 py-2 text-xs font-semibold disabled:opacity-50">{busy===user.userId?'…':'Разблокировать'}</button></li>):<li className="px-4 py-4 text-sm text-muted-foreground">Чёрный список пуст. Заблокированные пользователи не смогут отправлять вам сообщения.</li>}
-    {error?<li role="alert" className="px-4 py-3 text-xs text-destructive">{error}</li>:null}
-  </Group>
 }
 function DataSettings() {
   const [cache, setCache] = useState(0)
-  const [auto, setAuto] = useState({ photo: true, video: false, docs: true })
   const [clearing, setClearing] = useState(false)
   const [message, setMessage] = useState('')
   useEffect(() => {
     if ('caches' in window) caches.keys().then((keys) => setCache(keys.length)).catch(() => undefined)
-    let alive=true
-    fetch('/api/account-settings',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
-      if(alive&&data?.settings?.storage)setAuto({photo:true,video:false,docs:true,...data.settings.storage})
-      else {try {const saved=localStorage.getItem('pervogorny:autodownload');if(saved)setAuto({photo:true,video:false,docs:true,...JSON.parse(saved)})}catch{}}
-    }).catch(()=>undefined)
-    return ()=>{alive=false}
   }, [])
-  function updateAuto(key: 'photo' | 'video' | 'docs', value: boolean) {
-    setAuto((prev) => {
-      const next = { ...prev, [key]: value }
-      try { localStorage.setItem('pervogorny:autodownload', JSON.stringify(next)) } catch {}
-      void fetch('/api/account-settings',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({storage:next})}).catch(()=>undefined)
-      return next
-    })
-  }
   async function clearCache() {
     setClearing(true)
     setMessage('')
@@ -664,7 +611,7 @@ function DataSettings() {
       }
       if ('indexedDB' in window && 'databases' in indexedDB) {
         const databases = await indexedDB.databases()
-        await Promise.all(databases.filter((db) => db.name && /pervogorny.*cache|messenger.*cache/i.test(db.name)).map((db) => new Promise<void>((resolve) => {
+        await Promise.all(databases.filter((db) => db.name && /pervogorny.*cache/i.test(db.name)).map((db) => new Promise<void>((resolve) => {
           const request = indexedDB.deleteDatabase(db.name!)
           request.onsuccess = request.onerror = request.onblocked = () => resolve()
         })))
@@ -674,38 +621,23 @@ function DataSettings() {
         if (key && key.startsWith('pervogorny:cache:')) localStorage.removeItem(key)
       }
       setCache(0)
-      setMessage('Кэш браузерного хранилища приложения и временные данные очищены.')
+      setMessage('Временные файлы приложения очищены. Данные аккаунта и компании не затронуты.')
     } catch {
       setMessage('Не удалось очистить кэш. Попробуйте ещё раз.')
     } finally { setClearing(false) }
   }
   return (
-    <>
-      <GlassCard className="flex flex-col gap-3 p-5">
-        <div className="flex items-baseline justify-between">
-          <span className="font-semibold">Кэш приложения</span>
-          <span className="text-sm text-muted-foreground tabular-nums">{cache.toLocaleString('ru-RU')} хранилищ</span>
-        </div>
-        <div className="flex h-3 overflow-hidden rounded-full bg-foreground/10" aria-hidden>
-          <div className="bg-primary" style={{ width: '48%' }} />
-          <div className="bg-accent transition-all" style={{ width: `${Math.min(cache * 20, 52)}%` }} />
-        </div>
-        <div className="flex gap-4 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Данные аккаунта</span>
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-accent" />Хранилища кэша: {cache}</span>
-        </div>
-        <button type="button" disabled={clearing} onClick={() => void clearCache()} className="mt-1 h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition active:scale-[0.98] disabled:opacity-50">
-          {clearing ? 'Очищаем…' : 'Очистить кэш'}
-        </button>
-      </GlassCard>
+    <GlassCard className="flex flex-col gap-3 p-5">
+      <div className="flex items-baseline justify-between">
+        <span className="font-semibold">Кэш приложения</span>
+        <span className="text-sm text-muted-foreground tabular-nums">{cache.toLocaleString('ru-RU')} хранилищ</span>
+      </div>
+      <p className="text-sm text-muted-foreground">Здесь находятся только временные файлы интерфейса. Очистка кэша не удаляет профиль, сотрудников, задания, лиги, балансы или другие данные компании.</p>
+      <button type="button" disabled={clearing} onClick={() => void clearCache()} className="mt-1 h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition active:scale-[0.98] disabled:opacity-50">
+        {clearing ? 'Очищаем…' : 'Очистить кэш'}
+      </button>
       {message ? <p role="status" className="rounded-xl bg-primary/10 px-3 py-2 text-sm text-foreground">{message}</p> : null}
-      <Group label="Автозагрузка">
-        <ToggleRow label="Фотографии" checked={auto.photo} onChange={(v) => updateAuto('photo', v)} />
-        <ToggleRow label="Видео" checked={auto.video} onChange={(v) => updateAuto('video', v)} />
-        <ToggleRow label="Документы" checked={auto.docs} onChange={(v) => updateAuto('docs', v)} />
-      </Group>
-      <Group><NavRow label="Настройки хранения" /></Group>
-    </>
+    </GlassCard>
   )
 }
 function Group({ label, children }: { label?: string; children: ReactNode }) {
@@ -728,30 +660,3 @@ function ToggleRow({ label, checked, onChange }: { label: string; checked: boole
   )
 }
 
-function NavRow({ label, value }: { label: string; value?: string }) {
-  const [expanded, setExpanded] = useState(false)
-  const detail = label === 'Заблокированные пользователи'
-    ? 'Список заблокированных пользователей пока пуст.'
-    : label === 'Настройки хранения'
-      ? 'Автозагрузка файлов настраивается выше. Очистка кэша доступна в этом разделе.'
-      : 'Дополнительные параметры появятся здесь после подключения серверной функции.'
-  return (
-    <li className="px-4 py-3.5">
-      <button type="button" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} className="flex w-full items-center gap-3 text-left">
-        <span className="flex-1 font-medium">{label}</span>
-        {value ? <span className="text-sm text-muted-foreground">{value}</span> : null}
-        <ChevronRight aria-hidden className={cn("size-4.5 text-muted-foreground transition-transform duration-300", expanded && "rotate-90")} />
-      </button>
-      {expanded && <p className="mt-3 rounded-xl bg-foreground/5 px-3 py-2 text-sm leading-relaxed text-muted-foreground animate-rise">{detail}</p>}
-    </li>
-  )
-}
-
-function ChoiceRow({ label, selected }: { label: string; selected?: boolean }) {
-  return (
-    <li className="flex items-center justify-between px-4 py-3.5">
-      <span className="font-medium">{label}</span>
-      {selected ? <Check aria-label="Выбрано" className="size-5 text-primary" /> : null}
-    </li>
-  )
-}
