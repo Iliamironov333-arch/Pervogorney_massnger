@@ -10,7 +10,7 @@ export async function GET() {
   if (!data?.user) return Response.json({ error: 'Необходима авторизация' }, { status: 401 })
   const userId = data.user.id
   const sql = db()
-  const [employee, history, month, account] = await Promise.all([
+  const [employee, history, month, account, weeklyFruitRows] = await Promise.all([
     sql`SELECT COALESCE(e.work_percent,100)::int AS work_percent,COALESCE(e.cups,0)::int AS cups,
       COALESCE(e.emeralds,0)::int AS emeralds,COALESCE(e.pro_points,0)::int AS pro_points,COALESCE(e.fruits,0)::int AS fruits,
       COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) AS profession,e.employee_rank
@@ -22,7 +22,8 @@ export async function GET() {
       FROM messenger.company_workdays WHERE user_id=${userId}
       AND work_date>=date_trunc('month',now() AT TIME ZONE 'Asia/Yekaterinburg')::date
       AND work_date<(date_trunc('month',now() AT TIME ZONE 'Asia/Yekaterinburg')+interval '1 month')::date`,
-    sql`SELECT role FROM neon_auth."user" WHERE id::text=${userId} LIMIT 1`
+    sql`SELECT role FROM neon_auth."user" WHERE id::text=${userId} LIMIT 1`,
+    sql`SELECT COALESCE(fruits,0)::int AS fruits FROM messenger.company_weekly_fruits WHERE user_id=${userId} AND week_start=date_trunc('week',now() AT TIME ZONE 'Asia/Yekaterinburg')::date LIMIT 1`
   ])
   const requests = await sql`SELECT id::text,status,payload,created_at FROM messenger.company_requests WHERE requester_id=${userId} AND request_type='leave_request' ORDER BY created_at DESC LIMIT 20`
   const raw = employee[0] || { work_percent:100,cups:0,emeralds:0,pro_points:0,fruits:0,profession:['Разнорабочий'],employee_rank:null }
@@ -43,6 +44,7 @@ export async function GET() {
   }
   return Response.json({
     employee: currentEmployee,
+    weeklyFruits: Number(weeklyFruitRows[0]?.fruits || 0),
     history,
     month: month[0] || { working_days:0,leave_days:0 },
     leaveRequests: requests,
