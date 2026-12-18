@@ -17,20 +17,21 @@ function openMenuSection(setTab:(tab:any)=>void,id:string) {
 
 function MiniScoreChart({points}:{points:any[]}) {
   const values=(points||[]).filter(p=>Number.isFinite(Number(p.score)))
-  const coords=values.map((p,i)=>({x:values.length===1?300:16+i/(values.length-1)*568,y:112-Number(p.score)*.92,score:Number(p.score)}))
+  // Temporary illustrative curve until enough real daily history has accumulated.
+  const sampleScores=[42,45,43,48,46,51,49,54,52,50,56,59,55,61,58,64,62,60,67,65,70,68,73,71,69,76,74,79,77,83]
+  const isSample=values.length<2
+  const chartValues=isSample?sampleScores.map((score,i)=>({score,date:`пример ${i+1}` })):values
+  const coords=chartValues.map((p,i)=>({x:chartValues.length===1?300:16+i/(chartValues.length-1)*568,y:112-Number(p.score)*.92,score:Number(p.score)}))
   return <div className="mt-3 rounded-2xl bg-background/45 p-3">
     <div className="flex items-center justify-between"><span className="text-xs font-semibold text-muted-foreground">Динамика за последние 30 дней</span><span className="text-[10px] text-muted-foreground">0–100</span></div>
-    <svg viewBox="0 0 600 132" className="mt-2 h-32 w-full" role="img" aria-label="График оценки Agent за последний месяц">
-      {[20,45,70,95,120].map(y=><line key={y} x1="16" x2="584" y1={y} y2={y} stroke="currentColor" opacity=".10" strokeDasharray="4 5"/>)}
-      <line x1="16" x2="584" y1="66" y2="66" stroke="var(--primary)" opacity=".28" strokeWidth="1.5" strokeDasharray="5 5"/>
-      <polyline points={coords.map(p=>p.x+','+p.y).join(' ')} fill="none" stroke="var(--primary)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
-      {coords.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r="5" fill="var(--primary)" stroke="var(--background)" strokeWidth="2"><title>{p.score} баллов</title></circle>)}
-      {coords.length===0?<><circle cx="300" cy="66" r="6" fill="var(--primary)" stroke="var(--background)" strokeWidth="2"/><text x="300" y="56" textAnchor="middle" fill="currentColor" opacity=".65" fontSize="10">50</text></>:null}
+    <svg viewBox="0 0 600 132" className="mt-2 h-32 w-full" role="img" aria-label={isSample?"Пример динамики оценки Agent":"График оценки Agent за последний месяц"}>
+      {[20,45,70,95,120].map(y=><line key={y} x1="16" x2="584" y1={y} y2={y} stroke="currentColor" opacity=".09" strokeWidth="1"/>)}
+      <polyline points={coords.map(p=>p.x+','+p.y).join(' ')} fill="none" stroke="#2563eb" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
+      {coords.filter((p,i)=>i===0||i===coords.length-1||i%5===0).map((p,i)=><circle key={i} cx={p.x} cy={p.y} r="4" fill="#2563eb" stroke="var(--background)" strokeWidth="2"><title>{p.score} баллов</title></circle>)}
     </svg>
-    {coords.length<=1?<p className="text-center text-[11px] text-muted-foreground">История графика накапливается ежедневно.</p>:null}
+    {isSample?<p className="text-center text-[11px] text-muted-foreground">Пока показан пример синей линии — реальные данные появятся по мере накопления истории.</p>:null}
   </div>
 }
-
 export function HomeView() {
   const {setTab}=useApp()
   const [stats,setStats]=useState<any>(null)
