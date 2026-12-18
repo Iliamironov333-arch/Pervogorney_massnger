@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { CalendarDays, CheckCircle2, Clock3, Gem, ShieldAlert, Sparkles, Trophy, Wallet, X } from 'lucide-react'
-import { authClient } from '@/lib/auth/client'
 import { Avatar, GlassCard, SectionLabel } from '../ui'
 
 type ProfileData = {
@@ -34,9 +33,35 @@ const number = (v: number | string) => v === '∞' ? '∞' : Number(v || 0).toLo
 const date = (v: string) => new Date(v).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
 
 export function ProfileView() {
-  const { data: session } = authClient.useSession()
-  if (!session?.user?.id) return <div className="p-6 text-sm text-muted-foreground">Загружаем аккаунт…</div>
-  return <EmployeeProfile userId={session.user.id} own />
+  const [userId, setUserId] = useState<string | null>(null)
+  const [loadingAccount, setLoadingAccount] = useState(true)
+  const [accountError, setAccountError] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    const loadAccount = async () => {
+      setLoadingAccount(true)
+      setAccountError('')
+      try {
+        // Resolve the signed-in account through the same server-authenticated API used by the platform.
+        const response = await fetch('/api/profile', { cache: 'no-store' })
+        const data = await response.json()
+        const id = typeof data?.profile?.user_id === 'string' ? data.profile.user_id : ''
+        if (!response.ok || !id) throw new Error(data?.error || 'Не удалось определить аккаунт')
+        if (alive) setUserId(id)
+      } catch (error) {
+        if (alive) setAccountError(error instanceof Error ? error.message : 'Не удалось загрузить аккаунт')
+      } finally {
+        if (alive) setLoadingAccount(false)
+      }
+    }
+    void loadAccount()
+    return () => { alive = false }
+  }, [])
+
+  if (loadingAccount) return <div className="p-6 text-sm text-muted-foreground">Загружаем аккаунт…</div>
+  if (!userId) return <div className="p-6 text-sm text-muted-foreground"><p>{accountError || 'Не удалось открыть аккаунт'}</p><button type="button" onClick={() => window.location.reload()} className="mt-3 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Повторить</button></div>
+  return <EmployeeProfile userId={userId} own />
 }
 
 export function ProfileOverlay({ userId, onClose }: { userId: string; onClose: () => void }) {
