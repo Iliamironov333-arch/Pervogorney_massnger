@@ -173,10 +173,16 @@ function detectLocalViolation(text: string, settings: any) {
   return null
 }
 
-async function detectAiViolation(text: string) {
+async function isNightTime() {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yekaterinburg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date())
+  const hour = Number(parts.find((part) => part.type === 'hour')?.value || '0')
+  return hour >= 23 || hour < 7
+}
+
+function detectAiViolation(text: string, nightMode = false) {
   const ai = (env as unknown as { AI?: AiBinding }).AI
   if (!ai || text.length < 3) return null
-  const prompt = 'Проверь сообщение для модерации официальной группы. Верни только JSON вида {"violation":false,"category":"none","reason":""}. Категории: profanity, insult, harassment, spam, advertising, suspicious_link. Учитывай контекст. Не считай нарушением дружескую шутку, цитату без поддержки оскорбления, обычное несогласие, нейтральное упоминание бренда или безопасную ссылку. При сомнении violation=false. Не придумывай нарушения.'
+  const prompt = 'Проверь сообщение для модерации официальной группы. Верни только JSON вида {"violation":false,"category":"none","reason":""}. Категории: profanity, insult, harassment, spam, advertising, suspicious_link. Учитывай контекст. Не считай нарушением дружескую шутку, цитату без поддержки оскорбления, обычное несогласие, нейтральное упоминание бренда или безопасную ссылку. При сомнении violation=false. Не придумывай нарушения.' + (nightMode && isNightTime() ? ' Сейчас ночной режим по Екатеринбургу: внимательнее оценивай агрессивные обращения и травлю, но не запрещай спокойные разговоры.' : '')
   try {
     const result = await ai.run(MODEL, {
       messages: [{ role: 'system', content: prompt }, { role: 'user', content: text.slice(0, 1200) }],
@@ -235,7 +241,7 @@ export async function POST(request: Request) {
     const topic = topics.find((item) => String(item.threadId || '') === topicId && item.enabled !== false)
     if (!topic || !topicId) return Response.json({ ok: true, ignored: true })
 
-    const settings = { profanity_enabled: true, spam_enabled: true, advertising_enabled: true, suspicious_links_enabled: true, repeated_messages_enabled: true, ai_answers_enabled: true, ai_moderation_enabled: true, greeting_enabled: true, complaints_enabled: true, warnings_before_mute: 2, warning_active_days: 20, mute_duration_minutes: 60, ...(typeof config.settings_json === 'object' ? config.settings_json : {}) }
+    const settings = { profanity_enabled: true, spam_enabled: true, advertising_enabled: true, suspicious_links_enabled: true, repeated_messages_enabled: true, ai_answers_enabled: true, ai_moderation_enabled: true, greeting_enabled: true, complaints_enabled: true, night_mode_enabled: false, warnings_before_mute: 2, warning_active_days: 20, mute_duration_minutes: 60, ...(typeof config.settings_json === 'object' ? config.settings_json : {}) }
 
     if (Array.isArray(message.new_chat_members) && settings.greeting_enabled) {
       for (const member of message.new_chat_members) {
@@ -267,7 +273,7 @@ export async function POST(request: Request) {
       if (!admin) {
         const local = detectLocalViolation(text, settings)
         let violation = local
-        if (!violation && settings.ai_moderation_enabled !== false) violation = await detectAiViolation(text)
+        if (!violation && settings.ai_moderation_enabled !== false) violation = await detectAiViolation(text, settings.night_mode_enabled === true)
         if (violation) {
           const enabled = violation.category === 'profanity' ? settings.profanity_enabled !== false
             : violation.category === 'suspicious_link' ? settings.suspicious_links_enabled !== false
