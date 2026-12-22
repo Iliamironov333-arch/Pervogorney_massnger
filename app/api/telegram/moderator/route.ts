@@ -175,13 +175,13 @@ function detectLocalViolation(text: string, settings: any) {
   return null
 }
 
-async function isNightTime() {
+function isNightTime() {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yekaterinburg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date())
   const hour = Number(parts.find((part) => part.type === 'hour')?.value || '0')
   return hour >= 23 || hour < 7
 }
 
-function detectAiViolation(text: string, nightMode = false) {
+async function detectAiViolation(text: string, nightMode = false) {
   const ai = (env as unknown as { AI?: AiBinding }).AI
   if (!ai || text.length < 3) return null
   const prompt = 'Проверь сообщение для модерации официальной группы. Верни только JSON вида {"violation":false,"category":"none","reason":""}. Категории: profanity, insult, harassment, spam, advertising, suspicious_link. Учитывай контекст. Не считай нарушением дружескую шутку, цитату без поддержки оскорбления, обычное несогласие, нейтральное упоминание бренда или безопасную ссылку. При сомнении violation=false. Не придумывай нарушения.' + (nightMode && isNightTime() ? ' Сейчас ночной режим по Екатеринбургу: внимательнее оценивай агрессивные обращения и травлю, но не запрещай спокойные разговоры.' : '')
