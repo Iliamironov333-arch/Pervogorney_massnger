@@ -45,21 +45,61 @@ function normalizeSettings(value: unknown) {
     const n = Number(input[key])
     return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback
   }
+  const str = (key: string, fallback: string, max = 6000) => String(input[key] ?? fallback).slice(0, max)
+  const choice = (key: string, fallback: string, allowed: string[]) => allowed.includes(String(input[key])) ? String(input[key]) : fallback
+  const categories = input.friendly_reply_categories && typeof input.friendly_reply_categories === 'object' && !Array.isArray(input.friendly_reply_categories)
+    ? input.friendly_reply_categories as Record<string, unknown> : {}
   return {
     profanity_enabled: bool('profanity_enabled', true),
     spam_enabled: bool('spam_enabled', true),
     advertising_enabled: bool('advertising_enabled', true),
     suspicious_links_enabled: bool('suspicious_links_enabled', true),
     repeated_messages_enabled: bool('repeated_messages_enabled', true),
+    media_checks_enabled: bool('media_checks_enabled', true),
     ai_moderation_enabled: bool('ai_moderation_enabled', true),
     ai_answers_enabled: bool('ai_answers_enabled', true),
+    ai_group_members_answers: bool('ai_group_members_answers', true),
+    ai_group_owner_answers: bool('ai_group_owner_answers', true),
+    ai_group_members_companion_mode: bool('ai_group_members_companion_mode', false),
     greeting_enabled: bool('greeting_enabled', true),
+    rules_enabled: bool('rules_enabled', true),
     complaints_enabled: bool('complaints_enabled', true),
     night_mode_enabled: bool('night_mode_enabled', true),
+    owner_suggestions: bool('owner_suggestions', true),
     warnings_before_mute: number('warnings_before_mute', 2, 1, 20),
+    warnings_before_restriction: number('warnings_before_restriction', 2, 1, 20),
     warning_active_days: number('warning_active_days', 20, 1, 365),
+    warning_history_days: number('warning_history_days', 60, 1, 730),
     mute_duration_minutes: number('mute_duration_minutes', 60, 1, 10080),
-    rules_text: String(input.rules_text || 'В существующем Telegram-боте Первогорного работает режим модерации. Текст сообщений может проверяться автоматическими правилами и ИИ-сервисом для выявления нарушений и ответов на вопросы о Первогорном. Общайтесь уважительно. Оскорбления, травля, спам, мошеннические ссылки и реклама без разрешения запрещены.').slice(0, 3000),
+    restriction_duration_hours: number('restriction_duration_hours', 24, 1, 8760),
+    answer_interval_seconds: number('answer_interval_seconds', 5, 5, 60),
+    friendly_reply_interval_seconds: number('friendly_reply_interval_seconds', 30, 10, 600),
+    night_start: /^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(input.night_start || '')) ? String(input.night_start) : '23:00',
+    night_end: /^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(input.night_end || '')) ? String(input.night_end) : '07:00',
+    global_tone: choice('global_tone', 'respectful', ['friendly','respectful','promotional','creative']),
+    companion_tone: choice('companion_tone', 'friendly', ['friendly','respectful','promotional']),
+    punishment_default: choice('punishment_default', 'warning', ['warning','mute','restriction']),
+    punishment_profanity: choice('punishment_profanity', 'warning', ['warning','mute','restriction']),
+    punishment_spam: choice('punishment_spam', 'warning', ['warning','mute','restriction']),
+    punishment_advertising: choice('punishment_advertising', 'warning', ['warning','mute','restriction']),
+    punishment_suspicious_links: choice('punishment_suspicious_links', 'warning', ['warning','mute','restriction']),
+    punishment_repeated_messages: choice('punishment_repeated_messages', 'warning', ['warning','mute','restriction']),
+    punishment_media: choice('punishment_media', 'warning', ['warning','mute','restriction']),
+    warning_escalation_action: choice('warning_escalation_action', 'restriction', ['warning','mute','restriction']),
+    friendly_reply_categories: Object.fromEntries(['compliments','gratitude','jokes','short_replies','emoji','photo_feedback'].map(k => [k, categories[k] !== false])),
+    friendly_reply_custom_phrases: Array.isArray(input.friendly_reply_custom_phrases) ? [...new Set(input.friendly_reply_custom_phrases.map(x => String(x || '').trim().replace(/\\s+/g,' ').slice(0,80)).filter(Boolean))].slice(0,100) : [],
+    rules_text: str('rules_text', 'Правила Первогорного: уважительное общение, без травли, оскорблений, спама, мошеннических ссылок и рекламы без разрешения. Решения руководства публикуются только официально.', 3000),
+    greeting_text: str('greeting_text', 'Добро пожаловать в Первогорный, {name}! Рады видеть вас в нашей компании. Ознакомьтесь с правилами общения.', 3000),
+    moderation_instructions: str('moderation_instructions', 'Вы — ИИ-модератор официальной группы Первогорного. Учитывайте контекст. Не наказывайте за дружеские шутки, цитаты и обычное несогласие. Жалоба не доказывает вину. При сомнении передавайте ситуацию руководителю. Не раскрывайте скрытое наблюдение.'),
+    ai_instructions: str('ai_instructions', 'Вы — официальный ИИ-помощник компании Первогорный. Отвечайте только на вопросы о компании, её правилах, участниках, лигах, титулах, профессиях, мероприятиях и опубликованных новостях. Используйте только подтверждённые сведения и доступный контекст. Не придумывайте правила, решения руководства, даты и факты. Если ответа нет, честно сообщите об этом и передайте вопрос руководителю. Не отвечайте как помощник Агентства подарков.'),
+    profanity_rules: str('profanity_rules', 'Проверяйте явную нецензурную лексику и адресные оскорбления. Не наказывайте за нейтральное цитирование.'),
+    spam_rules: str('spam_rules', 'Считайте спамом массовые повторы и навязчивые сообщения, но не обычную активную беседу.'),
+    advertising_rules: str('advertising_rules', 'Удаляйте явную рекламу без разрешения. Само упоминание другого проекта не является рекламой.'),
+    links_rules: str('links_rules', 'Блокируйте фишинг, мошеннические и вредоносные ссылки. Обычные безопасные ссылки разрешены.'),
+    repeated_rules: str('repeated_rules', 'Проверяйте одинаковые повторяющиеся сообщения, а не короткие ответы вроде «да» или «спасибо».'),
+    media_rules: str('media_rules', 'Проверяйте только доступные Telegram данные. Если вложение нельзя проверить, уведомите руководителя и не назначайте автоматическое наказание.'),
+    complaints_rules: str('complaints_rules', 'Жалоба — повод проверить ситуацию, а не доказательство вины. Фиксируйте контекст и не раскрывайте скрытое наблюдение.'),
+    night_rules: str('night_rules', 'В ночные часы тщательнее проверяйте агрессивные сообщения и травлю, но не запрещайте спокойные разговоры.'),
   }
 }
 
