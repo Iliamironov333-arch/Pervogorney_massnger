@@ -16,8 +16,8 @@ async function ownerSession() {
 }
 
 async function telegram(method: string, body: Record<string, unknown>) {
-  const token = String(secrets.MODERATOR_BOT_TOKEN || '')
-  if (!token) throw new Error('Сначала добавьте MODERATOR_BOT_TOKEN в секреты Cloudflare.')
+  const token = String(secrets.TELEGRAM_BOT_TOKEN || '')
+  if (!token) throw new Error('Используется токен уже подключённого Telegram-бота мессенджера.')
   const response = await fetch('https://api.telegram.org/bot' + token + '/' + method, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -89,7 +89,7 @@ export async function GET() {
       topics: normalizeTopics(topics),
       settings: normalizeSettings(settings),
       updatedAt: config.updated_at || null,
-      botConfigured: !!secrets.MODERATOR_BOT_TOKEN,
+      botConfigured: !!secrets.TELEGRAM_BOT_TOKEN,
       webhookSecretConfigured: !!secrets.MODERATOR_WEBHOOK_SECRET,
       events, complaints, questions,
     }, { headers: { 'Cache-Control': 'no-store' } })
@@ -114,11 +114,18 @@ export async function POST(request: Request) {
     if (body.action === 'setWebhook') {
       const secret = String(secrets.MODERATOR_WEBHOOK_SECRET || '')
       if (secret.length < 24) return Response.json({ error: 'Добавьте MODERATOR_WEBHOOK_SECRET длиной не менее 24 символов в секреты Cloudflare.' }, { status: 400 })
-      const url = 'https://pervogorny-messenger.iliamironov333.workers.dev/api/telegram/moderator'
+      const url = new URL('/api/telegram/moderator', request.url).toString()
+      const current = await telegram('getWebhookInfo', {})
+      const currentUrl = String(current?.url || '')
+      if (currentUrl && currentUrl !== url) {
+        return Response.json({
+          error: 'У этого Telegram-бота уже настроен другой webhook. Я не стал его перезаписывать, чтобы не сломать существующие функции бота.',
+          currentWebhookConfigured: true,
+        }, { status: 409 })
+      }
       const result = await telegram('setWebhook', {
         url,
         secret_token: secret,
-        allowed_updates: ['message', 'edited_message'],
         drop_pending_updates: false,
         max_connections: 20,
       })
@@ -139,7 +146,7 @@ export async function POST(request: Request) {
       const rows = await sql`SELECT chat_id,topic_id FROM messenger.telegram_moderator_questions
         WHERE id=${Number(body.id)} AND status='open' LIMIT 1`
       if (!rows.length) return Response.json({ error: 'Вопрос уже закрыт или не найден.' }, { status: 404 })
-      const token = String(secrets.MODERATOR_BOT_TOKEN || '')
+      const token = String(secrets.TELEGRAM_BOT_TOKEN || '')
       if (!token) return Response.json({ error: 'Бот ещё не подключён.' }, { status: 503 })
       const response = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
