@@ -104,7 +104,7 @@ export function CompanyTelegramModeratorAdmin() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action }),
       })
-      setNotice(action === 'checkBot' ? 'Бот подключён: @' + result.username : 'Webhook подключён к отдельному адресу модератора.')
+      setNotice(action === 'checkBot' ? 'Бот подключён: @' + result.username : 'Webhook модерации подключён к существующему боту.')
       await load()
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Не удалось выполнить действие') }
     finally { setBusy('') }
