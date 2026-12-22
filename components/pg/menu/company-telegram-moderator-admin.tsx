@@ -25,7 +25,7 @@ const defaultSettings: ModeratorSettings = {
   profanity_enabled: true, spam_enabled: true, advertising_enabled: true,
   suspicious_links_enabled: true, repeated_messages_enabled: true,
   ai_moderation_enabled: true, ai_answers_enabled: true, greeting_enabled: true,
-  complaints_enabled: true, night_mode_enabled: false, warnings_before_mute: 2,
+  complaints_enabled: true, night_mode_enabled: true, warnings_before_mute: 2,
   warning_active_days: 20, mute_duration_minutes: 60,
   rules_text: 'В группе работает отдельный Telegram-бот-модератор. Текст сообщений может проверяться автоматическими правилами и ИИ-сервисом для выявления нарушений и ответов на вопросы о Первогорном. Общайтесь уважительно. Оскорбления, травля, спам, мошеннические ссылки и реклама без разрешения запрещены.',
 }
