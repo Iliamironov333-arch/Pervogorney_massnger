@@ -19,6 +19,42 @@ type ModeratorSettings = {
   warning_active_days: number
   mute_duration_minutes: number
   rules_text: string
+  greeting_text: string
+  moderation_instructions: string
+  ai_instructions: string
+  profanity_rules: string
+  spam_rules: string
+  advertising_rules: string
+  links_rules: string
+  repeated_rules: string
+  media_rules: string
+  complaints_rules: string
+  night_rules: string
+  ai_group_members_answers: boolean
+  ai_group_owner_answers: boolean
+  ai_group_members_companion_mode: boolean
+  rules_enabled: boolean
+  media_checks_enabled: boolean
+  owner_suggestions: boolean
+  warnings_before_restriction: number
+  warning_history_days: number
+  restriction_duration_hours: number
+  answer_interval_seconds: number
+  friendly_reply_interval_seconds: number
+  night_start: string
+  night_end: string
+  global_tone: string
+  companion_tone: string
+  punishment_default: string
+  punishment_profanity: string
+  punishment_spam: string
+  punishment_advertising: string
+  punishment_suspicious_links: string
+  punishment_repeated_messages: string
+  punishment_media: string
+  warning_escalation_action: string
+  friendly_reply_categories: Record<string, boolean>
+  friendly_reply_custom_phrases: string[]
 }
 const defaultTopics: Topic[] = [1, 2, 3, 4].map((n) => ({ name: 'Тема ' + n, threadId: '', enabled: true }))
 const defaultSettings: ModeratorSettings = {
@@ -139,6 +175,12 @@ export function CompanyTelegramModeratorAdmin() {
     ['greeting_enabled', 'Приветствие новых участников'],
     ['complaints_enabled', 'Приём жалоб'],
     ['night_mode_enabled', 'Ночной режим'],
+    ['rules_enabled', 'Публикация правил новым участникам'],
+    ['media_checks_enabled', 'Проверка изображений и вложений'],
+    ['ai_group_members_answers', 'ИИ отвечает участникам о Первогорном'],
+    ['ai_group_owner_answers', 'ИИ отвечает руководителю'],
+    ['ai_group_members_companion_mode', 'Дружеский режим общения'],
+    ['owner_suggestions', 'Предложения руководителю по итогам обсуждений'],
   ]
 
   return <section className="glass glass-sheen space-y-4 rounded-3xl border border-white/50 p-4 shadow-xl shadow-slate-900/10">
@@ -185,6 +227,45 @@ export function CompanyTelegramModeratorAdmin() {
     </div>
 
     <label className="block space-y-1.5"><span className="text-sm font-semibold">Правила группы</span><textarea rows={4} maxLength={3000} value={settings.rules_text} onChange={(event) => patchSettings({ rules_text: event.target.value })} className="w-full rounded-xl border border-border bg-background/50 p-3 text-sm outline-none focus:border-primary" /></label>
+    <div className="space-y-3 border-t border-border/70 pt-4">
+      <h4 className="font-semibold">Расширенные настройки — как в Агентстве подарков</h4>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="space-y-1 text-xs text-muted-foreground">Начало ночного режима<input type="time" value={settings.night_start} onChange={(e) => patchSettings({ night_start: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background/50 px-2 text-sm text-foreground" /></label>
+        <label className="space-y-1 text-xs text-muted-foreground">Окончание ночного режима<input type="time" value={settings.night_end} onChange={(e) => patchSettings({ night_end: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background/50 px-2 text-sm text-foreground" /></label>
+        <label className="space-y-1 text-xs text-muted-foreground">Предупреждений до ограничения<input type="number" min={1} max={20} value={settings.warnings_before_restriction} onChange={(e) => patchSettings({ warnings_before_restriction: Number(e.target.value) })} className="h-10 w-full rounded-lg border border-border bg-background/50 px-2 text-sm text-foreground" /></label>
+        <label className="space-y-1 text-xs text-muted-foreground">Срок хранения истории, дней<input type="number" min={1} max={730} value={settings.warning_history_days} onChange={(e) => patchSettings({ warning_history_days: Number(e.target.value) })} className="h-10 w-full rounded-lg border border-border bg-background/50 px-2 text-sm text-foreground" /></label>
+        <label className="space-y-1 text-xs text-muted-foreground">Длительность ограничения, часов<input type="number" min={1} max={8760} value={settings.restriction_duration_hours} onChange={(e) => patchSettings({ restriction_duration_hours: Number(e.target.value) })} className="h-10 w-full rounded-lg border border-border bg-background/50 px-2 text-sm text-foreground" /></label>
+        <label className="space-y-1 text-xs text-muted-foreground">Интервал ответов ИИ, секунд<input type="number" min={5} max={60} value={settings.answer_interval_seconds} onChange={(e) => patchSettings({ answer_interval_seconds: Number(e.target.value) })} className="h-10 w-full rounded-lg border border-border bg-background/50 px-2 text-sm text-foreground" /></label>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {([
+          ['punishment_default','Действие по умолчанию'],
+          ['punishment_profanity','Нецензурная лексика'],
+          ['punishment_spam','Спам'],
+          ['punishment_advertising','Реклама'],
+          ['punishment_suspicious_links','Подозрительные ссылки'],
+          ['punishment_repeated_messages','Повторы'],
+          ['punishment_media','Вложения'],
+          ['warning_escalation_action','Действие после порога предупреждений'],
+        ] as Array<[keyof ModeratorSettings,string]>).map(([key,label]) => <label key={key} className="space-y-1 text-xs text-muted-foreground">{label}<select value={String(settings[key])} onChange={(e) => patchSettings({ [key]: e.target.value } as Partial<ModeratorSettings>)} className="h-10 w-full rounded-lg border border-border bg-background/50 px-2 text-sm text-foreground"><option value="warning">Предупреждение</option><option value="mute">Мут</option><option value="restriction">Ограничение</option></select></label>)}
+      </div>
+      <div className="grid gap-2">
+        <label className="space-y-1 text-sm font-semibold">Текст приветствия <textarea rows={2} value={settings.greeting_text} onChange={(e) => patchSettings({ greeting_text: e.target.value })} className="w-full rounded-xl border border-border bg-background/50 p-3 text-sm font-normal" /></label>
+        <label className="space-y-1 text-sm font-semibold">Инструкция ИИ-модератора <textarea rows={4} value={settings.moderation_instructions} onChange={(e) => patchSettings({ moderation_instructions: e.target.value })} className="w-full rounded-xl border border-border bg-background/50 p-3 text-sm font-normal" /></label>
+        <label className="space-y-1 text-sm font-semibold">Инструкция ИИ-помощника компании <textarea rows={4} value={settings.ai_instructions} onChange={(e) => patchSettings({ ai_instructions: e.target.value })} className="w-full rounded-xl border border-border bg-background/50 p-3 text-sm font-normal" /></label>
+        {([
+          ['profanity_rules','Правила проверки оскорблений'],
+          ['spam_rules','Правила проверки спама'],
+          ['advertising_rules','Правила проверки рекламы'],
+          ['links_rules','Правила проверки ссылок'],
+          ['repeated_rules','Правила проверки повторов'],
+          ['media_rules','Правила проверки вложений'],
+          ['complaints_rules','Правила обработки жалоб'],
+          ['night_rules','Правила ночного режима'],
+        ] as Array<[keyof ModeratorSettings,string]>).map(([key,label]) => <label key={key} className="space-y-1 text-sm font-semibold">{label}<textarea rows={2} value={String(settings[key])} onChange={(e) => patchSettings({ [key]: e.target.value } as Partial<ModeratorSettings>)} className="w-full rounded-xl border border-border bg-background/50 p-3 text-sm font-normal" /></label>)}
+      </div>
+      <p className="text-xs leading-5 text-muted-foreground">Ответы ИИ ограничены тематикой Первогорного: правила компании, новости, участники, лиги, титулы, профессии и мероприятия. Если подтверждённого ответа нет, вопрос передаётся руководителю.</p>
+    </div>
     <label className="flex items-center gap-2 rounded-xl border border-border/70 bg-background/25 p-3 text-sm"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} className="size-4 accent-primary" />Включить модерацию после заполнения всех четырёх ID тем</label>
     {notice ? <p role="status" className="rounded-xl bg-primary/10 p-3 text-sm text-primary">{notice}</p> : null}
     <button type="button" disabled={!!busy} onClick={() => void save()} className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-foreground disabled:opacity-50">{busy === 'save' ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}Сохранить настройки</button>
