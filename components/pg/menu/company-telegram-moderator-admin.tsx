@@ -144,7 +144,7 @@ export function CompanyTelegramModeratorAdmin() {
   return <section className="glass glass-sheen space-y-4 rounded-3xl border border-white/50 p-4 shadow-xl shadow-slate-900/10">
     <div className="flex items-center gap-3">
       <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Bot className="size-5" /></span>
-      <div className="min-w-0 flex-1"><h3 className="font-bold">Telegram-модератор Первогорного</h3><p className="text-xs text-muted-foreground">Отдельный бот для четырёх форумных тем</p></div>
+      <div className="min-w-0 flex-1"><h3 className="font-bold">Telegram-модератор Первогорного</h3><p className="text-xs text-muted-foreground">Существующий Telegram-бот · четыре форумные темы</p></div>
       <span className={'rounded-full px-3 py-1 text-xs font-semibold ' + (enabled ? 'bg-emerald-500/10 text-emerald-600' : 'bg-foreground/5 text-muted-foreground')}>{enabled ? 'Включён' : 'Выключен'}</span>
     </div>
 
