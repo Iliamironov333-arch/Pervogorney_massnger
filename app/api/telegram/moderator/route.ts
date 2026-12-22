@@ -24,7 +24,7 @@ function safeEqual(a: string, b: string) {
 
 async function telegram(method: string, body: Record<string, unknown>) {
   const token = String(secrets.TELEGRAM_BOT_TOKEN || '')
-  if (!token) throw new Error('MODERATOR_BOT_TOKEN is not configured')
+  if (!token) throw new Error('TELEGRAM_BOT_TOKEN is not configured')
   const response = await fetch('https://api.telegram.org/bot' + token + '/' + method, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
