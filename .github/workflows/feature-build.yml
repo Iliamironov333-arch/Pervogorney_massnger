@@ -9,6 +9,7 @@ on:
       - telegram-miniapp-standalone
       - telegram-miniapp-offline-mode
       - connect-neon-backend
+      - feature/company-dynamics-and-moderator
     paths:
       - "app/**"
       - "components/**"
