@@ -87,7 +87,7 @@ function normalizeSettings(value: unknown) {
     punishment_media: choice('punishment_media', 'warning', ['warning','mute','restriction']),
     warning_escalation_action: choice('warning_escalation_action', 'restriction', ['warning','mute','restriction']),
     friendly_reply_categories: Object.fromEntries(['compliments','gratitude','jokes','short_replies','emoji','photo_feedback'].map(k => [k, categories[k] !== false])),
-    friendly_reply_custom_phrases: Array.isArray(input.friendly_reply_custom_phrases) ? [...new Set(input.friendly_reply_custom_phrases.map(x => String(x || '').trim().replace(/\\s+/g,' ').slice(0,80)).filter(Boolean))].slice(0,100) : [],
+    friendly_reply_custom_phrases: Array.isArray(input.friendly_reply_custom_phrases) ? [...new Set(input.friendly_reply_custom_phrases.map(x => String(x || '').trim().replace(/\s+/g,' ').slice(0,80)).filter(Boolean))].slice(0,100) : [],
     rules_text: str('rules_text', 'Правила Первогорного: уважительное общение, без травли, оскорблений, спама, мошеннических ссылок и рекламы без разрешения. Решения руководства публикуются только официально.', 3000),
     greeting_text: str('greeting_text', 'Добро пожаловать в Первогорный, {name}! Рады видеть вас в нашей компании. Ознакомьтесь с правилами общения.', 3000),
     moderation_instructions: str('moderation_instructions', 'Вы — ИИ-модератор официальной группы Первогорного. Учитывайте контекст. Не наказывайте за дружеские шутки, цитаты и обычное несогласие. Жалоба не доказывает вину. При сомнении передавайте ситуацию руководителю. Не раскрывайте скрытое наблюдение.'),
