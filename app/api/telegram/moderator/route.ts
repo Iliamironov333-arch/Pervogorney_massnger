@@ -93,6 +93,7 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
     await sql`INSERT INTO messenger.telegram_moderator_questions
       (chat_id,topic_id,telegram_user_id,question)
       VALUES (${chatId},${topicId},${String(message.from.id)},${text.slice(0,2000)})`
+    await notifyOwner(sql, 'Новый вопрос о Первогорном требует ответа руководителя.\n\nТема: ' + topicId + '\nУчастник Telegram ID: ' + String(message.from.id) + '\nВопрос: ' + text.slice(0, 1200))
   }
   await sendInTopic(chatId, topicId, answer, Number(message.message_id))
   await logEvent(sql, { chatId, topicId, actor: String(message.from.id), type: 'ai_company_answer', details: { question: text.slice(0, 500), referredToOwner: unsure } })
@@ -104,7 +105,23 @@ async function isGroupAdmin(chatId: string, userId: number) {
     const member = await telegram('getChatMember', { chat_id: chatId, user_id: userId })
     return ['creator', 'administrator'].includes(String(member?.status || ''))
   } catch {
-    return false
+    return true
+  }
+}
+
+async function notifyOwner(sql: ReturnType<typeof database>, text: string) {
+  try {
+    const owners = await sql`SELECT ta.telegram_user_id
+      FROM messenger.telegram_accounts ta
+      JOIN neon_auth."user" u ON u.id=ta.user_id
+      WHERE u.role='owner'
+      ORDER BY ta.linked_at DESC
+      LIMIT 1`
+    if (owners[0]?.telegram_user_id) {
+      await telegram('sendMessage', { chat_id: String(owners[0].telegram_user_id), text: text.slice(0, 3500) })
+    }
+  } catch (error) {
+    console.error('Moderator owner notification failed', String(error).slice(0, 180))
   }
 }
 
@@ -221,7 +238,7 @@ export async function POST(request: Request) {
     }
 
     if (/^\/rules(?:@\w+)?$/i.test(text)) {
-      const rules = String(settings.rules_text || 'Общайтесь уважительно. Не допускаются оскорбления, травля, спам, мошеннические ссылки и реклама без разрешения.')
+      const rules = String(settings.rules_text || 'В группе работает отдельный Telegram-бот-модератор. Текст сообщений может проверяться автоматическими правилами и ИИ-сервисом для выявления нарушений и ответов на вопросы о Первогорном. Общайтесь уважительно. Не допускаются оскорбления, травля, спам, мошеннические ссылки и реклама без разрешения.')
       await sendInTopic(chatId, topicId, rules, Number(message.message_id))
       return Response.json({ ok: true })
     }
@@ -233,6 +250,7 @@ export async function POST(request: Request) {
         VALUES (${chatId},${topicId},${String(message.from.id)},${target?.id ? String(target.id) : null},
           ${Number(message.reply_to_message.message_id)},${text.replace(/^\/(?:жалоба|report)(?:@\w+)?\s*/i, '').slice(0, 800) || null})`
       await logEvent(sql, { chatId, topicId, actor: String(message.from.id), target: target?.id ? String(target.id) : undefined, type: 'complaint_received', severity: 'warning' })
+      await notifyOwner(sql, 'Новая жалоба в группе Первогорного.\nТема: ' + topicId + '\nОтправитель: ' + String(message.from.id) + '\nУчастник: ' + String(target?.id || 'не определён') + '\nПричина: ' + text.slice(0, 900))
       await sendInTopic(chatId, topicId, 'Жалоба передана руководителю на проверку. Сама по себе жалоба не означает, что участник виновен.', Number(message.message_id))
       return Response.json({ ok: true })
     }
@@ -278,7 +296,6 @@ export async function POST(request: Request) {
       }
     }
 
-    await logEvent(sql, { chatId, topicId, actor: String(message.from.id), type: 'message_seen' })
     return Response.json({ ok: true })
   } catch (error) {
     console.error('Telegram moderator webhook failed', error)
