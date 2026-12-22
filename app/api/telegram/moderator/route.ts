@@ -153,9 +153,11 @@ async function issueWarning(sql: ReturnType<typeof database>, chatId: string, to
       restricted = true
     } catch (error) {
       await logEvent(sql, { chatId, topicId, actor: 'moderator', target: userId, type: 'restriction_failed', severity: 'error', details: { error: String(error).slice(0, 240) } })
+      await notifyOwner(sql, 'Не удалось ограничить участника ' + userId + '. Проверьте права бота на ограничение участников. Причина: ' + String(error).slice(0, 500))
     }
   }
   await logEvent(sql, { chatId, topicId, actor: 'moderator', target: userId, type: 'warning_issued', severity: 'warning', details: { reason, warningCount, restricted, warningId: rows[0]?.id } })
+  await notifyOwner(sql, 'Нарушение в группе Первогорного. Участник: ' + userId + '\\nПричина: ' + reason + '\\nПредупреждение: ' + warningCount + '/' + threshold + (restricted ? '\\nПрименено временное ограничение.' : ''))
   const mention = '<a href="tg://user?id=' + userId + '">' + String(message.from.first_name || 'Участник').replace(/[<>&]/g, '') + '</a>'
   const safeReason = reason.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   const notice = restricted
@@ -251,7 +253,7 @@ export async function POST(request: Request) {
     const topic = topics.find((item) => String(item.threadId || '') === topicId && item.enabled !== false)
     if (!topic || !topicId) return Response.json({ ok: true, ignored: true })
 
-    const settings = { profanity_enabled: true, spam_enabled: true, advertising_enabled: true, suspicious_links_enabled: true, repeated_messages_enabled: true, ai_answers_enabled: true, ai_moderation_enabled: true, greeting_enabled: true, complaints_enabled: true, night_mode_enabled: false, warnings_before_mute: 2, warning_active_days: 20, mute_duration_minutes: 60, ...(typeof config.settings_json === 'object' ? config.settings_json : {}) }
+    const settings = { profanity_enabled: true, spam_enabled: true, advertising_enabled: true, suspicious_links_enabled: true, repeated_messages_enabled: true, ai_answers_enabled: true, ai_moderation_enabled: true, greeting_enabled: true, complaints_enabled: true, night_mode_enabled: true, warnings_before_mute: 2, warning_active_days: 20, mute_duration_minutes: 60, ...(typeof config.settings_json === 'object' ? config.settings_json : {}) }
 
     if (Array.isArray(message.new_chat_members) && settings.greeting_enabled) {
       for (const member of message.new_chat_members) {
