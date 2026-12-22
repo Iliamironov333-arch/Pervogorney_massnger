@@ -258,7 +258,7 @@ export async function POST(request: Request) {
     const notice = await sql`INSERT INTO messenger.telegram_moderator_topic_notices(chat_id,topic_id)
       VALUES (${chatId},${topicId}) ON CONFLICT DO NOTHING RETURNING chat_id`
     if (notice.length) {
-      await sendInTopic(chatId, topicId, 'ℹ️ В этой теме работает отдельный ИИ-модератор Первогорного. Сообщения могут проверяться автоматическими правилами и Cloudflare Workers AI для выявления нарушений и ответов на вопросы о компании. Не отправляйте сюда пароли, коды доступа и другие секретные данные. Команда /rules показывает правила группы.')
+      await sendInTopic(chatId, topicId, 'ℹ️ В этой теме работает режим модерации существующего Telegram-бота Первогорного. Сообщения могут проверяться автоматическими правилами и Cloudflare Workers AI для выявления нарушений и ответов на вопросы о компании. Не отправляйте сюда пароли, коды доступа и другие секретные данные. Команда /rules показывает правила группы.')
     }
 
     if (Array.isArray(message.new_chat_members) && settings.greeting_enabled) {
@@ -269,7 +269,7 @@ export async function POST(request: Request) {
     }
 
     if (/^\/rules(?:@\w+)?$/i.test(text)) {
-      const rules = String(settings.rules_text || 'В группе работает отдельный Telegram-бот-модератор. Текст сообщений может проверяться автоматическими правилами и ИИ-сервисом для выявления нарушений и ответов на вопросы о Первогорном. Общайтесь уважительно. Не допускаются оскорбления, травля, спам, мошеннические ссылки и реклама без разрешения.')
+      const rules = String(settings.rules_text || 'В существующем Telegram-боте Первогорного работает режим модерации. Текст сообщений может проверяться автоматическими правилами и ИИ-сервисом для выявления нарушений и ответов на вопросы о Первогорном. Общайтесь уважительно. Не допускаются оскорбления, травля, спам, мошеннические ссылки и реклама без разрешения.')
       await sendInTopic(chatId, topicId, rules, Number(message.message_id))
       return Response.json({ ok: true })
     }
