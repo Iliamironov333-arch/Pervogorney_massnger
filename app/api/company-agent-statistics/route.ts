@@ -115,11 +115,7 @@ export async function GET() {
 
     return Response.json({
       mine,
-      employees: employees.map((person: any) => ({
-        ...person,
-        overall: undefined,
-        criteria: undefined,
-      })),
+      employees,
       summary,
       scope: isOwner ? 'company' : 'personal',
       updatedAt: new Date().toISOString(),
