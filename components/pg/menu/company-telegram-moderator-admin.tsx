@@ -149,10 +149,10 @@ export function CompanyTelegramModeratorAdmin() {
     </div>
 
     <div className="rounded-2xl border border-border/70 bg-background/25 p-3 text-sm">
-      <p className="font-semibold">Подключение отдельного бота</p>
-      <p className="mt-1 text-xs leading-5 text-muted-foreground">Создайте нового бота через @BotFather. Его токен и отдельный секрет webhook добавляются в Cloudflare Secrets как MODERATOR_BOT_TOKEN и MODERATOR_WEBHOOK_SECRET. Не вставляйте токен в это поле и не отправляйте его в чат.</p>
+      <p className="font-semibold">Подключение существующего Telegram-бота</p>
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">Используется уже существующий Telegram-бот, через который открывается Первогорный Mini App. Создавать второго бота и менять кнопку запуска Mini App не нужно. Для защиты входящих обновлений добавьте только MODERATOR_WEBHOOK_SECRET в Cloudflare Secrets.</p>
       <div className="mt-3 flex flex-wrap gap-2 text-xs">
-        <span className={'flex items-center gap-1 rounded-full px-2.5 py-1 ' + (botConfigured ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-700')}><CircleAlert className="size-3.5" />Токен: {botConfigured ? 'добавлен' : 'не добавлен'}</span>
+        <span className={'flex items-center gap-1 rounded-full px-2.5 py-1 ' + (botConfigured ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-700')}><CircleAlert className="size-3.5" />Бот Mini App: {botConfigured ? 'подключён' : 'токен не настроен'}</span>
         <span className={'flex items-center gap-1 rounded-full px-2.5 py-1 ' + (webhookSecretConfigured ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-700')}>Секрет webhook: {webhookSecretConfigured ? 'добавлен' : 'не добавлен'}</span>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
