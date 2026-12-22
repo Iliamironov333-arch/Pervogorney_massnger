@@ -91,3 +91,10 @@ CREATE TABLE IF NOT EXISTS messenger.telegram_moderator_questions (
 );
 CREATE INDEX IF NOT EXISTS telegram_moderator_questions_status_idx
   ON messenger.telegram_moderator_questions(status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS messenger.telegram_moderator_topic_notices (
+  chat_id text NOT NULL,
+  topic_id text NOT NULL,
+  sent_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (chat_id, topic_id)
+);
