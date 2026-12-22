@@ -266,7 +266,7 @@ export async function POST(request: Request) {
 
     if (Array.isArray(message.new_chat_members) && settings.greeting_enabled) {
       for (const member of message.new_chat_members) {
-        if (!member.is_bot) await sendInTopic(chatId, topicId, String(settings.greeting_text || 'Добро пожаловать в Первогорный, {name}!').replace(/\\{name\\}/g, String(member.first_name || 'участник').slice(0, 80)))
+        if (!member.is_bot) await sendInTopic(chatId, topicId, String(settings.greeting_text || 'Добро пожаловать в Первогорный, {name}!').replace(/\{name\}/g, String(member.first_name || 'участник').slice(0, 80)))
       }
       return Response.json({ ok: true })
     }
