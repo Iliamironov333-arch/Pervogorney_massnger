@@ -78,7 +78,7 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
     groupRules: String(settings.rules_text || ''),
     publishedNews: news,
   }
-  const prompt = 'Ты — официальный информационный помощник компании «Первогорный». Отвечай на русском, спокойно и кратко. Используй только переданные факты и правила из сообщения. Не придумывай внутренние правила, размеры выплат, должности, сроки и решения руководителя. Не раскрывай личные данные сотрудников, секреты и административную информацию. Если точного ответа нет, прямо скажи, что данных недостаточно, и предложи обратиться к руководителю. Не обещай выполнять действия от имени руководства.'
+  const prompt = String(settings.ai_instructions || 'Ты — официальный информационный помощник компании «Первогорный». Отвечай только по вопросам компании, используя подтверждённые сведения. Если ответа нет, передай вопрос руководителю.') + ' Отвечай на русском. Не придумывай правила, размеры выплат, должности, сроки и решения руководителя. Не раскрывай личные данные сотрудников, секреты и административную информацию. Не отвечай на вопросы об Агентстве подарков.'
   const result = await ai.run(MODEL, {
     messages: [
       { role: 'system', content: prompt + '\nКонтекст компании: ' + JSON.stringify(context) },
@@ -138,7 +138,7 @@ async function issueWarning(sql: ReturnType<typeof database>, chatId: string, to
     WHERE chat_id=${chatId} AND telegram_user_id=${userId}
       AND cancelled_at IS NULL AND active_until>now()`
   const warningCount = Number(active[0]?.count || 0)
-  const threshold = Math.max(1, Math.min(20, Number(settings.warnings_before_mute) || 2))
+  const threshold = Math.max(1, Math.min(20, Number(settings.warnings_before_restriction || settings.warnings_before_mute) || 2))
   let restricted = false
   if (warningCount >= threshold) {
     const minutes = Math.max(1, Math.min(10080, Number(settings.mute_duration_minutes) || 60))
@@ -177,16 +177,19 @@ function detectLocalViolation(text: string, settings: any) {
   return null
 }
 
-function isNightTime() {
+function isNightTime(start = '23:00', end = '07:00') {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yekaterinburg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date())
-  const hour = Number(parts.find((part) => part.type === 'hour')?.value || '0')
-  return hour >= 23 || hour < 7
+  const current = Number((parts.find((part) => part.type === 'hour')?.value || '0') + (parts.find((part) => part.type === 'minute')?.value || '0'))
+  const from = Number(String(start || '23:00').replace(':', ''))
+  const to = Number(String(end || '07:00').replace(':', ''))
+  if (from === to) return false
+  return from > to ? current >= from || current < to : current >= from && current < to
 }
 
-async function detectAiViolation(text: string, nightMode = false) {
+async function detectAiViolation(text: string, settings: any) {
   const ai = (env as unknown as { AI?: AiBinding }).AI
   if (!ai || text.length < 3) return null
-  const prompt = 'Проверь сообщение для модерации официальной группы. Верни только JSON вида {"violation":false,"category":"none","reason":""}. Категории: profanity, insult, harassment, spam, advertising, suspicious_link. Учитывай контекст. Не считай нарушением дружескую шутку, цитату без поддержки оскорбления, обычное несогласие, нейтральное упоминание бренда или безопасную ссылку. При сомнении violation=false. Не придумывай нарушения.' + (nightMode && isNightTime() ? ' Сейчас ночной режим по Екатеринбургу: внимательнее оценивай агрессивные обращения и травлю, но не запрещай спокойные разговоры.' : '')
+  const prompt = String(settings.moderation_instructions || 'Проверь сообщение для модерации официальной группы Первогорного. Учитывай контекст, не наказывай за шутки и цитаты, при сомнении передавай руководителю.') + ' Верни только JSON вида {"violation":false,"category":"none","reason":""}. Категории: profanity, insult, harassment, spam, advertising, suspicious_link. Не считай нарушением дружескую шутку, цитату без поддержки оскорбления, обычное несогласие, нейтральное упоминание бренда или безопасную ссылку. При сомнении violation=false. Не придумывай нарушения. Дополнительные правила: ' + JSON.stringify({profanity:settings.profanity_rules,spam:settings.spam_rules,advertising:settings.advertising_rules,links:settings.links_rules,repeated:settings.repeated_rules,media:settings.media_rules,complaints:settings.complaints_rules}) + (settings.night_mode_enabled && isNightTime(settings.night_start,settings.night_end) ? ' Сейчас ночной режим по Екатеринбургу: ' + String(settings.night_rules || '') : '')
   try {
     const result = await ai.run(MODEL, {
       messages: [{ role: 'system', content: prompt }, { role: 'user', content: text.slice(0, 1200) }],
@@ -253,7 +256,7 @@ export async function POST(request: Request) {
     const topic = topics.find((item) => String(item.threadId || '') === topicId && item.enabled !== false)
     if (!topic || !topicId) return Response.json({ ok: true, ignored: true })
 
-    const settings = { profanity_enabled: true, spam_enabled: true, advertising_enabled: true, suspicious_links_enabled: true, repeated_messages_enabled: true, ai_answers_enabled: true, ai_moderation_enabled: true, greeting_enabled: true, complaints_enabled: true, night_mode_enabled: true, warnings_before_mute: 2, warning_active_days: 20, mute_duration_minutes: 60, ...(typeof config.settings_json === 'object' ? config.settings_json : {}) }
+    const settings = { profanity_enabled: true, spam_enabled: true, advertising_enabled: true, suspicious_links_enabled: true, repeated_messages_enabled: true, media_checks_enabled: true, ai_answers_enabled: true, ai_group_members_answers: true, ai_moderation_enabled: true, greeting_enabled: true, rules_enabled: true, complaints_enabled: true, night_mode_enabled: true, warnings_before_mute: 2, warnings_before_restriction: 2, warning_active_days: 20, warning_history_days: 60, mute_duration_minutes: 60, restriction_duration_hours: 24, night_start: '23:00', night_end: '07:00', ...(typeof config.settings_json === 'object' ? config.settings_json : {}) }
 
     const notice = await sql`INSERT INTO messenger.telegram_moderator_topic_notices(chat_id,topic_id)
       VALUES (${chatId},${topicId}) ON CONFLICT DO NOTHING RETURNING chat_id`
@@ -263,7 +266,7 @@ export async function POST(request: Request) {
 
     if (Array.isArray(message.new_chat_members) && settings.greeting_enabled) {
       for (const member of message.new_chat_members) {
-        if (!member.is_bot) await sendInTopic(chatId, topicId, 'Добро пожаловать, ' + String(member.first_name || 'участник').slice(0, 80) + '! Рады видеть вас в Первогорном. Пожалуйста, соблюдайте правила общения.')
+        if (!member.is_bot) await sendInTopic(chatId, topicId, String(settings.greeting_text || 'Добро пожаловать в Первогорный, {name}!').replace(/\\{name\\}/g, String(member.first_name || 'участник').slice(0, 80)))
       }
       return Response.json({ ok: true })
     }
@@ -291,7 +294,7 @@ export async function POST(request: Request) {
       if (!admin) {
         const local = detectLocalViolation(text, settings)
         let violation = local
-        if (!violation && settings.ai_moderation_enabled !== false) violation = await detectAiViolation(text, settings.night_mode_enabled === true)
+        if (!violation && settings.ai_moderation_enabled !== false) violation = await detectAiViolation(text, settings)
         if (violation) {
           const enabled = violation.category === 'profanity' ? settings.profanity_enabled !== false
             : violation.category === 'suspicious_link' ? settings.suspicious_links_enabled !== false
@@ -322,7 +325,7 @@ export async function POST(request: Request) {
           }
         }
       }
-      if (settings.ai_answers_enabled && isCompanyQuestion(text)) {
+      if (settings.ai_answers_enabled !== false && settings.ai_group_members_answers !== false && isCompanyQuestion(text)) {
         await answerCompanyQuestion(sql, chatId, topicId, message, text, settings)
       }
     }
