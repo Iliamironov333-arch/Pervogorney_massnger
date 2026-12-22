@@ -255,6 +255,12 @@ export async function POST(request: Request) {
 
     const settings = { profanity_enabled: true, spam_enabled: true, advertising_enabled: true, suspicious_links_enabled: true, repeated_messages_enabled: true, ai_answers_enabled: true, ai_moderation_enabled: true, greeting_enabled: true, complaints_enabled: true, night_mode_enabled: true, warnings_before_mute: 2, warning_active_days: 20, mute_duration_minutes: 60, ...(typeof config.settings_json === 'object' ? config.settings_json : {}) }
 
+    const notice = await sql`INSERT INTO messenger.telegram_moderator_topic_notices(chat_id,topic_id)
+      VALUES (${chatId},${topicId}) ON CONFLICT DO NOTHING RETURNING chat_id`
+    if (notice.length) {
+      await sendInTopic(chatId, topicId, 'ℹ️ В этой теме работает отдельный ИИ-модератор Первогорного. Сообщения могут проверяться автоматическими правилами и Cloudflare Workers AI для выявления нарушений и ответов на вопросы о компании. Не отправляйте сюда пароли, коды доступа и другие секретные данные. Команда /rules показывает правила группы.')
+    }
+
     if (Array.isArray(message.new_chat_members) && settings.greeting_enabled) {
       for (const member of message.new_chat_members) {
         if (!member.is_bot) await sendInTopic(chatId, topicId, 'Добро пожаловать, ' + String(member.first_name || 'участник').slice(0, 80) + '! Рады видеть вас в Первогорном. Пожалуйста, соблюдайте правила общения.')
