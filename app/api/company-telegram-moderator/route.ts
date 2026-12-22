@@ -114,7 +114,7 @@ export async function POST(request: Request) {
     if (body.action === 'setWebhook') {
       const secret = String(secrets.MODERATOR_WEBHOOK_SECRET || '')
       if (secret.length < 24) return Response.json({ error: 'Добавьте MODERATOR_WEBHOOK_SECRET длиной не менее 24 символов в секреты Cloudflare.' }, { status: 400 })
-      const url = new URL('/api/telegram/moderator', request.url).toString()
+      const url = 'https://pervogorny-messenger.iliamironov333.workers.dev/api/telegram/moderator'
       const result = await telegram('setWebhook', {
         url,
         secret_token: secret,
