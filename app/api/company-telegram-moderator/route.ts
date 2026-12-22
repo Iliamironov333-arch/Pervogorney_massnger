@@ -55,7 +55,7 @@ function normalizeSettings(value: unknown) {
     ai_answers_enabled: bool('ai_answers_enabled', true),
     greeting_enabled: bool('greeting_enabled', true),
     complaints_enabled: bool('complaints_enabled', true),
-    night_mode_enabled: bool('night_mode_enabled', false),
+    night_mode_enabled: bool('night_mode_enabled', true),
     warnings_before_mute: number('warnings_before_mute', 2, 1, 20),
     warning_active_days: number('warning_active_days', 20, 1, 365),
     mute_duration_minutes: number('mute_duration_minutes', 60, 1, 10080),
