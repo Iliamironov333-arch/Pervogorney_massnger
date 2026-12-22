@@ -34,7 +34,7 @@ function normalizeTopics(value: unknown) {
     const item = source[index] && typeof source[index] === 'object' ? source[index] as Record<string, unknown> : {}
     const threadId = String(item.threadId || '').trim()
     const name = String(item.name || ('Тема ' + (index + 1))).trim().slice(0, 48)
-    return { name: name || ('Тема ' + (index + 1)), threadId: /^\d{1,20}$/.test(threadId) ? threadId : '', enabled: item.enabled !== false }
+    return { name: name || ('Тема ' + (index + 1)), threadId: /^\d{1,20}$/.test(threadId) && Number(threadId) > 0 ? threadId : '', enabled: item.enabled !== false }
   })
 }
 
@@ -158,8 +158,8 @@ export async function POST(request: Request) {
     const topics = normalizeTopics(body.topics)
     const settings = normalizeSettings(body.settings)
     const enabled = body.enabled === true
-    if (enabled && (!groupChatId || topics.some((topic) => !topic.threadId))) {
-      return Response.json({ error: 'Чтобы включить бота, укажите ID группы и ID всех четырёх тем.' }, { status: 400 })
+    if (enabled && (!groupChatId || topics.some((topic) => !topic.threadId) || new Set(topics.map((topic) => topic.threadId)).size !== 4)) {
+      return Response.json({ error: 'Чтобы включить бота, укажите ID группы и четыре разных ID тем.' }, { status: 400 })
     }
     await sql`INSERT INTO messenger.telegram_moderator_settings
       (id,enabled,group_chat_id,topics,settings_json,updated_by,updated_at)
