@@ -65,7 +65,7 @@ function isCompanyQuestion(text: string) {
   return questionLike && companyLike
 }
 
-async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: string, topicId: string, message: any, text: string) {
+async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: string, topicId: string, message: any, text: string, settings: any) {
   const ai = (env as unknown as { AI?: AiBinding }).AI
   if (!ai) return false
   const news = await sql`SELECT title,description,published_at
@@ -75,6 +75,7 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
     LIMIT 8`
   const context = {
     company: 'Первогорный — корпоративная платформа и компания с внутренними правилами, сотрудниками, заданиями, новостями и форумными обсуждениями.',
+    groupRules: String(settings.rules_text || ''),
     publishedNews: news,
   }
   const prompt = 'Ты — официальный информационный помощник компании «Первогорный». Отвечай на русском, спокойно и кратко. Используй только переданные факты и правила из сообщения. Не придумывай внутренние правила, размеры выплат, должности, сроки и решения руководителя. Не раскрывай личные данные сотрудников, секреты и административную информацию. Если точного ответа нет, прямо скажи, что данных недостаточно, и предложи обратиться к руководителю. Не обещай выполнять действия от имени руководства.'
@@ -156,9 +157,10 @@ async function issueWarning(sql: ReturnType<typeof database>, chatId: string, to
   }
   await logEvent(sql, { chatId, topicId, actor: 'moderator', target: userId, type: 'warning_issued', severity: 'warning', details: { reason, warningCount, restricted, warningId: rows[0]?.id } })
   const mention = '<a href="tg://user?id=' + userId + '">' + String(message.from.first_name || 'Участник').replace(/[<>&]/g, '') + '</a>'
+  const safeReason = reason.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   const notice = restricted
     ? '🔇 ' + mention + ', выдано предупреждение №' + warningCount + '. Временное ограничение действует ' + (Number(settings.mute_duration_minutes) || 60) + ' мин.'
-    : '⚠️ ' + mention + ', сообщение удалено: ' + reason + '. Предупреждение ' + warningCount + '/' + threshold + '.'
+    : '⚠️ ' + mention + ', сообщение удалено: ' + safeReason + '. Предупреждение ' + warningCount + '/' + threshold + '.'
   await telegram('sendMessage', { chat_id: chatId, message_thread_id: Number(topicId), text: notice, parse_mode: 'HTML' })
 }
 
@@ -216,6 +218,14 @@ export async function POST(request: Request) {
       const accepted = await sql`INSERT INTO messenger.telegram_moderator_updates(update_id)
         VALUES (${Number(update.update_id)}) ON CONFLICT DO NOTHING RETURNING update_id`
       if (!accepted.length) return Response.json({ ok: true, duplicate: true })
+      if (Number(update.update_id) % 100 === 0) {
+        await Promise.all([
+          sql`DELETE FROM messenger.telegram_moderator_updates WHERE received_at < now() - interval '7 days'`,
+          sql`DELETE FROM messenger.telegram_moderator_message_fingerprints WHERE created_at < now() - interval '2 days'`,
+          sql`DELETE FROM messenger.telegram_moderator_events WHERE created_at < now() - interval '180 days'`,
+          sql`DELETE FROM messenger.telegram_moderator_warnings WHERE active_until < now() - interval '60 days' AND cancelled_at IS NOT NULL`,
+        ])
+      }
     }
     const row = await sql`SELECT enabled,group_chat_id,topics,settings_json
       FROM messenger.telegram_moderator_settings WHERE id=1 LIMIT 1`
@@ -305,7 +315,7 @@ export async function POST(request: Request) {
         }
       }
       if (settings.ai_answers_enabled && isCompanyQuestion(text)) {
-        await answerCompanyQuestion(sql, chatId, topicId, message, text)
+        await answerCompanyQuestion(sql, chatId, topicId, message, text, settings)
       }
     }
 
