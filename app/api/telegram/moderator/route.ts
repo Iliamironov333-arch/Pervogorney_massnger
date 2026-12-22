@@ -223,7 +223,7 @@ export async function POST(request: Request) {
     const text = String(message.text || message.caption || '').trim()
 
     if (/^\/id(?:@\w+)?$/i.test(text) && topicId) {
-      await sendInTopic(chatId, topicId, 'ID группы: ' + chatId + '\\nID темы: ' + topicId, Number(message.message_id))
+      await sendInTopic(chatId, topicId, 'ID группы: ' + chatId + '\nID темы: ' + topicId, Number(message.message_id))
       return Response.json({ ok: true, id_command: true })
     }
 
