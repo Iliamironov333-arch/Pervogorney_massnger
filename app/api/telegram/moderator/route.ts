@@ -214,21 +214,28 @@ export async function POST(request: Request) {
     const row = await sql`SELECT enabled,group_chat_id,topics,settings_json
       FROM messenger.telegram_moderator_settings WHERE id=1 LIMIT 1`
     const config = row[0]
-    if (!config || !config.enabled || !config.group_chat_id) return Response.json({ ok: true, inactive: true })
+    if (!config) return Response.json({ ok: true, inactive: true })
 
     const message = update.message || update.edited_message
-    if (!message || String(message.chat?.id) !== String(config.group_chat_id) || !message.from || message.from.is_bot) {
-      return Response.json({ ok: true, ignored: true })
-    }
+    if (!message || !message.chat || !message.from || message.from.is_bot) return Response.json({ ok: true, ignored: true })
+    const chatId = String(message.chat.id)
     const topicId = String(message.message_thread_id || '')
+    const text = String(message.text || message.caption || '').trim()
+
+    if (/^\/id(?:@\w+)?$/i.test(text) && topicId) {
+      await sendInTopic(chatId, topicId, 'ID группы: ' + chatId + '\\nID темы: ' + topicId, Number(message.message_id))
+      return Response.json({ ok: true, id_command: true })
+    }
+
+    if (!config.enabled || !config.group_chat_id || chatId !== String(config.group_chat_id)) {
+      return Response.json({ ok: true, inactive: true })
+    }
     let topics: any[] = []
     try { topics = Array.isArray(config.topics) ? config.topics : JSON.parse(String(config.topics || '[]')) } catch {}
     const topic = topics.find((item) => String(item.threadId || '') === topicId && item.enabled !== false)
     if (!topic || !topicId) return Response.json({ ok: true, ignored: true })
 
     const settings = { profanity_enabled: true, spam_enabled: true, advertising_enabled: true, suspicious_links_enabled: true, repeated_messages_enabled: true, ai_answers_enabled: true, ai_moderation_enabled: true, greeting_enabled: true, complaints_enabled: true, warnings_before_mute: 2, warning_active_days: 20, mute_duration_minutes: 60, ...(typeof config.settings_json === 'object' ? config.settings_json : {}) }
-    const chatId = String(message.chat.id)
-    const text = String(message.text || message.caption || '').trim()
 
     if (Array.isArray(message.new_chat_members) && settings.greeting_enabled) {
       for (const member of message.new_chat_members) {
