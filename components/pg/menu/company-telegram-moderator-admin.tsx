@@ -27,7 +27,7 @@ const defaultSettings: ModeratorSettings = {
   ai_moderation_enabled: true, ai_answers_enabled: true, greeting_enabled: true,
   complaints_enabled: true, night_mode_enabled: false, warnings_before_mute: 2,
   warning_active_days: 20, mute_duration_minutes: 60,
-  rules_text: 'Общайтесь уважительно. Оскорбления, травля, спам, мошеннические ссылки и реклама без разрешения запрещены.',
+  rules_text: 'В группе работает отдельный Telegram-бот-модератор. Текст сообщений может проверяться автоматическими правилами и ИИ-сервисом для выявления нарушений и ответов на вопросы о Первогорном. Общайтесь уважительно. Оскорбления, травля, спам, мошеннические ссылки и реклама без разрешения запрещены.',
 }
 type EventItem = { id: number; event_type: string; severity: string; actor_telegram_id?: string; target_telegram_id?: string; created_at: string; details?: unknown }
 type Complaint = { id: number; topic_id: string; reporter_telegram_id: string; target_telegram_id?: string; reason?: string; created_at: string }
