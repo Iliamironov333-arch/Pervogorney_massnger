@@ -114,7 +114,6 @@ export function CompanyStatisticsView() {
   const isCompany = data?.scope === 'company'
   const metrics = isCompany ? summary : mine
   const people = (data?.employees || []) as Person[]
-  const completion = metrics.assigned ? Math.round(metrics.completed / metrics.assigned * 100) : null
 
   return (
     <section className="flex flex-col gap-4">
@@ -155,7 +154,6 @@ export function CompanyStatisticsView() {
               ? `За неделю команда завершила ${number(summary.completedThisWeek || 0)} заданий. Сейчас активны ${number(summary.activeEmployeesThisWeek || 0)} сотрудников из ${number(summary.employees || 0)}.`
               : `За неделю завершено ${number(mine.completedThisWeek || 0)} заданий. За месяц отмечено ${number(mine.workdays || 0)} рабочих дней.`}
           </p>
-          {completion !== null ? <p className="mt-1 text-xs text-muted-foreground">Доля завершённых заданий за месяц: {completion}% — справочная статистика, не оценка сотрудника.</p> : null}
         </div>
       </div>
 
