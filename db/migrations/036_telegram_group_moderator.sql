@@ -1,4 +1,4 @@
--- Separate Telegram moderator bot for the four official company forum topics.
+-- Moderation settings and event history for the existing Telegram Mini App bot.
 CREATE TABLE IF NOT EXISTS messenger.telegram_moderator_settings (
   id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   enabled boolean NOT NULL DEFAULT false,
