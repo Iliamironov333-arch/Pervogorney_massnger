@@ -20,6 +20,7 @@ export default defineConfig({
       NEON_AUTH_COOKIE_SECRET: bindings.secret(),
       TELEGRAM_BOT_TOKEN: bindings.secret(),
       MODERATOR_WEBHOOK_SECRET: bindings.secret(),
+      COMPANY_DB: bindings.d1({ id: "db460f15-4bcb-4748-b39b-f0ed69543efd", name: "pervogorny-database" }),
       CLOUDINARY_CLOUD_NAME: bindings.secret(),
       CLOUDINARY_API_KEY: bindings.secret(),
       CLOUDINARY_API_SECRET: bindings.secret(),
