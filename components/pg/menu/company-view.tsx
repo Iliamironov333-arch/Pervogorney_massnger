@@ -6,6 +6,7 @@ import {
   Newspaper, Plus, Percent, Scale, Send, ShieldCheck, Sparkles, Trash2, Trophy, Users, X,
 } from 'lucide-react'
 import { uploadCompanyNewsImage } from '@/lib/pg/upload-company-news-image'
+import { CompanyTelegramModeratorAdmin } from './company-telegram-moderator-admin'
 
 type CompanyNews = {
   id: string
@@ -328,6 +329,7 @@ export function CompanyNewsAdmin() {
 
   return <section className="glass glass-sheen space-y-4 rounded-3xl border border-white/50 p-4 shadow-xl shadow-slate-900/10">
     <div className="flex items-center gap-3"><span className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary"><ShieldCheck className="size-5" /></span><div><h3 className="font-bold">Новости компании</h3><p className="text-xs text-muted-foreground">Публикации и проверка материалов сотрудников</p></div></div>
+    <CompanyTelegramModeratorAdmin />
     <div className="space-y-3 rounded-2xl border border-border/70 bg-background/25 p-3">
       <h4 className="font-semibold">Создать главную новость</h4>
       <ImageField imageUrl={imageUrl} uploading={uploading} onFile={(file) => void chooseImage(file)} />
