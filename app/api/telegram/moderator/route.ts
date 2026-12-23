@@ -130,8 +130,8 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
       all("SELECT title,description,event_type,starts_at,ends_at,related_type FROM calendar_events ORDER BY starts_at DESC LIMIT 50"),
       all("SELECT title,description,status,progress,start_date,due_date FROM projects ORDER BY created_at DESC LIMIT 50"),
       all("SELECT name,unit_name,description FROM fruits WHERE active=1 ORDER BY sort_order LIMIT 50"),
-      all("SELECT e.full_name,f.name AS fruit_name,SUM(sa.quantity) AS quantity,SUM(sa.amount) AS amount,sp.title AS period_title,sp.status AS period_status FROM salary_accruals sa JOIN employees e ON e.id=sa.employee_id LEFT JOIN fruits f ON f.id=sa.fruit_id LEFT JOIN salary_periods sp ON sp.id=sa.salary_period_id GROUP BY e.id,sa.fruit_id,sp.id ORDER BY MAX(sa.created_at) DESC LIMIT 100"),
-      all("SELECT e.full_name,l.name AS league,h.action,h.reason,h.created_at FROM employee_league_history h JOIN employees e ON e.id=h.employee_id LEFT JOIN leagues l ON l.id=h.league_id ORDER BY h.created_at DESC LIMIT 100"),
+      all("SELECT e.full_name,f.name AS fruit_name,SUM(sa.quantity) AS quantity,sp.title AS period_title,sp.status AS period_status FROM salary_accruals sa JOIN employees e ON e.id=sa.employee_id LEFT JOIN fruits f ON f.id=sa.fruit_id LEFT JOIN salary_periods sp ON sp.id=sa.salary_period_id GROUP BY e.id,sa.fruit_id,sp.id ORDER BY MAX(sa.created_at) DESC LIMIT 100"),
+      all("SELECT e.full_name,l.name AS league,h.action,h.created_at FROM employee_league_history h JOIN employees e ON e.id=h.employee_id LEFT JOIN leagues l ON l.id=h.league_id ORDER BY h.created_at DESC LIMIT 100"),
       all("SELECT document_number,document_type,title,status,updated_at FROM documents WHERE status='approved' ORDER BY updated_at DESC LIMIT 50"),
     ])
     platform = {
