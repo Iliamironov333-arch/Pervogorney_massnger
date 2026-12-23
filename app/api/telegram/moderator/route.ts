@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless'
 import { env } from 'cloudflare:workers'
+import { companyLeagues, getLeagueProgress } from '@/lib/company/leagues'
 
 export const runtime = 'edge'
 
@@ -59,48 +60,172 @@ async function sendInTopic(chatId: string, topicId: string, text: string, replyT
   })
 }
 
-function isCompanyQuestion(text: string) {
-  const questionLike = /[?？]|\b(кто|что|где|когда|почему|зачем|как|сколько|какие|какой|можно ли|разрешено ли)\b/i.test(text)
-  const companyLike = /(первогорн|компан|сотрудник|руковод|началь|правил|кубк|изумруд|токен|лига|професс|задан|событи|отпуск|штраф|работ|должност|преми|новост)/i.test(text)
-  return questionLike && companyLike
+async function isCompanyQuestion(text: string, settings: any) {
+  const normalized = text.trim()
+  if (normalized.length < 5) return false
+  const questionLike = /[?？]|\b(кто|что|где|когда|почему|зачем|как|сколько|какие|какой|можно ли|разрешено ли|расскажи|покажи|найди|проверь|объясни|уточни)\b/i.test(normalized)
+  if (!questionLike) return false
+  const ai = (env as unknown as { AI?: AiBinding }).AI
+  if (!ai) return false
+  try {
+    const result = await ai.run(MODEL, {
+      messages: [
+        { role: 'system', content: 'Определи, относится ли сообщение именно к компании «Первогорный» и её мини-приложению: правила, руководство, сотрудники, кубки, лиги, титулы, профессии, рабочие проценты, фрукты, изумруды, Tokens, задания, события, новости, опросы, проекты и внутренние функции компании. Верни только JSON: {"related":true} или {"related":false}. Если вопрос общий, бытовой, школьный, развлекательный, политический, о другой организации, об «Агентстве подарков» или связь с Первогорным неочевидна — false. Не считай одно лишь нахождение в групповом чате достаточным основанием.' },
+        { role: 'user', content: normalized.slice(0, 1000) },
+      ],
+      max_tokens: 40,
+      temperature: 0,
+    })
+    const raw = String(result?.response || '')
+    const match = raw.match(/\{[\s\S]*\}/)
+    if (!match) return false
+    return JSON.parse(match[0]).related === true
+  } catch {
+    return false
+  }
 }
 
 async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: string, topicId: string, message: any, text: string, settings: any) {
   const ai = (env as unknown as { AI?: AiBinding }).AI
   if (!ai) return false
-  const news = await sql`SELECT title,description,published_at
-    FROM messenger.company_news
-    WHERE status='published'
-    ORDER BY is_featured DESC,published_at DESC NULLS LAST,created_at DESC
-    LIMIT 8`
-  const context = {
-    company: 'Первогорный — корпоративная платформа и компания с внутренними правилами, сотрудниками, заданиями, новостями и форумными обсуждениями.',
-    groupRules: String(settings.rules_text || ''),
-    publishedNews: news,
+
+  const [news, staffRows, totalsRows, tasks, events, polls, linkedRows] = await Promise.all([
+    sql\`SELECT title,description,published_at
+      FROM messenger.company_news
+      WHERE status='published'
+      ORDER BY is_featured DESC,published_at DESC NULLS LAST,created_at DESC
+      LIMIT 30\`,
+    sql\`SELECT
+        COALESCE(NULLIF(p.display_name,''),u.name,'Сотрудник') AS name,
+        COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) AS profession,
+        COALESCE(e.cups,0)::int AS cups,
+        COALESCE(e.work_percent,100)::int AS work_percent,
+        COALESCE(e.emeralds,0)::int AS emeralds,
+        COALESCE(e.fruits,0)::int AS fruits,
+        e.employee_rank
+      FROM neon_auth."user" u
+      LEFT JOIN messenger.profiles p ON p.user_id=u.id::text
+      LEFT JOIN messenger.company_employees e ON e.user_id=u.id::text
+      WHERE COALESCE(u.banned,false)=false AND u.role<>'owner'
+      ORDER BY COALESCE(e.cups,0) DESC, name ASC
+      LIMIT 100\`,
+    sql\`SELECT
+        COUNT(*)::int AS employees,
+        COALESCE(SUM(COALESCE(e.cups,0)),0)::int AS cups,
+        COALESCE(SUM(COALESCE(e.work_percent,0)),0)::int AS work_percent,
+        COALESCE(SUM(COALESCE(e.emeralds,0)),0)::int AS emeralds,
+        COALESCE(SUM(COALESCE(e.fruits,0)),0)::int AS fruits
+      FROM neon_auth."user" u
+      LEFT JOIN messenger.company_employees e ON e.user_id=u.id::text
+      WHERE COALESCE(u.banned,false)=false AND u.role<>'owner'\`,
+    sql\`SELECT t.title,t.description,t.profession,t.due_at,t.status,t.tokens_reward,
+        COUNT(a.id)::int AS assigned_count,
+        COUNT(a.id) FILTER(WHERE a.status='completed')::int AS completed_count
+      FROM messenger.company_tasks t
+      LEFT JOIN messenger.company_task_assignments a ON a.task_id=t.id
+      WHERE t.status IN ('active','overdue')
+      GROUP BY t.id
+      ORDER BY t.due_at ASC
+      LIMIT 30\`,
+    sql\`SELECT title,description,starts_at,ends_at,all_day,bonus_fruits,bonus_cups,bonus_percent,recurrence
+      FROM messenger.company_events
+      WHERE starts_at >= now()-interval '30 days'
+      ORDER BY starts_at DESC
+      LIMIT 30\`,
+    sql\`SELECT title,description,options,status,ends_at,created_at
+      FROM messenger.company_polls
+      WHERE status='active'
+      ORDER BY created_at DESC
+      LIMIT 20\`,
+    sql\`SELECT ta.user_id::text AS user_id,u.role,
+        COALESCE(NULLIF(p.display_name,''),u.name,'Участник') AS name
+      FROM messenger.telegram_accounts ta
+      JOIN neon_auth."user" u ON u.id=ta.user_id
+      LEFT JOIN messenger.profiles p ON p.user_id=u.id::text
+      WHERE ta.telegram_user_id=\${String(message.from.id)}
+        AND COALESCE(u.banned,false)=false
+      LIMIT 1\`,
+  ])
+
+  const staff = staffRows.map((row: any) => {
+    const progress = getLeagueProgress(Number(row.cups || 0), false)
+    return {
+      name: String(row.name || 'Сотрудник'),
+      professions: Array.isArray(row.profession) ? row.profession : ['Разнорабочий'],
+      cups: Number(row.cups || 0),
+      league: progress.leagueName,
+      level: progress.levelName,
+      nextLevel: progress.nextLevel,
+      nextCups: progress.nextCups,
+      workPercent: Number(row.work_percent ?? 100),
+      emeralds: Number(row.emeralds || 0),
+      fruits: Number(row.fruits || 0),
+      title: row.employee_rank || null,
+    }
+  })
+
+  const myAccount = linkedRows[0] || null
+  let myWallet = null
+  let myAssignments: any[] = []
+  if (myAccount) {
+    const [walletRows, assignmentRows] = await Promise.all([
+      sql\`SELECT progress_tokens,week_number,active_days,week_start
+        FROM messenger.company_token_wallets
+        WHERE user_id=\${String(myAccount.user_id)}
+        LIMIT 1\`,
+      sql\`SELECT t.title,t.description,t.due_at,t.status,a.status AS assignment_status,t.tokens_reward
+        FROM messenger.company_task_assignments a
+        JOIN messenger.company_tasks t ON t.id=a.task_id
+        WHERE a.user_id=\${String(myAccount.user_id)}
+        ORDER BY t.due_at DESC
+        LIMIT 15\`,
+    ])
+    myWallet = walletRows[0] || null
+    myAssignments = assignmentRows
   }
-  const prompt = String(settings.ai_instructions || 'Ты — официальный информационный помощник компании «Первогорный». Отвечай только по вопросам компании, используя подтверждённые сведения. Если ответа нет, передай вопрос руководителю.') + ' Отвечай на русском. Не придумывай правила, размеры выплат, должности, сроки и решения руководителя. Не раскрывай личные данные сотрудников, секреты и административную информацию. Не отвечай на вопросы об Агентстве подарков.'
+
+  const context = {
+    company: 'Первогорный — компания и корпоративная платформа с сотрудниками, правилами, лигами, заданиями, новостями, событиями и опросами.',
+    groupRules: String(settings.rules_text || ''),
+    companyStats: totalsRows[0] || {},
+    employees: staff,
+    leagueDirectory: companyLeagues.map((league) => ({
+      name: league.name,
+      levels: league.levels.map((level) => ({ name: level.name, cups: level.cups ?? null })),
+    })),
+    publishedNews: news,
+    activeTasks: tasks,
+    companyEvents: events,
+    activePolls: polls,
+    requestingMember: myAccount ? { name: myAccount.name, role: myAccount.role } : null,
+    requestingMemberTokenWallet: myWallet,
+    requestingMemberTasks: myAssignments,
+  }
+
+  const prompt = String(settings.ai_instructions || 'Ты — официальный информационный помощник компании «Первогорный». Отвечай только по вопросам компании, используя подтверждённые сведения. Если ответа нет, передай вопрос руководителю.') +
+    ' Отвечай на русском. Используй переданный контекст мини-приложения как актуальный источник данных. Ищи точные совпадения по именам, суммам, статусам, названиям заданий, событий, новостей и лиг. Если вопрос о количестве кубков, фруктах, изумрудах, рабочих процентах, профессии, титуле или лиге сотрудника — отвечай по строке этого сотрудника, не суммируй разные показатели. Титул и лига — разные понятия. Не придумывай отсутствующие записи, правила, суммы, сроки или решения руководителя. Не раскрывай личные данные, пароли, коды, заявки на отпуск и другие приватные обращения. Общий список сотрудников и перечисленные в нём показатели доступны для ответов, как в каталоге сотрудников мини-приложения. Если данных нет или они противоречат друг другу, прямо скажи об этом и передай вопрос руководителю. Не отвечай на вопросы об Агентстве подарков и не выходи за рамки Первогорного.'
+
   const result = await ai.run(MODEL, {
     messages: [
-      { role: 'system', content: prompt + '\nКонтекст компании: ' + JSON.stringify(context) },
+      { role: 'system', content: prompt + '\nАктуальные сведения из мини-приложения: ' + JSON.stringify(context) },
       { role: 'user', content: text.slice(0, 1600) },
     ],
-    max_tokens: 420,
-    temperature: 0.15,
+    max_tokens: 520,
+    temperature: 0.1,
   })
   const answer = String(result?.response || '').trim().slice(0, 3000)
   if (!answer) return false
-  const unsure = /(не располагаю данными|недостаточно информации|не могу подтвердить|не знаю точного ответа|обратитесь к руководителю)/i.test(answer)
+  const unsure = /(не располагаю данными|недостаточно информации|не могу подтвердить|не знаю точного ответа|обратитесь к руководителю|нет сведений|не найдено в данных|отсутствует в мини-приложении)/i.test(answer)
   if (unsure) {
-    await sql`INSERT INTO messenger.telegram_moderator_questions
+    await sql\`INSERT INTO messenger.telegram_moderator_questions
       (chat_id,topic_id,telegram_user_id,question)
-      VALUES (${chatId},${topicId},${String(message.from.id)},${text.slice(0,2000)})`
+      VALUES (\${chatId},\${topicId},\${String(message.from.id)},\${text.slice(0,2000)})\`
     await notifyOwner(sql, 'Новый вопрос о Первогорном требует ответа руководителя.\n\nТема: ' + topicId + '\nУчастник Telegram ID: ' + String(message.from.id) + '\nВопрос: ' + text.slice(0, 1200))
   }
   await sendInTopic(chatId, topicId, answer, Number(message.message_id))
   await logEvent(sql, { chatId, topicId, actor: String(message.from.id), type: 'ai_company_answer', details: { question: text.slice(0, 500), referredToOwner: unsure } })
   return true
 }
-
 async function isGroupAdmin(chatId: string, userId: number) {
   try {
     const member = await telegram('getChatMember', { chat_id: chatId, user_id: userId })
@@ -325,7 +450,7 @@ export async function POST(request: Request) {
           }
         }
       }
-      if (settings.ai_answers_enabled !== false && settings.ai_group_members_answers !== false && isCompanyQuestion(text)) {
+      if (settings.ai_answers_enabled !== false && settings.ai_group_members_answers !== false && await isCompanyQuestion(text, settings)) {
         await answerCompanyQuestion(sql, chatId, topicId, message, text, settings)
       }
     }
