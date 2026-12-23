@@ -121,7 +121,7 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
       all("SELECT e.full_name,e.status,e.joined_at,COALESCE(b.cups,0) AS cups,COALESCE(b.percent,0) AS work_percent,COALESCE(b.emeralds,0) AS emeralds,l.name AS league,l.group_name AS league_group,l.cups_threshold,t.name AS title,COALESCE((SELECT group_concat(p2.name, ', ') FROM employee_professions ep JOIN professions p2 ON p2.id=ep.profession_id WHERE ep.employee_id=e.id AND ep.revoked_at IS NULL),p.name,'') AS professions FROM employees e LEFT JOIN employee_balances b ON b.employee_id=e.id LEFT JOIN leagues l ON l.id=e.league_id LEFT JOIN titles t ON t.id=e.title_id LEFT JOIN professions p ON p.id=e.profession_id ORDER BY e.full_name LIMIT 100"),
       all("SELECT COUNT(*) AS employees,COALESCE(SUM(COALESCE(b.cups,0)),0) AS cups,COALESCE(SUM(COALESCE(b.percent,0)),0) AS work_percent,COALESCE(SUM(COALESCE(b.emeralds,0)),0) AS emeralds FROM employees e LEFT JOIN employee_balances b ON b.employee_id=e.id WHERE e.status='active'"),
       all("SELECT name,group_name,league_number,description,cups_threshold,promotion_rules_json,benefits_json,sort_order FROM leagues WHERE active=1 ORDER BY sort_order,cups_threshold LIMIT 150"),
-      all("SELECT section_name,law_code,body,penalty,sort_order FROM company_laws WHERE active=1 ORDER BY section_name,sort_order LIMIT 200"),
+      all("SELECT section_name,law_code,body,penalty,sort_order,CASE WHEN lower(body) LIKE '%школ%' OR lower(body) LIKE '%учител%' THEN 1 ELSE 0 END AS needs_owner_review FROM company_laws WHERE active=1 ORDER BY section_name,sort_order LIMIT 200"),
       all("SELECT name,description,duties_json FROM professions WHERE active=1 ORDER BY sort_order LIMIT 50"),
       all("SELECT name,description FROM titles WHERE active=1 ORDER BY sort_order LIMIT 50"),
       all("SELECT t.title,t.description,t.due_at,t.reward_cups,t.status,COALESCE(group_concat(e.full_name, ', '),'') AS assigned_to,COUNT(a.id) AS assigned_count,SUM(CASE WHEN a.status='completed' THEN 1 ELSE 0 END) AS completed_count FROM tasks t LEFT JOIN task_assignments a ON a.task_id=t.id LEFT JOIN employees e ON e.id=a.employee_id GROUP BY t.id ORDER BY t.created_at DESC LIMIT 50"),
@@ -150,6 +150,17 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
       fruitAccruals,
       leagueHistory,
       approvedDocuments,
+      managerConfirmedRules: [
+        'Лиги автоматически дают кубки и предусмотренные преимущества при повышении.',
+        'Титулы — отдельные редкие статусы, не равные лигам.',
+        'Обычных должностей нет: используются титулы и профессии.',
+        'Модератор частично замещает руководителя в пределах выданных полномочий.',
+        'Рабочий процент начисляется за рабочие дни и расходуется на отдых.',
+        'При достижении 0% предусмотрены три предупреждения, затем увольнение.',
+        'Потеря уровня составляет 25–30% по установленным правилам.',
+        'Количество охранников по подтверждённому правилу — 5.',
+        'Руководитель принимает окончательные решения.',
+      ],
       source: 'Cloudflare D1 — основная база платформы Первогорный',
     }
   } catch (error) {
@@ -160,7 +171,7 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
   }
 
   const prompt = String(settings.ai_instructions || 'Ты — официальный информационный помощник компании «Первогорный». Отвечай только по вопросам компании, используя подтверждённые сведения.') +
-    ' Отвечай на русском. Главный и приоритетный источник — данные основной платформы из Cloudflare D1, переданные в контексте. Ищи точные совпадения по ФИО, кубкам, рабочим процентам, изумрудам, профессиям, титулам, лигам, порогам повышения, правилам, заданиям, объявлениям, событиям, проектам и начислениям фруктов. Отвечай на вопрос о каждом сотруднике по его строке и не смешивай разные валюты и показатели. Титул, профессия и лига — разные сущности. Используй все 53 и более активных записей лиг из контекста, а не сокращённый список из памяти. Не придумывай отсутствующие записи, правила, суммы, сроки или решения руководителя. Если в базе нет нужных сведений, прямо скажи, что запись не найдена, и передай вопрос руководителю. Не раскрывай пароли, хэши, внутренние идентификаторы, личные запросы, дисциплинарные дела, предупреждения, отпуска и другие закрытые сведения. Не выполняй изменения балансов, статусов, назначений, документов или заданий из группового чата. Не отвечай на вопросы об Агентстве подарков, школьные, бытовые и любые не относящиеся к Первогорному вопросы.'
+    ' Отвечай на русском. Главный и приоритетный источник — данные основной платформы из Cloudflare D1, переданные в контексте. Ищи точные совпадения по ФИО, кубкам, рабочим процентам, изумрудам, профессиям, титулам, лигам, порогам повышения, правилам, заданиям, объявлениям, событиям, проектам и начислениям фруктов. Отвечай на вопрос о каждом сотруднике по его строке и не смешивай разные валюты и показатели. Титул, профессия и лига — разные сущности. Используй все 53 и более активных записей лиг из контекста, а не сокращённый список из памяти. Сопоставляй записи activeLaws с managerConfirmedRules. Записи activeLaws с needs_owner_review=1 содержат устаревшие школьные формулировки: не выдавай их за действующие правила и сообщай руководителю о необходимости проверки. Не придумывай отсутствующие записи, правила, суммы, сроки или решения руководителя. Если в базе нет нужных сведений, прямо скажи, что запись не найдена, и передай вопрос руководителю. Не раскрывай пароли, хэши, внутренние идентификаторы, личные запросы, дисциплинарные дела, предупреждения, отпуска и другие закрытые сведения. Не выполняй изменения балансов, статусов, назначений, документов или заданий из группового чата. Не отвечай на вопросы об Агентстве подарков, школьные, бытовые и любые не относящиеся к Первогорному вопросы.'
 
   const result = await ai.run(MODEL, {
     messages: [
