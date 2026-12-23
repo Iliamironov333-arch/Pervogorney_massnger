@@ -94,9 +94,9 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
 
   const question = text.slice(0, 2000)
   const forwardToOwner = async (reason: string) => {
-    await sql\`INSERT INTO messenger.telegram_moderator_questions
+    await sql`INSERT INTO messenger.telegram_moderator_questions
       (chat_id,topic_id,telegram_user_id,question)
-      VALUES (\${chatId},\${topicId},\${String(message.from.id)},\${question})\`
+      VALUES (${chatId},${topicId},${String(message.from.id)},${question})`
     await notifyOwner(sql, 'Вопрос о Первогорном требует проверки руководителя.\\n\\nТема: ' + topicId + '\\nУчастник Telegram ID: ' + String(message.from.id) + '\\nПричина: ' + reason + '\\nВопрос: ' + question.slice(0, 1200))
   }
 
