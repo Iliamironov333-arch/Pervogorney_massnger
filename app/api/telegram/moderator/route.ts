@@ -62,29 +62,21 @@ async function sendInTopic(chatId: string, topicId: string, text: string, replyT
   })
 }
 
-async function isCompanyQuestion(text: string, settings: any) {
-  const normalized = text.trim()
-  if (normalized.length < 5) return false
-  const questionLike = /[?？]|\b(кто|что|где|когда|почему|зачем|как|сколько|какие|какой|можно ли|разрешено ли|расскажи|покажи|найди|проверь|объясни|уточни)\b/i.test(normalized)
-  if (!questionLike) return false
-  const ai = (env as unknown as { AI?: AiBinding }).AI
-  if (!ai) return false
-  try {
-    const result = await ai.run(MODEL, {
-      messages: [
-        { role: 'system', content: 'Определи, относится ли сообщение именно к компании «Первогорный» и её мини-приложению: правила, руководство, сотрудники, кубки, лиги, титулы, профессии, рабочие проценты, фрукты, изумруды, Tokens, задания, события, новости, опросы, проекты и внутренние функции компании. Верни только JSON: {"related":true} или {"related":false}. Если вопрос общий, бытовой, школьный, развлекательный, политический, о другой организации, об «Агентстве подарков» или связь с Первогорным неочевидна — false. Не считай одно лишь нахождение в групповом чате достаточным основанием.' },
-        { role: 'user', content: normalized.slice(0, 1000) },
-      ],
-      max_tokens: 40,
-      temperature: 0,
-    })
-    const raw = String(result?.response || '')
-    const match = raw.match(/\{[\s\S]*\}/)
-    if (!match) return false
-    return JSON.parse(match[0]).related === true
-  } catch {
-    return false
-  }
+async function isCompanyQuestion(text: string, _settings: any) {
+  const normalized = text.trim().toLowerCase().replace(/ё/g, 'е')
+  if (normalized.length < 4) return false
+  // Deterministic Russian keyword matching: JS word-boundaries (\\b) do not
+  // reliably recognize Cyrillic and must not silently block company questions.
+  const companyTerms = [
+    'первогор', 'кубк', 'лиг', 'титул', 'професси', 'изумруд', 'токен',
+    'рабочий процент', 'рабочих процент', 'процент работ', 'сотрудник',
+    'сотрудники', 'работник', 'работники', 'руководител', 'модератор',
+    'задани', 'объявлени', 'событи', 'проект', 'фрукт', 'начислен',
+    'повышени', 'понижени', 'правил компании', 'устав', 'должност',
+    'охранник', 'охранники', 'штраф', 'предупреждени', 'баланс компании',
+    'катя', 'степа', 'андрей', 'лео',
+  ]
+  return companyTerms.some((term) => normalized.includes(term))
 }
 
 async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: string, topicId: string, message: any, text: string, settings: any) {
@@ -332,8 +324,13 @@ export async function POST(request: Request) {
     const message = update.message || update.edited_message
     if (!message || !message.chat || !message.from || message.from.is_bot) return Response.json({ ok: true, ignored: true })
     const chatId = String(message.chat.id)
-    const topicId = String(message.message_thread_id || '')
     const text = String(message.text || message.caption || '').trim()
+    let topics: any[] = []
+    try { topics = Array.isArray(config.topics) ? config.topics : JSON.parse(String(config.topics || '[]')) } catch {}
+    const enabledTopics = topics.filter((item) => item.enabled !== false)
+    // Telegram may omit message_thread_id for the General forum topic.
+    // If exactly one topic is configured, safely route such messages there.
+    const topicId = String(message.message_thread_id || (enabledTopics.length === 1 ? enabledTopics[0].threadId || '' : ''))
 
     if (/^\/id(?:@\w+)?$/i.test(text) && topicId) {
       await sendInTopic(chatId, topicId, 'ID группы: ' + chatId + '\nID темы: ' + topicId, Number(message.message_id))
@@ -343,9 +340,7 @@ export async function POST(request: Request) {
     if (!config.enabled || !config.group_chat_id || chatId !== String(config.group_chat_id)) {
       return Response.json({ ok: true, inactive: true })
     }
-    let topics: any[] = []
-    try { topics = Array.isArray(config.topics) ? config.topics : JSON.parse(String(config.topics || '[]')) } catch {}
-    const topic = topics.find((item) => String(item.threadId || '') === topicId && item.enabled !== false)
+    const topic = enabledTopics.find((item) => String(item.threadId || '') === topicId)
     if (!topic || !topicId) return Response.json({ ok: true, ignored: true })
 
     const settings = { profanity_enabled: true, spam_enabled: true, advertising_enabled: true, suspicious_links_enabled: true, repeated_messages_enabled: true, media_checks_enabled: true, ai_answers_enabled: true, ai_group_members_answers: true, ai_moderation_enabled: true, greeting_enabled: true, rules_enabled: true, complaints_enabled: true, night_mode_enabled: true, warnings_before_mute: 2, warnings_before_restriction: 2, warning_active_days: 20, warning_history_days: 60, mute_duration_minutes: 60, restriction_duration_hours: 24, night_start: '23:00', night_end: '07:00', ...(typeof config.settings_json === 'object' ? config.settings_json : {}) }
