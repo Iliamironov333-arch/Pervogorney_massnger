@@ -90,12 +90,12 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
   if (!ai) return false
 
   const [news, staffRows, totalsRows, tasks, events, polls, linkedRows] = await Promise.all([
-    sql\`SELECT title,description,published_at
+    sql`SELECT title,description,published_at
       FROM messenger.company_news
       WHERE status='published'
       ORDER BY is_featured DESC,published_at DESC NULLS LAST,created_at DESC
-      LIMIT 30\`,
-    sql\`SELECT
+      LIMIT 30`,
+    sql`SELECT
         COALESCE(NULLIF(p.display_name,''),u.name,'Сотрудник') AS name,
         COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) AS profession,
         COALESCE(e.cups,0)::int AS cups,
@@ -108,8 +108,8 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
       LEFT JOIN messenger.company_employees e ON e.user_id=u.id::text
       WHERE COALESCE(u.banned,false)=false AND u.role<>'owner'
       ORDER BY COALESCE(e.cups,0) DESC, name ASC
-      LIMIT 100\`,
-    sql\`SELECT
+      LIMIT 100`,
+    sql`SELECT
         COUNT(*)::int AS employees,
         COALESCE(SUM(COALESCE(e.cups,0)),0)::int AS cups,
         COALESCE(SUM(COALESCE(e.work_percent,0)),0)::int AS work_percent,
@@ -117,8 +117,8 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
         COALESCE(SUM(COALESCE(e.fruits,0)),0)::int AS fruits
       FROM neon_auth."user" u
       LEFT JOIN messenger.company_employees e ON e.user_id=u.id::text
-      WHERE COALESCE(u.banned,false)=false AND u.role<>'owner'\`,
-    sql\`SELECT t.title,t.description,t.profession,t.due_at,t.status,t.tokens_reward,
+      WHERE COALESCE(u.banned,false)=false AND u.role<>'owner'`,
+    sql`SELECT t.title,t.description,t.profession,t.due_at,t.status,t.tokens_reward,
         COUNT(a.id)::int AS assigned_count,
         COUNT(a.id) FILTER(WHERE a.status='completed')::int AS completed_count
       FROM messenger.company_tasks t
@@ -126,25 +126,25 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
       WHERE t.status IN ('active','overdue')
       GROUP BY t.id
       ORDER BY t.due_at ASC
-      LIMIT 30\`,
-    sql\`SELECT title,description,starts_at,ends_at,all_day,bonus_fruits,bonus_cups,bonus_percent,recurrence
+      LIMIT 30`,
+    sql`SELECT title,description,starts_at,ends_at,all_day,bonus_fruits,bonus_cups,bonus_percent,recurrence
       FROM messenger.company_events
       WHERE starts_at >= now()-interval '30 days'
       ORDER BY starts_at DESC
-      LIMIT 30\`,
-    sql\`SELECT title,description,options,status,ends_at,created_at
+      LIMIT 30`,
+    sql`SELECT title,description,options,status,ends_at,created_at
       FROM messenger.company_polls
       WHERE status='active'
       ORDER BY created_at DESC
-      LIMIT 20\`,
-    sql\`SELECT ta.user_id::text AS user_id,u.role,
+      LIMIT 20`,
+    sql`SELECT ta.user_id::text AS user_id,u.role,
         COALESCE(NULLIF(p.display_name,''),u.name,'Участник') AS name
       FROM messenger.telegram_accounts ta
       JOIN neon_auth."user" u ON u.id=ta.user_id
       LEFT JOIN messenger.profiles p ON p.user_id=u.id::text
       WHERE ta.telegram_user_id=\${String(message.from.id)}
         AND COALESCE(u.banned,false)=false
-      LIMIT 1\`,
+      LIMIT 1`,
   ])
 
   const staff = staffRows.map((row: any) => {
@@ -169,16 +169,16 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
   let myAssignments: any[] = []
   if (myAccount) {
     const [walletRows, assignmentRows] = await Promise.all([
-      sql\`SELECT progress_tokens,week_number,active_days,week_start
+      sql`SELECT progress_tokens,week_number,active_days,week_start
         FROM messenger.company_token_wallets
         WHERE user_id=\${String(myAccount.user_id)}
-        LIMIT 1\`,
-      sql\`SELECT t.title,t.description,t.due_at,t.status,a.status AS assignment_status,t.tokens_reward
+        LIMIT 1`,
+      sql`SELECT t.title,t.description,t.due_at,t.status,a.status AS assignment_status,t.tokens_reward
         FROM messenger.company_task_assignments a
         JOIN messenger.company_tasks t ON t.id=a.task_id
         WHERE a.user_id=\${String(myAccount.user_id)}
         ORDER BY t.due_at DESC
-        LIMIT 15\`,
+        LIMIT 15`,
     ])
     myWallet = walletRows[0] || null
     myAssignments = assignmentRows
@@ -217,9 +217,9 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
   if (!answer) return false
   const unsure = /(не располагаю данными|недостаточно информации|не могу подтвердить|не знаю точного ответа|обратитесь к руководителю|нет сведений|не найдено в данных|отсутствует в мини-приложении)/i.test(answer)
   if (unsure) {
-    await sql\`INSERT INTO messenger.telegram_moderator_questions
+    await sql`INSERT INTO messenger.telegram_moderator_questions
       (chat_id,topic_id,telegram_user_id,question)
-      VALUES (\${chatId},\${topicId},\${String(message.from.id)},\${text.slice(0,2000)})\`
+      VALUES (\${chatId},\${topicId},\${String(message.from.id)},\${text.slice(0,2000)})`
     await notifyOwner(sql, 'Новый вопрос о Первогорном требует ответа руководителя.\n\nТема: ' + topicId + '\nУчастник Telegram ID: ' + String(message.from.id) + '\nВопрос: ' + text.slice(0, 1200))
   }
   await sendInTopic(chatId, topicId, answer, Number(message.message_id))
