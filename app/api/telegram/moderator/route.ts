@@ -142,7 +142,7 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
       FROM messenger.telegram_accounts ta
       JOIN neon_auth."user" u ON u.id=ta.user_id
       LEFT JOIN messenger.profiles p ON p.user_id=u.id::text
-      WHERE ta.telegram_user_id=\${String(message.from.id)}
+      WHERE ta.telegram_user_id=${String(message.from.id)}
         AND COALESCE(u.banned,false)=false
       LIMIT 1`,
   ])
@@ -167,21 +167,32 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
   const myAccount = linkedRows[0] || null
   let myWallet = null
   let myAssignments: any[] = []
+  let myEmployeeStats = null
   if (myAccount) {
-    const [walletRows, assignmentRows] = await Promise.all([
+    const [walletRows, assignmentRows, employeeRows] = await Promise.all([
       sql`SELECT progress_tokens,week_number,active_days,week_start
         FROM messenger.company_token_wallets
-        WHERE user_id=\${String(myAccount.user_id)}
+        WHERE user_id=${String(myAccount.user_id)}
         LIMIT 1`,
       sql`SELECT t.title,t.description,t.due_at,t.status,a.status AS assignment_status,t.tokens_reward
         FROM messenger.company_task_assignments a
         JOIN messenger.company_tasks t ON t.id=a.task_id
-        WHERE a.user_id=\${String(myAccount.user_id)}
+        WHERE a.user_id=${String(myAccount.user_id)}
         ORDER BY t.due_at DESC
         LIMIT 15`,
+      sql`SELECT COALESCE(e.profession,ARRAY['Разнорабочий']::text[]) AS profession,
+          COALESCE(e.cups,0)::int AS cups,
+          COALESCE(e.work_percent,100)::int AS work_percent,
+          COALESCE(e.emeralds,0)::int AS emeralds,
+          COALESCE(e.fruits,0)::int AS fruits,
+          e.employee_rank
+        FROM messenger.company_employees e
+        WHERE e.user_id=${String(myAccount.user_id)}
+        LIMIT 1`,
     ])
     myWallet = walletRows[0] || null
     myAssignments = assignmentRows
+    myEmployeeStats = employeeRows[0] || null
   }
 
   const context = {
@@ -198,6 +209,7 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
     companyEvents: events,
     activePolls: polls,
     requestingMember: myAccount ? { name: myAccount.name, role: myAccount.role } : null,
+    requestingMemberStats: myEmployeeStats,
     requestingMemberTokenWallet: myWallet,
     requestingMemberTasks: myAssignments,
   }
@@ -219,7 +231,7 @@ async function answerCompanyQuestion(sql: ReturnType<typeof database>, chatId: s
   if (unsure) {
     await sql`INSERT INTO messenger.telegram_moderator_questions
       (chat_id,topic_id,telegram_user_id,question)
-      VALUES (\${chatId},\${topicId},\${String(message.from.id)},\${text.slice(0,2000)})`
+      VALUES (${chatId},${topicId},${String(message.from.id)},${text.slice(0,2000)})`
     await notifyOwner(sql, 'Новый вопрос о Первогорном требует ответа руководителя.\n\nТема: ' + topicId + '\nУчастник Telegram ID: ' + String(message.from.id) + '\nВопрос: ' + text.slice(0, 1200))
   }
   await sendInTopic(chatId, topicId, answer, Number(message.message_id))
